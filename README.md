@@ -23,9 +23,9 @@ Alle Daten bleiben auf dem Gerät (KI-Anfragen nur, wenn man sie auslöst). Die 
 Unter **Releases** die neueste `Bauchgefuehl-x.y.z.apk` aufs Handy laden, öffnen und „Installation aus unbekannten Quellen“ erlauben. Danach kommen Updates direkt in der App (Einstellungen → App-Version).
 
 ## Neue Version veröffentlichen
-1. Änderungen committen und pushen.
-2. Tag setzen: `git tag v0.3.0 && git push origin v0.3.0`
-3. GitHub Actions testet, baut und signiert die APK und hängt sie an ein Release `v0.3.0`. Die Versionsnummer kommt aus dem Tag.
+1. In `app/build.gradle.kts` die Versionsnummer erhöhen (`?: "0.3.0"`).
+2. Committen und auf `main` pushen.
+3. GitHub Actions testet, baut und signiert die APK und veröffentlicht sie als Release `v0.3.0`. Pushes ohne neue Versionsnummer bauen kein Release.
 
 Einmalig einrichten (Repository → Settings → Secrets and variables → Actions):
 - `KEYSTORE_BASE64`: der Signaturschlüssel, base64-kodiert (`base64 -w0 keystore/bauchgefuehl.jks`)
