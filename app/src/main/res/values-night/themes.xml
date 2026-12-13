@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Bauchgefuehl" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#2B1428</item>
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+    <color name="bg">#17121A</color>
+</resources>

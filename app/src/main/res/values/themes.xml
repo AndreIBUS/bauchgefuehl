@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Bauchgefuehl" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#3D1F38</item>
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+    <color name="bg">#FBF7F2</color>
+    <color name="plum">#3D1F38</color>
+</resources>

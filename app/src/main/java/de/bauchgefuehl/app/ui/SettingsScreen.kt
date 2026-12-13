@@ -1,0 +1,159 @@
+package de.bauchgefuehl.app.ui
+
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.health.connect.client.PermissionController
+import de.bauchgefuehl.app.Reminders
+import de.bauchgefuehl.app.ai.ClaudeAi
+import de.bauchgefuehl.app.data.*
+import de.bauchgefuehl.app.logic.Analysis
+import de.bauchgefuehl.app.logic.dmy
+import de.bauchgefuehl.app.logic.hm
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+@Composable
+fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
+    val stamp = LocalDate.now().toString()
+
+    // Health Connect
+    var granted by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var syncing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { granted = Health.granted(ctx) }
+    fun sync() = scope.launch {
+        syncing = true
+        runCatching { repo.saveDays(Health.sync(ctx)); prefs.markHealthSync(System.currentTimeMillis()) }.onFailure { toast("Health Connect: ${it.message}") }
+        syncing = false
+    }
+    val hcLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { g -> granted = g; if (g.isNotEmpty()) sync() }
+
+    // Benachrichtigungen
+    val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        prefs.changeReminders(ok); Reminders.schedule(ctx); if (!ok) toast("Ohne Erlaubnis keine Erinnerungen")
+    }
+
+    // Dateien (Google Drive erscheint in der Dateiauswahl)
+    var pending by remember { mutableStateOf("") }
+    val createDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri: Uri? ->
+        if (uri != null) runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(pending.toByteArray()) } }.onSuccess { toast("Gespeichert") }.onFailure { toast("Speichern fehlgeschlagen") }
+    }
+    val openDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            runCatching { repo.importJson(ctx.contentResolver.openInputStream(uri)!!.bufferedReader().readText()) }
+                .onSuccess { toast("$it Einträge eingelesen") }.onFailure { toast("Datei konnte nicht gelesen werden") }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Header("Einstellungen", "Daten, Erinnerungen, Darstellung")
+
+        SectionCard("Health Connect") {
+            when {
+                Health.needsUpdate(ctx) -> { Muted("Health Connect muss aktualisiert werden."); OpenStore(ctx) }
+                !Health.available(ctx) -> { Muted("Health Connect ist auf diesem Gerät nicht installiert."); OpenStore(ctx) }
+                granted.isEmpty() -> {
+                    Muted("Schritte, Schlaf, Ruhepuls, HRV und Gewicht automatisch übernehmen (Samsung Health, Fitbit, Google Fit u. a.). Nur lesend.")
+                    Button(onClick = { hcLauncher.launch(Health.PERMISSIONS) }, modifier = Modifier.padding(top = 10.dp)) { Text("Verbinden") }
+                }
+                else -> {
+                    Muted("Verbunden: ${granted.size} von ${Health.PERMISSIONS.size} Datenarten freigegeben." +
+                        if (prefs.lastHealthSync > 0) " Zuletzt abgeglichen ${prefs.lastHealthSync.dmy()} ${prefs.lastHealthSync.hm()}." else "")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                        Button(onClick = { sync() }, enabled = !syncing) { Text(if (syncing) "Lädt …" else "Jetzt abgleichen") }
+                        OutlinedButton(onClick = { hcLauncher.launch(Health.PERMISSIONS) }) { Text("Freigaben") }
+                    }
+                }
+            }
+        }
+
+        SectionCard("Erinnerung ans Befinden") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Pop-up-Erinnerung", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Switch(checked = prefs.remindersOn, onCheckedChange = { on ->
+                    if (on && Build.VERSION.SDK_INT >= 33) notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    else { prefs.changeReminders(on); Reminders.schedule(ctx) }
+                })
+            }
+            Muted("Fragt zu festen Zeiten nach deinem Befinden. In der Benachrichtigung kannst du direkt Entspannt, Mittel oder Gestresst antippen.")
+            if (prefs.remindersOn) {
+                prefs.reminderTimes.forEachIndexed { i, (h, m) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                        OutlinedButton(onClick = {
+                            TimePickerDialog(ctx, { _, hh, mm -> prefs.changeTimes(prefs.reminderTimes.toMutableList().also { it[i] = hh to mm }.sortedBy { it.first * 60 + it.second }); Reminders.schedule(ctx) }, h, m, true).show()
+                        }, modifier = Modifier.weight(1f)) { Text("%02d:%02d Uhr".format(h, m)) }
+                        if (prefs.reminderTimes.size > 1) IconButton(onClick = { prefs.changeTimes(prefs.reminderTimes.filterIndexed { j, _ -> j != i }); Reminders.schedule(ctx) }) { Icon(Icons.Default.Close, "Entfernen") }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    if (prefs.reminderTimes.size < 4) TextButton(onClick = { prefs.changeTimes((prefs.reminderTimes + (20 to 0)).sortedBy { it.first * 60 + it.second }); Reminders.schedule(ctx) }) { Text("Zeit hinzufügen") }
+                    TextButton(onClick = { Reminders.show(ctx) }) { Text("Jetzt testen") }
+                }
+            }
+        }
+
+        SectionCard("Darstellung") {
+            val opts = linkedMapOf("system" to "Automatisch (wie Gerät)", "light" to "Hell", "dark" to "Dunkel")
+            ChipsSingle(opts.values.toList(), opts[prefs.theme] ?: "Automatisch (wie Gerät)") { v -> prefs.changeTheme(opts.entries.first { it.value == v }.key) }
+        }
+
+        SectionCard("Export und Backup") {
+            Muted("Beim Speichern kannst du Google Drive als Ziel wählen. Außerdem sichert Android die App-Daten automatisch in deinem Google-Konto, wenn die Gerätesicherung aktiv ist.")
+            Button(onClick = { pending = analysis().csv(); createDoc.launch("bauchgefuehl-$stamp.csv") }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("CSV exportieren (Excel, Google Tabellen)") }
+            OutlinedButton(onClick = { scope.launch { pending = repo.exportJson(); createDoc.launch("bauchgefuehl-backup-$stamp.json") } }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Backup speichern") }
+            OutlinedButton(onClick = { openDoc.launch(arrayOf("application/json", "text/plain", "*/*")) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Backup einlesen (auch aus der Web-Version)") }
+            OutlinedButton(onClick = {
+                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Verdauungstagebuch").putExtra(Intent.EXTRA_TEXT, analysis().report()), "Arztbericht teilen"))
+            }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Arztbericht teilen") }
+        }
+
+        SectionCard("KI-Funktionen (optional)") {
+            var key by remember { mutableStateOf(ClaudeAi.key(ctx)) }
+            var show by remember { mutableStateOf(false) }
+            Muted("Mit einem eigenen Schlüssel der Claude API erkennt die App Mahlzeiten auf Fotos, liest Verpackungen und Zutatenlisten, zerlegt Beschreibungen und schreibt eine Einschätzung deiner Daten. Jede Anfrage kostet wenige Cent auf deinem Anthropic-Konto. Den Schlüssel bekommst du unter console.anthropic.com → API Keys.")
+            OutlinedTextField(key, { key = it.trim() }, label = { Text("API-Schlüssel (sk-ant-…)") }, singleLine = true,
+                visualTransformation = if (show) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                Button(onClick = { ClaudeAi.setKey(ctx, key); toast(if (key.isBlank()) "KI-Funktionen aus" else "Gespeichert") }) { Text("Speichern") }
+                TextButton(onClick = { show = !show }) { Text(if (show) "Verbergen" else "Anzeigen") }
+                if (key.isNotBlank()) TextButton(onClick = { key = ""; ClaudeAi.setKey(ctx, "") }) { Text("Entfernen") }
+            }
+            Muted("Der Schlüssel bleibt nur auf diesem Gerät und ist nicht im Backup.", Modifier.padding(top = 4.dp))
+        }
+
+        UpdateSection()
+
+        SectionCard("Datenschutz") {
+            Muted("Alle Daten bleiben auf deinem Gerät. Ins Internet gehen nur: die Lebensmittelsuche (Barcode oder Suchbegriff an Open Food Facts), die Update-Prüfung (GitHub) und – nur wenn du sie nutzt – KI-Anfragen an die Claude API (Foto oder Auswertung, ohne Namen). Health-Connect-Daten werden nur gelesen.")
+            Muted("Lebensmitteldaten: Open Food Facts (ODbL)", Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun OpenStore(ctx: android.content.Context) {
+    TextButton(onClick = {
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }) { Text("Im Play Store öffnen") }
+}

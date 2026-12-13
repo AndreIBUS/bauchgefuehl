@@ -1,0 +1,38 @@
+package de.bauchgefuehl.app.data
+
+import android.content.Context
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "entries")
+data class EntryRow(@PrimaryKey val id: String, val type: String, val ts: Long, val json: String)
+
+/** Tageswerte aus Health Connect. date = yyyy-MM-dd (lokal). */
+@Entity(tableName = "health_days")
+data class HealthDay(
+    @PrimaryKey val date: String,
+    val steps: Long? = null, val sleepMin: Int? = null, val restHr: Int? = null,
+    val weight: Double? = null, val hrv: Double? = null,
+)
+
+@Dao
+interface AppDao {
+    @Query("SELECT * FROM entries ORDER BY ts") fun entries(): Flow<List<EntryRow>>
+    @Query("SELECT * FROM entries ORDER BY ts") suspend fun entriesOnce(): List<EntryRow>
+    @Upsert suspend fun put(e: EntryRow)
+    @Query("DELETE FROM entries WHERE id = :id") suspend fun delete(id: String)
+    @Query("SELECT * FROM health_days ORDER BY date") fun days(): Flow<List<HealthDay>>
+    @Query("SELECT * FROM health_days ORDER BY date") suspend fun daysOnce(): List<HealthDay>
+    @Upsert suspend fun putDays(d: List<HealthDay>)
+}
+
+@Database(entities = [EntryRow::class, HealthDay::class], version = 1, exportSchema = false)
+abstract class AppDb : RoomDatabase() {
+    abstract fun dao(): AppDao
+    companion object {
+        @Volatile private var inst: AppDb? = null
+        fun get(c: Context): AppDb = inst ?: synchronized(this) {
+            inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "bauchgefuehl.db").build().also { inst = it }
+        }
+    }
+}

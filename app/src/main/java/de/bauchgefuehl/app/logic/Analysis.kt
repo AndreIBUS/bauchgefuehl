@@ -1,0 +1,201 @@
+package de.bauchgefuehl.app.logic
+
+import de.bauchgefuehl.app.data.*
+import java.time.*
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+
+private const val H = 3_600_000L
+private val zone get() = ZoneId.systemDefault()
+fun Long.localDate(): LocalDate = Instant.ofEpochMilli(this).atZone(zone).toLocalDate()
+fun Long.hm(): String = Instant.ofEpochMilli(this).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
+fun Long.dmy(): String = Instant.ofEpochMilli(this).atZone(zone).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+fun LocalDate.startMs() = atStartOfDay(zone).toInstant().toEpochMilli()
+fun pct(r: Double?) = r?.let { "${(it * 100).roundToInt()} %" } ?: "–"
+fun Double.de(d: Int = 1) = "%.${d}f".format(this).replace('.', ',')
+
+data class Rate(val n: Int, val k: Int) { val r: Double? get() = if (n > 0) k.toDouble() / n else null }
+data class TriggerRow(val tag: String, val meals: Int, val with: Rate, val without: Rate) {
+    val hot get() = with.r != null && without.r != null && with.r!! - without.r!! >= 0.15
+}
+data class LifeRow(val label: String, val n: Int, val unit: String, val rate: Rate)
+
+class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile: Profile) {
+    val meals = entries.filterIsInstance<Meal>()
+    val stools = entries.filterIsInstance<Stool>()
+    val moods = entries.filterIsInstance<Mood>()
+    val meds = entries.filterIsInstance<Med>()
+
+    private fun win(ts: Long, a: Long, b: Long) = stools.filter { it.ts in (ts + a)..(ts + b) }
+    private fun rate(ws: List<List<Stool>>) = Rate(ws.sumOf { it.size }, ws.sumOf { w -> w.count { it.bad } })
+
+    val firstTs = entries.minOfOrNull { it.ts }
+    val lastTs = entries.maxOfOrNull { it.ts }
+    val dayCount = if (firstTs == null) 0 else Duration.between(firstTs.localDate().atStartOfDay(), lastTs!!.localDate().atStartOfDay()).toDays().toInt() + 1
+    val badShare: Double? = if (stools.isEmpty()) null else stools.count { it.bad }.toDouble() / stools.size
+    val avgBristol: Double? = if (stools.isEmpty()) null else stools.map { it.bristol }.average()
+    val dist = (1..7).map { b -> stools.count { it.bristol == b } }
+
+    val triggers: List<TriggerRow> = K.TAGS.keys.map { t ->
+        val w = meals.filter { t in it.tags }; val wo = meals.filter { t !in it.tags }
+        TriggerRow(t, w.size, rate(w.map { win(it.ts, 6 * H, 48 * H) }), rate(wo.map { win(it.ts, 6 * H, 48 * H) }))
+    }.filter { it.meals >= 3 && it.with.n > 0 }.sortedByDescending { (it.with.r ?: 0.0) - (it.without.r ?: 0.0) }
+
+    val topTrigger = triggers.firstOrNull { it.hot }
+
+    /** Tageswerte: Health Connect hat Vorrang, sonst manuelle Angaben. */
+    private val dayValues: Map<LocalDate, Triple<Double?, Long?, Double?>> by lazy {
+        val m = mutableMapOf<LocalDate, Triple<Double?, Long?, Double?>>()
+        for (mo in moods) {
+            val d = mo.ts.localDate(); val o = m[d]
+            m[d] = Triple(o?.first ?: mo.sleepH, o?.second ?: mo.steps, o?.third)
+        }
+        for (h in days) {
+            val d = LocalDate.parse(h.date); val o = m[d]
+            m[d] = Triple(h.sleepMin?.div(60.0) ?: o?.first, h.steps ?: o?.second, h.hrv)
+        }
+        m
+    }
+
+    val life: List<LifeRow> by lazy {
+        val out = mutableListOf<LifeRow>()
+        fun moodGroup(label: String, f: (Mood) -> Boolean) {
+            val g = moods.filter(f); if (g.size >= 2) out += LifeRow(label, g.size, "Einträge", rate(g.map { win(it.ts, 0, 24 * H) }))
+        }
+        fun dayGroup(label: String, f: (Triple<Double?, Long?, Double?>) -> Boolean) {
+            val g = dayValues.filter { f(it.value) }.keys
+            if (g.size >= 2) out += LifeRow(label, g.size, "Tage", rate(g.map { d -> win(d.startMs(), 0, 24 * H) }))
+        }
+        moodGroup("Stress hoch (7–10)") { it.stress >= 7 }
+        moodGroup("Stress niedrig (1–4)") { it.stress <= 4 }
+        dayGroup("Schlaf unter 6 Std.") { (it.first ?: 99.0) < 6 }
+        dayGroup("Schlaf ab 7 Std.") { (it.first ?: 0.0) >= 7 }
+        dayGroup("Ab 8.000 Schritte") { (it.second ?: 0) >= 8000 }
+        dayGroup("Unter 4.000 Schritte") { (it.second ?: Long.MAX_VALUE) < 4000 }
+        val hrvs = dayValues.values.mapNotNull { it.third }.sorted()
+        if (hrvs.size >= 7) {
+            val med = hrvs[hrvs.size / 2]
+            dayGroup("Niedrige HRV (Stresszeichen)") { (it.third ?: Double.MAX_VALUE) < med * 0.85 }
+        }
+        moodGroup("Während der Periode") { "periode" in it.flags }
+        for ((_, g) in meds.groupBy { it.name.trim().lowercase() }) if (g.size >= 2)
+            out += LifeRow("Nach ${g.first().name}", g.size, "Einnahmen", rate(g.map { win(it.ts, 2 * H, 48 * H) }))
+        out
+    }
+
+    data class EnzymeStats(val fatMeals: Int, val logged: Int, val under: Int, val over: Int, val coverage: Double?,
+                           val badUnder: Rate, val badOk: Rate, val fattyUnder: Int, val fattyOk: Int)
+
+    /** Enzymersatz: Abgleich empfohlene vs. eingenommene Dosis und Beschwerden 2–24 h danach. */
+    val enzyme: EnzymeStats? by lazy {
+        if (!profile.enzymeOn) return@lazy null
+        val enz = meds.filter { it.mealId != null && it.units != null }.associateBy { it.mealId }
+        val fatMeals = meals.filter { (it.fat ?: 0.0) >= 1 }
+        val pairs = fatMeals.mapNotNull { m -> enz[m.id]?.let { m to it } }
+        val withRec = pairs.filter { (it.second.recUnits ?: 0) > 0 }
+        val under = withRec.filter { it.second.units!! < it.second.recUnits!! * 0.9 }
+        val over = withRec.filter { it.second.units!! > it.second.recUnits!! * 1.1 }
+        val ok = withRec - under.toSet()
+        val missed = fatMeals.filter { enz[it.id] == null || enz[it.id]!!.units == 0L }
+        val underAll = under.map { it.first } + missed
+        fun w(m: Meal) = win(m.ts, 2 * H, 24 * H)
+        EnzymeStats(fatMeals.size, pairs.size, under.size, over.size,
+            withRec.takeIf { it.isNotEmpty() }?.map { it.second.units!!.toDouble() / it.second.recUnits!! }?.average(),
+            rate(underAll.map(::w)), rate(ok.map { w(it.first) }),
+            underAll.sumOf { m -> w(m).count { "fettig" in it.flags } }, ok.sumOf { p -> w(p.first).count { "fettig" in it.flags } })
+    }
+
+    fun medNames(): List<String> = (profile.meds.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() } +
+        meds.sortedByDescending { it.ts }.map { it.name }).distinctBy { it.lowercase() }
+
+    fun medEffects() = medNames().mapNotNull { n -> K.medEffect(n)?.let { n to it } }
+
+    /** Warnzeichen nach S3-Leitlinie Reizdarmsyndrom (vereinfacht). level: 2 = abklären, 1 = Hinweis, 0 = Info */
+    fun redFlags(): List<Pair<Int, String>> {
+        val p = profile; val a = p.age; val out = mutableListOf<Pair<Int, String>>()
+        val blood = stools.count { "blut" in it.flags }
+        if (blood > 0) out += 2 to "Blut im Stuhl ($blood-mal notiert). Das ist ein Warnzeichen und gehört ärztlich abgeklärt, auch wenn es oft harmlose Ursachen wie Hämorrhoiden hat."
+        val w = (moods.mapNotNull { m -> m.weight?.let { m.ts.localDate() to it } } + days.mapNotNull { d -> d.weight?.let { LocalDate.parse(d.date) to it } }).sortedBy { it.first }
+        if (w.size >= 2) { val d = (w.first().second - w.last().second) / w.first().second; if (d >= 0.05) out += 2 to "Gewicht um ${(d * 100).roundToInt()} % gesunken. Ungewollter Gewichtsverlust ist ein Warnzeichen." }
+        if ("gewicht" in p.sym) out += 2 to "Ungewollter Gewichtsverlust ist ein Warnzeichen und sollte abgeklärt werden."
+        if ("fieber" in p.sym || moods.any { "fieber" in it.flags }) out += 2 to "Fieber zusammen mit Darmbeschwerden passt nicht zum Reizdarm und sollte abgeklärt werden."
+        if ("anaemie" in p.sym) out += 2 to "Blutarmut kann auf eine Blutung oder Aufnahmestörung im Darm hinweisen."
+        for (k in listOf("schlucken", "erbrechen")) if (k in p.sym) out += 2 to "${K.SYM[k]} sollte ärztlich abgeklärt werden."
+        val night = stools.count { Instant.ofEpochMilli(it.ts).atZone(zone).hour < 5 && it.bristol >= 6 }
+        if (night >= 2 || "nacht" in p.sym) out += 2 to "Durchfall, der nachts weckt, ist für Reizdarm untypisch und sollte abgeklärt werden."
+        if (a != null && p.since != null && p.born != null && p.since - p.born >= 50) out += 2 to "Die Beschwerden haben nach dem 50. Lebensjahr begonnen. Dann empfiehlt die Leitlinie eine Darmspiegelung."
+        else if (a != null && a >= 50 && "spiegel" !in p.done) out += 1 to "Ab 50 wird die Darmkrebs-Vorsorge (Darmspiegelung) empfohlen, unabhängig vom Reizdarm."
+        if ("krebs" in p.fam) out += 1 to "Darmkrebs in der Familie: Vorsorge oft früher als üblich. Bitte ärztlich besprechen."
+        if ("ced" in p.fam || "zoel" in p.fam) out += 1 to "Chronisch-entzündliche Darmerkrankung oder Zöliakie in der Familie erhöht das eigene Risiko. Gezielt testen lassen."
+        if ("zoel" !in p.done && "zoeliakie" !in p.dx) out += 1 to "Die Leitlinie empfiehlt, eine Zöliakie per Bluttest auszuschließen (vor einer glutenfreien Ernährung)."
+        if (p.sub in listOf("D", "M") && "calpro" !in p.done) out += 1 to "Bei Durchfall-betontem Reizdarm wird Calprotectin im Stuhl empfohlen, um eine Darmentzündung auszuschließen."
+        if (p.sex == "w" && "endo" !in p.dx && moods.any { "periode" in it.flags }) out += 0 to "Hängen die Beschwerden mit dem Zyklus zusammen, kann eine gynäkologische Abklärung (z. B. Endometriose) sinnvoll sein."
+        if ("galle" in p.dx) out += 0 to "Nach Gallenblasen-Entfernung kann Durchfall durch Gallensäuren entstehen. Das ist gut behandelbar."
+        if ("schilddruese" in p.dx) out += 0 to "Schilddrüsenwerte regelmäßig prüfen, sie beeinflussen die Verdauung."
+        if ("diabetes" in p.dx) out += 0 to "Diabetes kann die Darmnerven und die Verdauung beeinflussen."
+        if (stools.any { "fettig" in it.flags }) out += 1 to "Fettiger, schwimmender Stuhl kann auf eine Verdauungsschwäche der Bauchspeicheldrüse hinweisen."
+        if (out.isEmpty()) out += 0 to "Keine Warnzeichen erkannt. Ergänze dein Profil, damit die Prüfung vollständig ist."
+        return out.sortedByDescending { it.first }
+    }
+
+    fun profileText(): String {
+        val p = profile
+        val sx = mapOf("w" to "weiblich", "m" to "männlich", "d" to "divers")[p.sex]
+        return listOfNotNull(
+            "Profil: " + (listOfNotNull(sx, p.age?.let { "$it Jahre" }, p.height?.let { "$it cm" }).joinToString(", ").ifEmpty { "keine Angaben" }),
+            p.sub.takeIf { it.isNotEmpty() }?.let { "Reizdarm-Typ: ${K.SUBTYPES[it]}" },
+            p.since?.let { "Beschwerden seit $it" },
+            (p.dx.map { K.DX[it] ?: it } + listOf(p.dxo).filter { it.isNotBlank() }).takeIf { it.isNotEmpty() }?.let { "Vorerkrankungen: ${it.joinToString(", ")}" },
+            p.done.takeIf { it.isNotEmpty() }?.let { l -> "Abgeklärt: ${l.joinToString(", ") { K.DONE[it] ?: it }}" },
+            p.fam.takeIf { it.isNotEmpty() }?.let { l -> "Familie: ${l.joinToString(", ") { K.FAM[it] ?: it }}" },
+            p.sym.takeIf { it.isNotEmpty() }?.let { l -> "Aktuell bemerkt: ${l.joinToString(", ") { K.SYM[it] ?: it }}" },
+            p.intol.takeIf { it.isNotBlank() }?.let { "Unverträglichkeiten: $it" },
+            "Regelmäßige Medikamente: ${p.meds.ifBlank { "keine angegeben" }}",
+        ).joinToString("\n")
+    }
+
+    fun report(): String {
+        if (firstTs == null) return profileText() + "\n\nNoch keine Einträge."
+        val sb = StringBuilder()
+        sb.appendLine("Verdauungstagebuch (Bauchgefühl), ${firstTs.dmy()} bis ${lastTs!!.dmy()} ($dayCount Tage)")
+        sb.appendLine(profileText()).appendLine()
+        sb.appendLine("Stuhlgänge: ${stools.size} (${(stools.size.toDouble() / dayCount).de()} pro Tag), Bristol im Schnitt ${avgBristol?.de() ?: "–"}")
+        sb.appendLine("Bristol-Verteilung: " + dist.mapIndexed { i, n -> "Typ ${i + 1}: $n" }.joinToString(", "))
+        sb.appendLine("Auffällig (Bristol 1–2/6–7 oder Schmerz ≥5): ${pct(badShare)}")
+        stools.count { "blut" in it.flags }.takeIf { it > 0 }?.let { sb.appendLine("Blut im Stuhl notiert: $it-mal") }
+        if (meds.isNotEmpty()) sb.appendLine("Eingetragene Einnahmen: " + meds.groupBy { it.name.lowercase() }.values.joinToString(", ") { "${it.first().name} (${it.size}x)" })
+        sb.appendLine("Mögliche Auslöser (auffällige Stuhlgänge 6–48 h danach, mit vs. ohne):")
+        if (triggers.isEmpty()) sb.appendLine("  zu wenige Daten")
+        triggers.take(6).forEach { sb.appendLine("  ${K.TAGS[it.tag]}: ${pct(it.with.r)} vs. ${pct(it.without.r)} (${it.meals} Mahlzeiten)") }
+        enzyme?.let { e ->
+            sb.appendLine("Enzymersatz ${profile.enzName} (${profile.enzPerG} Einheiten/g Fett): ${e.logged} von ${e.fatMeals} fetthaltigen Mahlzeiten mit Einnahme, ${e.under} unter Empfehlung, Abdeckung im Schnitt ${pct(e.coverage)}")
+            sb.appendLine("  Auffällige Stuhlgänge 2–24 h danach: unterdosiert/vergessen ${pct(e.badUnder.r)}, passend ${pct(e.badOk.r)}")
+        }
+        if (life.isNotEmpty()) { sb.appendLine("Lebensstil und Medikamente:"); life.forEach { sb.appendLine("  ${it.label}: ${pct(it.rate.r)} (${it.n} ${it.unit})") } }
+        sb.appendLine("Warnzeichen-Prüfung:"); redFlags().forEach { sb.appendLine("  - ${it.second}") }
+        sb.append("Hinweis: Beobachtete Zusammenhänge, keine Diagnose.")
+        return sb.toString()
+    }
+
+    fun csv(): String {
+        val head = listOf("datum", "uhrzeit", "typ", "mahlzeit", "lebensmittel", "kcal", "ausloeser", "bristol", "dringlichkeit", "schmerz", "blaehungen",
+            "stress", "stimmung", "schlafqualitaet", "schlaf_std", "schritte", "ruhepuls", "gewicht", "markierungen", "medikament", "dosis", "ean", "notiz")
+        fun q(v: Any?): String { val s = v?.toString() ?: ""; return if (s.any { it == ';' || it == '"' || it == '\n' }) "\"" + s.replace("\"", "\"\"") + "\"" else s }
+        val rows = entries.sortedBy { it.ts }.map { e ->
+            val c = MutableList<Any?>(head.size) { null }
+            c[0] = e.ts.dmy(); c[1] = e.ts.hm()
+            when (e) {
+                is Meal -> { c[2] = "Mahlzeit"; c[3] = e.meal; c[4] = e.items.joinToString(", ") { "${it.name} ${it.g.roundToInt()}g" }; c[5] = e.kcal.roundToInt(); c[6] = e.tags.joinToString(", ") { K.TAGS[it] ?: it }; c[21] = e.ean; c[22] = e.note }
+                is Stool -> { c[2] = "Stuhlgang"; c[7] = e.bristol; c[8] = e.urgency; c[9] = e.pain; c[10] = e.bloating; c[18] = e.flags.joinToString(", "); c[22] = e.note }
+                is Mood -> { c[2] = "Befinden"; c[11] = e.stress; c[12] = e.mood; c[13] = e.sleepQ; c[14] = e.sleepH?.de(2); c[15] = e.steps; c[16] = e.hr; c[17] = e.weight?.de(1); c[18] = e.flags.joinToString(", "); c[22] = e.note }
+                is Med -> { c[2] = "Medikament"; c[19] = e.name; c[20] = listOf(e.dose, e.kind).filter { it.isNotBlank() }.joinToString(", "); c[22] = e.note }
+            }
+            c
+        }
+        val hc = days.map { d -> MutableList<Any?>(head.size) { null }.also {
+            it[0] = LocalDate.parse(d.date).format(DateTimeFormatter.ofPattern("dd.MM.yyyy")); it[2] = "Health Connect"
+            it[14] = d.sleepMin?.let { m -> (m / 60.0).de(2) }; it[15] = d.steps; it[16] = d.restHr; it[17] = d.weight?.de(1); it[22] = d.hrv?.let { h -> "HRV ${h.roundToInt()} ms" }
+        } }
+        return "﻿" + (listOf(head) + rows + hc).joinToString("\n") { r -> r.joinToString(";") { q(it) } }
+    }
+}

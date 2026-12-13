@@ -1,0 +1,72 @@
+package de.bauchgefuehl.app
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import de.bauchgefuehl.app.data.*
+import de.bauchgefuehl.app.ui.BauchTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.time.ZoneId
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h860dp-xxhdpi")
+class ScreenshotTest {
+    @get:Rule val rule = createComposeRule()
+    private val out = "build/screens"
+
+    private fun seed(repo: Repo) = runBlocking {
+        val H = 3_600_000L
+        val today = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        repo.saveProfile(Profile(sex = "w", born = 1982, sub = "M", since = 2018, dx = listOf("rds"), meds = "L-Thyroxin 50",
+            enzName = "Pangrol 40000", enzUnits = 40000, enzPerG = 2000))
+        for (d in 20 downTo 0) {
+            val b = today - d * 24 * H
+            val onion = d % 3 == 0
+            val m = Meal(ts = b + 12 * H + 45 * 60000, meal = "Mittagessen", items = listOf(Item(if (onion) "Spaghetti Bolognese" else "Reis mit Hähnchen", 150.0, 400.0, if (onion) 5.0 else 3.0)),
+                tags = if (onion) listOf("weizen", "fruktan") else emptyList())
+            repo.save(Meal(ts = b + 8 * H, meal = "Frühstück", items = listOf(Item("Haferflocken", 370.0, 50.0, 7.0), Item("Hafermilch", 45.0, 200.0, 1.5)), tags = listOf("kaffee")))
+            repo.save(m)
+            val caps = if (d % 4 == 0) 0 else 1
+            repo.save(Med(ts = m.ts, name = "Pangrol 40000", dose = "$caps × 40.000", kind = "zur Mahlzeit", mealId = m.id, units = caps * 40000L, recUnits = 40000))
+            repo.save(Mood(ts = b + 7 * H + 30 * 60000, stress = 3 + (d * 7) % 7, mood = 6, sleepQ = 4 + d % 5, sleepH = 6.0 + (d % 3)))
+            repo.save(Stool(ts = b + 9 * H, bristol = if ((d + 1) % 3 == 0) 6 else 4, urgency = 3, pain = if ((d + 1) % 3 == 0) 5 else 1, bloating = 3, flags = emptyList()))
+            if (d == 0) repo.save(Med(ts = b + 10 * H, name = "Buscopan", dose = "10 mg", kind = "bei Bedarf"))
+        }
+    }
+
+    @Test fun screens() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx); val prefs = Prefs(ctx)
+        seed(repo)
+        rule.setContent { BauchTheme(prefs.theme) { App(repo, prefs, mutableStateOf(false)) } }
+        rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/1-tagebuch.png")
+        rule.onNodeWithText("Auswertung").performClick(); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/2-auswertung.png")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Pangrol 40000: Dosis-Abgleich")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/3-auswertung-enzym.png")
+        rule.onNodeWithText("Einstellungen").performClick(); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/5-einstellungen.png")
+        rule.onNodeWithText("Tagebuch").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Mahlzeit").performClick(); rule.waitForIdle()
+        rule.onAllNodes(hasSetTextAction())[0].performTextInput("Pizza"); rule.waitForIdle()
+        rule.onNodeWithText("Pizza Margherita").performClick(); rule.waitForIdle()
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Pangrol 40000")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/4-mahlzeit.png")
+        rule.onNodeWithText("Abbrechen").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Einstellungen").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Dunkel").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Tagebuch").performClick(); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/6-dunkel.png")
+    }
+}

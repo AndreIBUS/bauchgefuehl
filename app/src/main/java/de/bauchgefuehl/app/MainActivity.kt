@@ -1,0 +1,115 @@
+package de.bauchgefuehl.app
+
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.bauchgefuehl.app.data.*
+import de.bauchgefuehl.app.logic.Analysis
+import de.bauchgefuehl.app.ui.*
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    private val openMood = mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
+        Reminders.createChannel(this)
+        Reminders.schedule(this)
+        handle(intent)
+        val repo = Repo(applicationContext)
+        val prefs = Prefs(applicationContext)
+        setContent { BauchTheme(prefs.theme) { App(repo, prefs, openMood) } }
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
+
+    private fun handle(i: Intent?) {
+        if (i?.getStringExtra(Reminders.EXTRA_OPEN) == "mood") { openMood.value = true; Reminders.dismiss(this) }
+    }
+}
+
+@Composable
+fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val entries by repo.entries.collectAsStateWithLifecycle(emptyList())
+    val profile by repo.profile.collectAsStateWithLifecycle(Profile())
+    val days by repo.days.collectAsStateWithLifecycle(emptyList())
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var edit by remember { mutableStateOf<Edit?>(null) }
+
+    LaunchedEffect(openMood.value) { if (openMood.value) { edit = Edit.O(null); openMood.value = false } }
+    // Health Connect beim Start abgleichen (höchstens alle 3 Stunden)
+    LaunchedEffect(Unit) {
+        if (Health.available(ctx) && Health.granted(ctx).isNotEmpty() && System.currentTimeMillis() - prefs.lastHealthSync > 3 * 3_600_000L)
+            runCatching { repo.saveDays(Health.sync(ctx)); prefs.markHealthSync(System.currentTimeMillis()) }
+    }
+
+    // Update-Prüfung (höchstens einmal täglich)
+    var update by remember { mutableStateOf<Updater.Release?>(null) }
+    LaunchedEffect(Unit) {
+        val sp = ctx.getSharedPreferences("update", android.content.Context.MODE_PRIVATE)
+        if (Updater.enabled && System.currentTimeMillis() - sp.getLong("checked", 0) > 20 * 3_600_000L) {
+            runCatching { Updater.check() }.onSuccess { r ->
+                sp.edit().putLong("checked", System.currentTimeMillis()).apply()
+                if (r != null && r.version != sp.getString("skipped", null)) update = r
+            }
+        }
+    }
+
+    val e = edit
+    if (e != null) {
+        BackHandler { edit = null }
+        val done = { edit = null }
+        when (e) {
+            is Edit.M -> MealEditor(e.e, entries, profile, repo, done)
+            is Edit.S -> StoolEditor(e.e, repo, done)
+            is Edit.O -> MoodEditor(e.e, profile, repo, done)
+            is Edit.D -> MedEditor(e.e, entries, profile, repo, done)
+        }
+        return
+    }
+
+    val analysis = remember(entries, days, profile) { Analysis(entries, days, profile) }
+    val tabs = listOf("Tagebuch" to Icons.Default.DateRange, "Auswertung" to Icons.Default.Info, "Profil" to Icons.Default.Person, "Einstellungen" to Icons.Default.Settings)
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                tabs.forEachIndexed { i, (label, icon) ->
+                    NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Icon(icon, null) }, label = { Text(label, maxLines = 1) })
+                }
+            }
+        },
+        contentWindowInsets = WindowInsets(0),
+    ) { pad ->
+        Box(Modifier.padding(pad)) {
+            when (tab) {
+                0 -> DiaryScreen(entries, days, update, onSkipUpdate = {
+                    ctx.getSharedPreferences("update", android.content.Context.MODE_PRIVATE).edit().putString("skipped", update?.version).apply(); update = null
+                }) { edit = it }
+                1 -> StatsScreen(analysis)
+                2 -> ProfileScreen(profile) { p -> scope.launch { repo.saveProfile(p); Toast.makeText(ctx, "Profil gespeichert", Toast.LENGTH_SHORT).show() } }
+                else -> SettingsScreen(repo, prefs) { analysis }
+            }
+        }
+    }
+}

@@ -1,0 +1,27 @@
+package de.bauchgefuehl.app.data
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** Einfache Einstellungen; als Compose-State, damit die Oberfläche sofort reagiert. */
+class Prefs(c: Context) {
+    private val sp = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    var theme by mutableStateOf(sp.getString("theme", "system") ?: "system"); private set
+    var remindersOn by mutableStateOf(sp.getBoolean("rem_on", false)); private set
+    var reminderTimes by mutableStateOf(parseTimes(sp.getString("rem_times", null) ?: "09:00,13:00,18:00,21:30")); private set
+    var lastHealthSync by mutableStateOf(sp.getLong("hc_sync", 0L)); private set
+
+    fun changeTheme(v: String) { theme = v; sp.edit().putString("theme", v).apply() }
+    fun changeReminders(on: Boolean) { remindersOn = on; sp.edit().putBoolean("rem_on", on).apply() }
+    fun changeTimes(t: List<Pair<Int, Int>>) { reminderTimes = t; sp.edit().putString("rem_times", t.joinToString(",") { "%02d:%02d".format(it.first, it.second) }).apply() }
+    fun markHealthSync(ts: Long) { lastHealthSync = ts; sp.edit().putLong("hc_sync", ts).apply() }
+
+    companion object {
+        fun parseTimes(s: String) = s.split(",").mapNotNull { p -> p.split(":").takeIf { it.size == 2 }?.let { (h, m) -> h.toIntOrNull()?.let { hh -> m.toIntOrNull()?.let { mm -> hh to mm } } } }
+        fun timesFrom(c: Context) = parseTimes(c.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("rem_times", null) ?: "09:00,13:00,18:00,21:30")
+        fun remindersOn(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("rem_on", false)
+    }
+}

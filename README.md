@@ -1,0 +1,46 @@
+# Bauchgefühl
+
+Kostenloses Verdauungstagebuch für Android, gedacht für Menschen mit Reizdarm und ähnlichen Beschwerden.
+
+## Funktionen
+- **Mahlzeiten**: Suche in rund 100 Grundlebensmitteln, Barcode-Scan und Online-Suche über Open Food Facts. Auslöser wie FODMAP, Laktose oder Weizen werden aus der Zutatenliste erkannt. Kalorien und Fett werden mitgerechnet.
+- **Enzymersatz** (z. B. Pangrol, Kreon): Die App schlägt pro Mahlzeit die Kapselzahl vor (Fett × ärztlicher Faktor ÷ Einheiten pro Kapsel) und gleicht sie mit der tatsächlichen Einnahme ab.
+- **Stuhlgang** nach Bristol-Skala mit Dringlichkeit, Schmerz, Blähungen, Blut und Fettstuhl.
+- **Befinden**: Stress, Stimmung und Schlaf. Medikament und Befinden lassen sich auch direkt in der Mahlzeit-Eingabe erfassen.
+- **Medikamente** mit Hinweisen zu bekannten Wirkungen auf die Verdauung.
+- **Health Connect** (nur lesend): Schritte, Schlaf, Ruhepuls, HRV und Gewicht.
+- **Erinnerungen** als Pop-up bis zu 4-mal täglich, mit Schnellantwort direkt in der Benachrichtigung.
+- **Auswertung**: Auslöser mit 6–48 h Zeitversatz, Lebensstil, Medikamente, Enzym-Abgleich, Bristol-Verteilung, 14-Tage-Verlauf.
+- **Ärztliche Einordnung**: Warnzeichen nach der S3-Leitlinie Reizdarmsyndrom, abhängig von Alter, Geschlecht und Vorerkrankungen.
+- **Export**: CSV, JSON-Backup (auch nach Google Drive), Arztbericht zum Teilen. Backups der Web-Version lassen sich einlesen.
+- **KI-Funktionen (optional, mit eigenem Claude-API-Schlüssel)**: Mahlzeit per Foto erkennen, Verpackung und Zutatenliste abfotografieren, Mahlzeit in Worten beschreiben, schriftliche Einschätzung der Auswertung. Jede Anfrage kostet wenige Cent auf dem eigenen Anthropic-Konto. Ohne Schlüssel bleibt alles andere kostenlos.
+- **Updates aus der App**: Die App prüft täglich die GitHub-Releases dieses Repositorys und installiert neue Versionen auf Knopfdruck. Die Daten bleiben erhalten.
+- Helles oder dunkles Design, oder automatisch wie das Gerät.
+
+Alle Daten bleiben auf dem Gerät (KI-Anfragen nur, wenn man sie auslöst). Die App ersetzt keine ärztliche Beratung.
+
+## Installieren
+Unter **Releases** die neueste `Bauchgefuehl-x.y.z.apk` aufs Handy laden, öffnen und „Installation aus unbekannten Quellen“ erlauben. Danach kommen Updates direkt in der App (Einstellungen → App-Version).
+
+## Neue Version veröffentlichen
+1. Änderungen committen und pushen.
+2. Tag setzen: `git tag v0.3.0 && git push origin v0.3.0`
+3. GitHub Actions testet, baut und signiert die APK und hängt sie an ein Release `v0.3.0`. Die Versionsnummer kommt aus dem Tag.
+
+Einmalig einrichten (Repository → Settings → Secrets and variables → Actions):
+- `KEYSTORE_BASE64`: der Signaturschlüssel, base64-kodiert (`base64 -w0 keystore/bauchgefuehl.jks`)
+- `KEYSTORE_PASSWORD`: sein Passwort
+
+Der Schlüssel muss immer derselbe bleiben, sonst lässt Android das Update nicht über die installierte App.
+
+## Bauen
+Voraussetzungen: JDK 17 und Android SDK (API 36).
+
+    ./gradlew assembleRelease        # APK: app/build/outputs/apk/release/
+    ./gradlew testDebugUnitTest      # Logik-Tests und Screenshots (app/build/screens)
+
+Lokal wird mit `keystore/bauchgefuehl.jks` signiert (nicht im Repository). Mit `-PupdateRepo=owner/repo` bekommt ein lokaler Build eine Update-Quelle.
+
+## Technik
+Kotlin, Jetpack Compose, Room, Health Connect, ML Kit Code Scanner (Google Play-Dienste), Open Food Facts API, Anthropic Java SDK (Claude).
+Lebensmitteldaten: © Open Food Facts contributors, ODbL.

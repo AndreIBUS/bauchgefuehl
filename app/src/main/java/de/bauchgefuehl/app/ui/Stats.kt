@@ -1,0 +1,146 @@
+package de.bauchgefuehl.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import de.bauchgefuehl.app.ai.ClaudeAi
+import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.bauchgefuehl.app.data.*
+import de.bauchgefuehl.app.logic.*
+import java.time.LocalDate
+
+@Composable
+fun StatsScreen(a: Analysis) {
+    val ex = LocalExtra.current
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            Header(when { a.firstTs == null -> "Noch keine Daten"; a.topTrigger != null -> "Nach ${K.TAGS[a.topTrigger.tag]} geht es deinem Bauch öfter schlechter"; else -> "Noch kein klarer Auslöser" },
+                a.firstTs?.let { "${it.dmy()} bis ${a.lastTs!!.dmy()}" })
+        }
+        if (a.firstTs == null) { item { Muted("Trage ein paar Tage lang ein, dann erscheinen hier die Zusammenhänge.", Modifier.padding(24.dp)) }; return@LazyColumn }
+        item {
+            SectionCard {
+                Row {
+                    Kpi("${a.dayCount}", "Tage erfasst", Modifier.weight(1f))
+                    Kpi((a.stools.size.toDouble() / a.dayCount).de(), "Stuhlgänge pro Tag", Modifier.weight(1f))
+                }
+                Row(Modifier.padding(top = 12.dp)) {
+                    Kpi(a.avgBristol?.de() ?: "–", "Bristol im Schnitt", Modifier.weight(1f))
+                    Kpi(pct(a.badShare), "auffällige Stuhlgänge", Modifier.weight(1f))
+                }
+            }
+        }
+        item {
+            SectionCard("Mögliche Auslöser") {
+                Muted("Anteil auffälliger Stuhlgänge (Bristol 1–2 oder 6–7, oder Schmerz ab 5) 6 bis 48 Stunden nach Mahlzeiten mit dem Auslöser. Der Strich zeigt den Wert ohne ihn.")
+                if (a.triggers.isEmpty()) Muted("Zu wenige Daten. Jeder Auslöser braucht mindestens 3 Mahlzeiten.", Modifier.padding(top = 8.dp))
+                a.triggers.forEach { BarRow(K.TAGS[it.tag] ?: it.tag, "${it.meals} Mahlz.", it.with.r, it.without.r, it.hot, pct(it.with.r), "ohne ${pct(it.without.r)}") }
+            }
+        }
+        a.enzyme?.let { e ->
+            item {
+                SectionCard("${a.profile.enzName}: Dosis-Abgleich") {
+                    Row {
+                        Kpi("${e.logged}/${e.fatMeals}", "Mahlzeiten mit Einnahme", Modifier.weight(1f))
+                        Kpi(pct(e.coverage), "der Empfehlung im Schnitt", Modifier.weight(1f))
+                    }
+                    Muted("${e.under}-mal weniger, ${e.over}-mal mehr als empfohlen. ${e.fatMeals - e.logged} fetthaltige Mahlzeiten ohne Eintrag.", Modifier.padding(vertical = 8.dp))
+                    BarRow("Unterdosiert oder vergessen", null, e.badUnder.r, a.badShare, (e.badUnder.r ?: 0.0) - (e.badOk.r ?: 0.0) >= 0.15, pct(e.badUnder.r))
+                    BarRow("Wie empfohlen", null, e.badOk.r, a.badShare, false, pct(e.badOk.r))
+                    Muted("Auffällige Stuhlgänge 2–24 h nach der Mahlzeit. Fettstuhl danach: ${e.fattyUnder}-mal unterdosiert, ${e.fattyOk}-mal passend.", Modifier.padding(top = 6.dp))
+                }
+            }
+        }
+        item {
+            SectionCard("Stress, Schlaf, Bewegung, Medikamente") {
+                Muted("Anteil auffälliger Stuhlgänge in den 24 Stunden danach (Medikamente: 2–48 h). Strich: Durchschnitt.")
+                if (a.life.isEmpty()) Muted("Trage Befinden ein oder verbinde Health Connect.", Modifier.padding(top = 8.dp))
+                a.life.forEach { BarRow(it.label, "${it.n} ${it.unit}", it.rate.r, a.badShare, a.badShare != null && (it.rate.r ?: 0.0) - a.badShare >= 0.15, pct(it.rate.r)) }
+            }
+        }
+        item {
+            SectionCard("Bristol-Verteilung") {
+                val mx = (a.dist.maxOrNull() ?: 1).coerceAtLeast(1)
+                a.dist.forEachIndexed { i, n -> BarRow("Typ ${i + 1}", K.BRISTOL[i].third, n.toDouble() / mx, null, i + 1 <= 2 || i + 1 >= 6, "$n") }
+            }
+        }
+        item { SectionCard("Letzte 14 Tage") { Strip(a) } }
+        item {
+            SectionCard("Ärztliche Einordnung") {
+                Muted("Regelbasiert nach der S3-Leitlinie Reizdarmsyndrom (DGVS) und Rom-IV. Berücksichtigt Profil, Medikamente und Einträge.")
+                Text("Warnzeichen und Hinweise", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                a.redFlags().forEach { (lvl, t) -> Text("• $t", color = if (lvl == 2) ex.warn else MaterialTheme.colorScheme.onSurface, fontWeight = if (lvl == 2) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.padding(vertical = 3.dp)) }
+                Text("Medikamente und Verdauung", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                val fx = a.medEffects()
+                if (fx.isEmpty()) Muted("Keine bekannten Auswirkungen in der Datenbank.")
+                fx.forEach { (n, t) -> Text("• $n: $t", modifier = Modifier.padding(vertical = 3.dp)) }
+            }
+        }
+        item { AiAssessment(a) }
+        item { Muted("Die Auswertung zeigt Zusammenhänge, keine Ursachen. Ernährungsumstellungen und Dosisänderungen bitte ärztlich besprechen.", Modifier.padding(16.dp)) }
+    }
+}
+
+@Composable
+private fun Kpi(v: String, l: String, m: Modifier) {
+    Column(m.padding(end = 8.dp)) {
+        HorizontalDivider(thickness = 3.dp, color = MaterialTheme.colorScheme.onSurface)
+        Text(v, fontSize = 32.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+        Muted(l)
+    }
+}
+
+@Composable
+private fun Strip(a: Analysis) {
+    val days = (13 downTo 0).map { LocalDate.now().minusDays(it.toLong()) }
+    val ex = LocalExtra.current
+    fun cell(v: Int?, hot: Boolean, mid: Boolean) = when { v == null -> ex.soft; hot -> Apricot; mid -> Color(0xFFC9A36A); else -> SageLight }
+    @Composable fun RowOf(label: String, f: (LocalDate) -> Pair<Int?, Color>) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+            Text(label, fontSize = 12.sp, color = ex.muted, modifier = Modifier.width(58.dp))
+            days.forEach { d -> val (v, c) = f(d)
+                Box(Modifier.weight(1f).padding(1.dp).height(24.dp).clip(RoundedCornerShape(4.dp)).background(c), contentAlignment = Alignment.Center) {
+                    if (v != null) Text("$v", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (c == ex.soft) MaterialTheme.colorScheme.onSurface else Color(0xFF1D1418))
+                } }
+        }
+    }
+    Row { Spacer(Modifier.width(58.dp)); days.forEach { Text("${it.dayOfMonth}", fontSize = 11.sp, color = ex.muted, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) } }
+    RowOf("Stuhl") { d -> val b = a.stools.filter { it.ts.localDate() == d }.groupingBy { it.bristol }.eachCount().maxByOrNull { it.value }?.key; b to cell(b, b != null && (b <= 2 || b >= 6), b == 3 || b == 5) }
+    RowOf("Auslöser") { d -> val n = a.meals.filter { it.ts.localDate() == d }.flatMap { it.tags }.toSet().size; (if (n > 0) n else null) to ex.soft }
+    RowOf("Stress") { d -> val v = a.moods.filter { it.ts.localDate() == d }.maxOfOrNull { it.stress }; v to cell(v, (v ?: 0) >= 7, (v ?: 0) in 5..6) }
+    RowOf("Schlaf") { d -> val v = a.moods.firstOrNull { it.ts.localDate() == d && it.sleepQ != null }?.sleepQ; v to cell(v, (v ?: 10) <= 4, (v ?: 10) in 5..6) }
+    Muted("Stuhl: häufigste Bristol-Stufe. Stress und Schlafqualität 1–10.", Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun AiAssessment(a: Analysis) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var text by rememberSaveable { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+    SectionCard("Einschätzung durch Claude") {
+        if (!ClaudeAi.enabled(ctx)) { Muted("Optional: Mit eigenem Anthropic-API-Schlüssel (Einstellungen → KI-Funktionen) bewertet Claude deine Daten ausführlich in Worten."); return@SectionCard }
+        Muted("Sendet die Auswertung (ohne Namen) an Claude. Kostet wenige Cent. Keine Diagnose.")
+        Button(enabled = !busy, onClick = {
+            scope.launch { busy = true; err = null
+                runCatching { ClaudeAi.assessment(ctx, a.report()) }.onSuccess { text = it }.onFailure { err = it.message }
+                busy = false }
+        }, modifier = Modifier.padding(top = 8.dp)) { Text(if (text == null) "Einschätzung erstellen" else "Neu erstellen") }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+        err?.let { Text(it, color = LocalExtra.current.warn, modifier = Modifier.padding(top = 8.dp)) }
+        text?.let { Text(it, modifier = Modifier.padding(top = 12.dp), lineHeight = 21.sp) }
+    }
+}

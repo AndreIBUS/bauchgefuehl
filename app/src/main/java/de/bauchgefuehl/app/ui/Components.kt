@@ -1,0 +1,225 @@
+package de.bauchgefuehl.app.ui
+
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+@Composable
+fun Header(title: String, sub: String? = null, trailing: @Composable RowScope.() -> Unit = {}) {
+    val ex = LocalExtra.current
+    Box(Modifier.fillMaxWidth().background(ex.header).statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 22.dp)) {
+        Canvas(Modifier.align(Alignment.TopEnd).size(120.dp, 70.dp)) {
+            val p = Path().apply { moveTo(size.width * .2f, size.height * .15f); cubicTo(size.width * .9f, 0f, size.width * 1.05f, size.height * .6f, size.width * .7f, size.height * .75f); cubicTo(size.width * .45f, size.height * .85f, size.width * .6f, size.height, size.width * .75f, size.height * 1.1f) }
+            drawPath(p, Apricot, style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round))
+            drawCircle(SageLight.copy(alpha = .8f), radius = 6.dp.toPx(), center = Offset(size.width * .12f, size.height * .2f))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Color(0xFFFBEEE4), fontSize = 32.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp)
+                if (sub != null) Text(sub, color = Color(0xFFE7CFC3), fontSize = 15.sp)
+            }
+            trailing()
+        }
+    }
+}
+
+@Composable
+fun SectionCard(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Card(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = androidx.compose.foundation.BorderStroke(1.dp, LocalExtra.current.line)) {
+        Column(Modifier.padding(18.dp)) {
+            if (title != null) Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+fun Label(t: String) = Text(t, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+
+@Composable
+fun Muted(t: String, modifier: Modifier = Modifier) = Text(t, color = LocalExtra.current.muted, fontSize = 14.sp, modifier = modifier)
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+fun ChipsMulti(options: Map<String, String>, selected: Set<String>, onToggle: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.forEach { (k, v) -> FilterChip(selected = k in selected, onClick = { onToggle(k) }, label = { Text(v) }) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+fun ChipsSingle(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(o) }) }
+    }
+}
+
+@Composable
+fun LabeledSlider(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit, left: String? = null, right: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+        Text(label, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text("$value", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+    }
+    Slider(value = value.toFloat(), onValueChange = { onChange(it.toInt()) }, valueRange = range.first.toFloat()..range.last.toFloat(), steps = range.last - range.first - 1)
+    if (left != null) Row { Muted(left, Modifier.weight(1f)); Muted(right ?: "") }
+}
+
+@Composable
+fun NumField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, decimal: Boolean = true) {
+    OutlinedTextField(value, { v -> onChange(v.filter { it.isDigit() || (decimal && (it == ',' || it == '.')) }) }, label = { Text(label) },
+        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number), modifier = modifier)
+}
+fun String.toDoubleDe(): Double? = replace(',', '.').toDoubleOrNull()
+
+/** Zeitpunkt: wird beim Speichern gestempelt, außer er wurde geändert. */
+class TimeState(initial: Long?) {
+    var ts by mutableLongStateOf(initial ?: System.currentTimeMillis())
+    var edited by mutableStateOf(initial != null)
+    fun resolve() = if (edited) ts else System.currentTimeMillis()
+}
+
+@Composable
+fun TimeButton(state: TimeState) {
+    val ctx = LocalContext.current
+    val dt = LocalDateTime.ofInstant(Instant.ofEpochMilli(state.ts), ZoneId.systemDefault())
+    val today = LocalDate.now()
+    val dayTxt = when (dt.toLocalDate()) { today -> "Heute"; today.minusDays(1) -> "Gestern"; else -> dt.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) }
+    fun set(n: LocalDateTime) { state.ts = n.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(); state.edited = true }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+        OutlinedButton(onClick = { DatePickerDialog(ctx, { _, y, m, d -> set(dt.withYear(y).withMonth(m + 1).withDayOfMonth(d)) }, dt.year, dt.monthValue - 1, dt.dayOfMonth).show() }) { Text(dayTxt) }
+        OutlinedButton(onClick = { TimePickerDialog(ctx, { _, h, mi -> set(dt.withHour(h).withMinute(mi)) }, dt.hour, dt.minute, true).show() }) {
+            Text(if (state.edited) dt.format(DateTimeFormatter.ofPattern("HH:mm")) else "Jetzt")
+        }
+    }
+}
+
+@Composable
+fun EditorScaffold(title: String, onClose: () -> Unit, onDelete: (() -> Unit)?, onSave: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    var confirm by remember { mutableStateOf(false) }
+    Scaffold(
+        topBar = {
+            Row(Modifier.fillMaxWidth().background(LocalExtra.current.header).statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Schließen", tint = Color(0xFFFBEEE4)) }
+                Text(title, color = Color(0xFFFBEEE4), fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (onDelete != null) IconButton(onClick = { confirm = true }) { Icon(Icons.Default.Delete, "Löschen", tint = Color(0xFFFBEEE4)) }
+            }
+        },
+        bottomBar = {
+            Surface(tonalElevation = 3.dp) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f).height(50.dp)) { Text("Abbrechen") }
+                    Button(onClick = onSave, modifier = Modifier.weight(1f).height(50.dp)) { Text("Speichern", fontWeight = FontWeight.Bold) }
+                }
+            }
+        },
+        contentWindowInsets = WindowInsets(0),
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), content = content)
+    }
+    if (confirm && onDelete != null) AlertDialog(onDismissRequest = { confirm = false },
+        confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text("Löschen") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Abbrechen") } },
+        title = { Text("Eintrag löschen?") })
+}
+
+/** Balken mit optionaler Vergleichslinie. */
+@Composable
+fun BarRow(label: String, sub: String?, value: Double?, base: Double?, hot: Boolean, valueText: String, valueSub: String? = null) {
+    val ex = LocalExtra.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.width(120.dp)) { Text(label, fontSize = 15.sp); if (sub != null) Muted(sub) }
+        Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(6.dp)).background(ex.soft)) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(((value ?: 0.0).coerceIn(0.0, 1.0)).toFloat()).clip(RoundedCornerShape(6.dp)).background(if (hot) Apricot else ex.good))
+            if (base != null) Canvas(Modifier.matchParentSize()) {
+                val x = size.width * base.toFloat().coerceIn(0f, 1f)
+                drawLine(Color.Black.copy(alpha = .75f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+            }
+        }
+        Column(Modifier.width(76.dp), horizontalAlignment = Alignment.End) { Text(valueText, fontSize = 14.sp); if (valueSub != null) Muted(valueSub) }
+    }
+}
+
+/** Gezeichnete Bristol-Formen 1–7. */
+@Composable
+fun BristolIcon(type: Int, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height; val c = Brown; val c2 = BrownLight
+        when (type) {
+            1 -> listOf(.15f to .6f, .4f to .45f, .65f to .62f, .87f to .45f).forEach { drawCircle(c, h * .17f, Offset(w * it.first, h * it.second)) }
+            2 -> { drawRoundRect(c, Offset(w * .08f, h * .35f), Size(w * .84f, h * .38f), CornerRadius(h * .2f)); listOf(.25f, .5f, .75f).forEach { drawCircle(c, h * .2f, Offset(w * it, h * .45f)) } }
+            3 -> { drawRoundRect(c, Offset(w * .08f, h * .33f), Size(w * .84f, h * .38f), CornerRadius(h * .19f)); listOf(.25f, .42f, .6f, .77f).forEach { drawLine(c2, Offset(w * it, h * .33f), Offset(w * it, h * .48f), 2.dp.toPx()) } }
+            4 -> { val p = Path().apply { moveTo(w * .1f, h * .65f); cubicTo(w * .35f, h * .1f, w * .55f, h * .9f, w * .9f, h * .4f) }; drawPath(p, c, style = Stroke(h * .28f, cap = StrokeCap.Round)) }
+            5 -> listOf(.22f, .5f, .78f).forEach { drawOval(c2, Offset(w * it - w * .13f, h * .32f), Size(w * .26f, h * .36f)) }
+            6 -> { val p = Path().apply { moveTo(w * .08f, h * .75f); cubicTo(w * .15f, h * .3f, w * .3f, h * .45f, w * .4f, h * .35f); cubicTo(w * .5f, h * .5f, w * .65f, h * .3f, w * .75f, h * .42f); cubicTo(w * .95f, h * .45f, w * .95f, h * .8f, w * .85f, h * .8f); close() }; drawPath(p, c2) }
+            else -> { val p = Path().apply { moveTo(0f, h * .6f); cubicTo(w * .25f, h * .4f, w * .5f, h * .8f, w, h * .55f); lineTo(w, h * .85f); lineTo(0f, h * .85f); close() }; drawPath(p, c2.copy(alpha = .85f)) }
+        }
+    }
+}
+
+@Composable
+fun BristolPicker(selected: Int, onSelect: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        (1..7).forEach { b ->
+            val sel = b == selected
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                .border(if (sel) 2.dp else 1.dp, if (sel) Apricot else LocalExtra.current.line, RoundedCornerShape(12.dp))
+                .background(if (sel) LocalExtra.current.soft else Color.Transparent)
+                .clickable { onSelect(b) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                BristolIcon(b, Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 3.dp))
+                Text("$b", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Kleine Symbole für die Schnellbuttons. */
+@Composable
+fun QuickIcon(kind: String, modifier: Modifier = Modifier.size(38.dp)) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        when (kind) {
+            "meal" -> { drawOval(Color(0xFFFFF8F0), Offset(w * .05f, h * .4f), Size(w * .9f, h * .45f)); drawCircle(SageLight, w * .1f, Offset(w * .38f, h * .55f)); drawCircle(Color(0xFFD9562B), w * .09f, Offset(w * .6f, h * .52f)) }
+            "stool" -> { drawRoundRect(Brown, Offset(w * .15f, h * .62f), Size(w * .7f, h * .2f), CornerRadius(h * .1f)); drawRoundRect(BrownLight, Offset(w * .25f, h * .45f), Size(w * .5f, h * .2f), CornerRadius(h * .1f)); drawCircle(BrownLight, w * .12f, Offset(w * .5f, h * .38f)) }
+            "mood" -> { drawCircle(SageLight, w * .4f); drawCircle(Color(0xFF2A1D26), w * .05f, Offset(w * .37f, h * .42f)); drawCircle(Color(0xFF2A1D26), w * .05f, Offset(w * .63f, h * .42f))
+                drawArc(Color(0xFF2A1D26), 20f, 140f, false, Offset(w * .32f, h * .4f), Size(w * .36f, h * .3f), style = Stroke(w * .06f, cap = StrokeCap.Round)) }
+            else -> { rotate(-35f) { drawRoundRect(Color(0xFFFFF8F0), Offset(w * .12f, h * .33f), Size(w * .76f, h * .34f), CornerRadius(h * .17f)); drawRoundRect(Apricot, Offset(w * .5f, h * .33f), Size(w * .38f, h * .34f), CornerRadius(h * .17f)) } }
+        }
+    }
+}

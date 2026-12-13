@@ -1,0 +1,47 @@
+package de.bauchgefuehl.app.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Open Food Facts: freie Lebensmitteldatenbank (ODbL). */
+object OpenFoodFacts {
+    data class Product(val code: String, val name: String, val brand: String, val kcal100: Double, val portion: Double, val fat100: Double?,
+                       val ingredients: String, val tags: List<String>)
+
+    private const val UA = "Bauchgefuehl-Android/0.1 (open source IBS diary)"
+    private const val FIELDS = "code,product_name,product_name_de,brands,nutriments,ingredients_text_de,ingredients_text,serving_quantity,allergens_tags"
+
+    private fun get(url: String): JSONObject {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.setRequestProperty("User-Agent", UA); c.connectTimeout = 10000; c.readTimeout = 15000
+        try { return JSONObject(c.inputStream.bufferedReader().readText()) } finally { c.disconnect() }
+    }
+
+    private fun parse(p: JSONObject, code: String? = null): Product? {
+        val name = p.optString("product_name_de").ifBlank { p.optString("product_name") }.ifBlank { return null }
+        val n = p.optJSONObject("nutriments")
+        val kcal = n?.optDouble("energy-kcal_100g")?.takeIf { !it.isNaN() } ?: n?.optDouble("energy_100g")?.takeIf { !it.isNaN() }?.div(4.184) ?: 0.0
+        val fat = n?.optDouble("fat_100g")?.takeIf { !it.isNaN() }
+        val ing = p.optString("ingredients_text_de").ifBlank { p.optString("ingredients_text") }
+        val allergens = p.optJSONArray("allergens_tags")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+        val tags = (K.tagsFromText(ing) + if ("en:gluten" in allergens) listOf("weizen") else emptyList()).distinct()
+        val portion = p.optDouble("serving_quantity").takeIf { !it.isNaN() && it > 0 } ?: 100.0
+        val brands = when (val b = p.opt("brands")) { is String -> b; is org.json.JSONArray -> b.optString(0); else -> "" }
+        return Product(code ?: p.optString("code"), name, brands.split(",").first().trim(), kcal, portion, fat, ing, tags)
+    }
+
+    suspend fun byBarcode(code: String): Product? = withContext(Dispatchers.IO) {
+        val j = get("https://world.openfoodfacts.org/api/v2/product/${URLEncoder.encode(code, "UTF-8")}.json?fields=$FIELDS")
+        if (j.optInt("status") != 1) null else j.optJSONObject("product")?.let { parse(it, code) }
+    }
+
+    suspend fun search(q: String): List<Product> = withContext(Dispatchers.IO) {
+        val j = get("https://search.openfoodfacts.org/search?q=${URLEncoder.encode(q, "UTF-8")}&langs=de&page_size=25&fields=$FIELDS")
+        val hits = j.optJSONArray("hits") ?: return@withContext emptyList()
+        (0 until hits.length()).mapNotNull { hits.optJSONObject(it)?.let { h -> parse(h) } }
+    }
+}
