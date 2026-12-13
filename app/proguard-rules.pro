@@ -18,3 +18,4 @@
 -keep class com.anthropic.models.messages.Model { *; }
 -keep class okhttp3.** { *; }
 -keep class okio.** { *; }
+-keep class com.anthropic.models.models.** { *; }

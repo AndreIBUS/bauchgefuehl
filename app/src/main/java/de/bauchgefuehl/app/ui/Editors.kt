@@ -79,8 +79,26 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         }.onFailure { info = it.message ?: "KI-Erkennung fehlgeschlagen." }
         busy = false
     }
+    var needKey by remember { mutableStateOf(false) }
+    fun readLabelOnDevice(uri: Uri) = scope.launch {
+        busy = true; info = "Verpackung wird gelesen …"
+        runCatching { LabelReader.read(ctx, uri) }.onSuccess { l ->
+            tags = tags + l.tags
+            if (l.kcal100 != null || l.fat100 != null) items += Item(q.trim().ifBlank { "Produkt (Foto)" }, l.kcal100 ?: 0.0, 100.0, l.fat100)
+            info = when {
+                l.text.isBlank() -> "Keine Schrift erkannt. Näher ran und scharf stellen."
+                else -> listOfNotNull(
+                    if (l.tags.isEmpty()) "Keine bekannten Auslöser gefunden." else "Erkannt: " + l.tags.joinToString(", ") { K.TAGS[it] ?: it } + ".",
+                    if (l.kcal100 != null || l.fat100 != null) "Nährwerte pro 100 g übernommen – Name und Menge bitte anpassen." else null,
+                    l.ingredients?.let { "Zutaten: ${it.take(200)}" })
+                    .joinToString(" ")
+            }
+        }.onFailure { info = "Texterkennung nicht verfügbar (Google-Play-Dienste nötig)." }
+        busy = false
+    }
     fun analyzeUri(uri: Uri) {
         val pkg = packageMode
+        if (!aiOn) { if (pkg) readLabelOnDevice(uri) else needKey = true; return }
         runAi(if (pkg) "Verpackung wird gelesen" else "Foto wird ausgewertet") {
             val jpeg = ClaudeAi.loadJpeg(ctx, uri)
             if (pkg) ClaudeAi.mealFromPackage(ctx, jpeg) else ClaudeAi.mealFromPhoto(ctx, jpeg)
@@ -122,7 +140,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         TimeButton(time)
 
         Label("Lebensmittel")
-        OutlinedTextField(q, { q = it }, label = { Text("Suchen, z. B. Haferflocken") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(q, { q = it }, label = { Text("Suchen oder Mahlzeit beschreiben") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             FilledTonalButton(onClick = {
                 val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E).build()
@@ -142,16 +160,19 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                     if (online.isEmpty() && info == null) info = "Nichts gefunden." }
             }) { Text("Online suchen") }
         }
-        if (aiOn) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                OutlinedButton(enabled = !busy, onClick = { shoot(false) }) { Text("Foto vom Essen") }
-                OutlinedButton(enabled = !busy, onClick = { shoot(true) }) { Text("Verpackung") }
-                TextButton(enabled = !busy, onClick = { packageMode = false; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Galerie") }
-            }
-            if (q.trim().length >= 3) TextButton(enabled = !busy, onClick = { val t = q.trim(); runAi("Beschreibung wird zerlegt") { ClaudeAi.mealFromText(ctx, t) } }) {
-                Text("„${q.trim().take(30)}“ mit KI in Bestandteile zerlegen")
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            OutlinedButton(enabled = !busy, onClick = { if (aiOn) shoot(false) else needKey = true }) { Text("Foto vom Essen") }
+            OutlinedButton(enabled = !busy, onClick = { shoot(true) }) { Text(if (aiOn) "Verpackung" else "Zutatenliste") }
         }
+        TextButton(enabled = !busy, onClick = { packageMode = !aiOn; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+            Text(if (aiOn) "Bild aus der Galerie" else "Zutatenliste aus der Galerie")
+        }
+        if (needKey) AlertDialog(onDismissRequest = { needKey = false }, confirmButton = { TextButton(onClick = { needKey = false }) { Text("OK") } },
+            title = { Text("Auswertung mit KI") },
+            text = { Text("Fotos und Beschreibungen wertet Claude aus. Dafür in Einstellungen → KI-Funktionen einen eigenen API-Schlüssel eintragen (console.anthropic.com, wenige Cent pro Foto).\n\nOhne Schlüssel kostenlos: „Zutatenliste“ fotografieren – die App liest Zutaten, kcal und Fett direkt auf dem Handy.") })
+        if (q.trim().length >= 3) TextButton(enabled = !busy, onClick = {
+            val t = q.trim(); if (aiOn) runAi("Beschreibung wird ausgewertet") { ClaudeAi.mealFromText(ctx, t) } else needKey = true
+        }) { Text("„${q.trim().take(30)}“ mit KI auswerten") }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
 
         val local = if (q.isBlank()) {

@@ -41,6 +41,17 @@ object ClaudeAi {
         return AnthropicOkHttpClient.builder().apiKey(k).build().also { cached = k to it }
     }
 
+    /** Prüft einen Schlüssel mit einer kostenlosen Abfrage (Modellinfo, keine Tokens). null = gültig, sonst Fehlertext. */
+    suspend fun test(key: String): String? = withContext(Dispatchers.IO) {
+        if (!key.startsWith("sk-ant-")) return@withContext "Das sieht nicht wie ein Claude-API-Schlüssel aus (beginnt mit sk-ant-)."
+        val c = AnthropicOkHttpClient.builder().apiKey(key).build()
+        try { c.models().retrieve(MODEL); null }
+        catch (e: UnauthorizedException) { "Schlüssel ungültig oder gelöscht." }
+        catch (e: AnthropicServiceException) { if (e.statusCode() == 403) "Schlüssel gesperrt oder Konto ohne Zugriff." else null }
+        catch (e: Exception) { null } // offline: speichern, Fehler zeigt sich bei der ersten Nutzung
+        finally { runCatching { c.close() } }
+    }
+
     /** Liest ein Bild, verkleinert es auf max. 1280 px und kodiert es als JPEG. */
     fun loadJpeg(c: Context, uri: Uri, max: Int = 1280): ByteArray {
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }

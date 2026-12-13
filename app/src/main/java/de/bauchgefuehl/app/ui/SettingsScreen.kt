@@ -130,20 +130,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
             }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Arztbericht teilen") }
         }
 
-        SectionCard("KI-Funktionen (optional)") {
-            var key by remember { mutableStateOf(ClaudeAi.key(ctx)) }
-            var show by remember { mutableStateOf(false) }
-            Muted("Mit einem eigenen Schlüssel der Claude API erkennt die App Mahlzeiten auf Fotos, liest Verpackungen und Zutatenlisten, zerlegt Beschreibungen und schreibt eine Einschätzung deiner Daten. Jede Anfrage kostet wenige Cent auf deinem Anthropic-Konto. Den Schlüssel bekommst du unter console.anthropic.com → API Keys.")
-            OutlinedTextField(key, { key = it.trim() }, label = { Text("API-Schlüssel (sk-ant-…)") }, singleLine = true,
-                visualTransformation = if (show) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                Button(onClick = { ClaudeAi.setKey(ctx, key); toast(if (key.isBlank()) "KI-Funktionen aus" else "Gespeichert") }) { Text("Speichern") }
-                TextButton(onClick = { show = !show }) { Text(if (show) "Verbergen" else "Anzeigen") }
-                if (key.isNotBlank()) TextButton(onClick = { key = ""; ClaudeAi.setKey(ctx, "") }) { Text("Entfernen") }
-            }
-            Muted("Der Schlüssel bleibt nur auf diesem Gerät und ist nicht im Backup.", Modifier.padding(top = 4.dp))
-        }
+        AiKeySection()
 
         UpdateSection()
 
@@ -225,5 +212,61 @@ private fun AutoBackupSection() {
             TextButton(onClick = { de.bauchgefuehl.app.AutoBackup.disable(ctx); tick++ }) { Text("Ausschalten") }
             Muted("Wiederherstellen: unten „Backup einlesen“ und diese Datei wählen.")
         }
+    }
+}
+
+@Composable
+private fun AiKeySection() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var key by remember { mutableStateOf(ClaudeAi.key(ctx)) }
+    var show by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    fun open(url: String) = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    fun save(k: String) = scope.launch {
+        busy = true; msg = null
+        val err = ClaudeAi.test(k)
+        if (err == null) { ClaudeAi.setKey(ctx, k); key = k; msg = true to "Schlüssel funktioniert und ist gespeichert. Foto- und Textauswertung sind jetzt aktiv." }
+        else msg = false to err
+        busy = false
+    }
+    SectionCard("KI-Funktionen (optional)") {
+        Muted("Mit Claude erkennt die App Mahlzeiten auf Fotos, liest Verpackungen, wertet Beschreibungen aus und schreibt eine Einschätzung deiner Daten. Der Schlüssel selbst ist kostenlos, bezahlt wird nur die Nutzung von deinem Guthaben: etwa 1–3 Cent pro Foto. 5 € reichen für viele Monate.")
+        if (key.isNotBlank()) {
+            Text("✓ KI aktiv", fontWeight = FontWeight.SemiBold, color = Sage, modifier = Modifier.padding(top = 10.dp))
+            Muted("Schlüssel: ${key.take(10)}…${key.takeLast(4)}")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                OutlinedButton(onClick = { open("https://console.anthropic.com/settings/billing") }) { Text("Guthaben ansehen") }
+                TextButton(onClick = { key = ""; ClaudeAi.setKey(ctx, ""); msg = null }) { Text("Entfernen") }
+            }
+        } else {
+            Text("Einrichten in 4 Schritten", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            @Composable fun Step(n: Int, text: String, button: String?, url: String?) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                    Text("$n", fontWeight = FontWeight.Bold, color = Apricot, modifier = Modifier.width(22.dp))
+                    Text(text, modifier = Modifier.weight(1f), fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp))
+                    if (button != null && url != null) TextButton(onClick = { open(url) }) { Text(button) }
+                }
+            }
+            Step(1, "Konto bei Anthropic anlegen (eigenes Konto, nicht claude.ai)", "Öffnen", "https://console.anthropic.com/")
+            Step(2, "Unter Billing Guthaben aufladen, z. B. 5 €", "Billing", "https://console.anthropic.com/settings/billing")
+            Step(3, "„Create Key“ tippen, Namen „Bauchgefühl“ eingeben, Schlüssel kopieren", "API Keys", "https://console.anthropic.com/settings/keys")
+            Step(4, "Zurück in die App und hier einfügen", null, null)
+            Button(enabled = !busy, onClick = {
+                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                val t = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()?.trim().orEmpty()
+                if (t.isBlank()) msg = false to "Die Zwischenablage ist leer. Kopiere den Schlüssel in Schritt 3." else save(t)
+            }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(if (busy) "Prüfe …" else "Schlüssel aus Zwischenablage einfügen") }
+            TextButton(onClick = { show = !show }) { Text(if (show) "Manuelle Eingabe ausblenden" else "Oder von Hand eingeben") }
+            if (show) {
+                var manual by remember { mutableStateOf("") }
+                OutlinedTextField(manual, { manual = it.trim() }, label = { Text("sk-ant-…") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                Button(enabled = !busy && manual.isNotBlank(), onClick = { save(manual) }, modifier = Modifier.padding(top = 6.dp)) { Text("Prüfen und speichern") }
+            }
+        }
+        msg?.let { (ok, t) -> Text(t, color = if (ok) Sage else LocalExtra.current.warn, modifier = Modifier.padding(top = 8.dp)) }
+        Muted("Der Schlüssel bleibt nur auf diesem Gerät und ist nicht im Backup.", Modifier.padding(top = 6.dp))
     }
 }

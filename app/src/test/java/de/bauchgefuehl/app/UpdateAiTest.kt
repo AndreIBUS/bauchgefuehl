@@ -29,3 +29,20 @@ class UpdateAiTest {
 
     @Test(expected = ClaudeAi.AiError::class) fun rejectsNonJson() { ClaudeAi.parseMeal("Ich kann das nicht erkennen.") }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class LabelReaderTest {
+    @Test fun readsGermanLabel() {
+        val l = de.bauchgefuehl.app.data.LabelReader.parse("""Tomatensoße
+Zutaten: Tomaten (75%), Zwiebeln, Sahne, Weizenmehl, Knoblauch, Salz. Kann Spuren von Sellerie enthalten.
+Nährwerte je 100 g
+Energie 420 kJ / 101 kcal
+Fett 5,4 g
+davon gesättigte Fettsäuren 2,1 g""")
+        assertEquals(101.0, l.kcal100!!, 0.01)
+        assertEquals(5.4, l.fat100!!, 0.01)
+        assertTrue("fruktan" in l.tags)
+        assertTrue("weizen" in l.tags)
+        assertTrue(l.ingredients!!.startsWith("Tomaten"))
+    }
+}
