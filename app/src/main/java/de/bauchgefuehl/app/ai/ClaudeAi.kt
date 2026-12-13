@@ -64,7 +64,7 @@ object ClaudeAi {
         return ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
     }
 
-    private val FORMAT = """
+    internal val FORMAT = """
 Antworte NUR mit einem JSON-Objekt in diesem Format, ohne weiteren Text:
 {"komponenten":[{"name":"deutscher Name","gramm":Zahl,"kcal100":Zahl,"fett100":Zahl}],"ausloeser":["…"],"vielleicht_versteckt":["…"],"hinweis":"ein kurzer Satz auf Deutsch"}
 Erlaubte Werte für ausloeser und vielleicht_versteckt: ${K.TAGS.keys.joinToString(", ")}.
@@ -111,19 +111,16 @@ Fett ist wichtig, weil danach Verdauungsenzyme dosiert werden: schätze fett100 
         return AiMeal(items, tags, strs("vielleicht_versteckt") - tags.toSet(), o.optString("hinweis"))
     }
 
-    suspend fun mealFromPhoto(c: Context, jpeg: ByteArray) = parseMeal(ask(c,
-        "Du hilfst bei einem Ernährungstagebuch für Reizdarm. Erkenne auf dem Foto die Speisen und Getränke, schätze die Portion in Gramm, kcal und Fett pro 100 g.\n$FORMAT",
-        jpeg, BetaOutputConfig.Effort.LOW, 4000))
+    val PROMPT_PHOTO get() = "Du hilfst bei einem Ernährungstagebuch für Reizdarm. Erkenne auf dem Foto die Speisen und Getränke, schätze die Portion in Gramm, kcal und Fett pro 100 g.\n$FORMAT"
+    val PROMPT_PACKAGE get() = "Du hilfst bei einem Ernährungstagebuch für Reizdarm. Das Foto zeigt eine Lebensmittelverpackung (Vorderseite, Nährwerttabelle oder Zutatenliste). Lies Produktname, kcal und Fett pro 100 g und die Zutaten. Gib das Produkt als eine Komponente mit einer üblichen Portion an und leite die Auslöser aus der Zutatenliste ab. Ist keine Zutatenliste sichtbar, schreibe das in den Hinweis.\n$FORMAT"
+    fun promptText(text: String) = "Du hilfst bei einem Ernährungstagebuch für Reizdarm. Zerlege diese Beschreibung einer Mahlzeit in Bestandteile mit geschätzter Menge, kcal und Fett pro 100 g:\n\"\"\"${text.take(500)}\"\"\"\n$FORMAT"
 
-    suspend fun mealFromPackage(c: Context, jpeg: ByteArray) = parseMeal(ask(c,
-        "Du hilfst bei einem Ernährungstagebuch für Reizdarm. Das Foto zeigt eine Lebensmittelverpackung (Vorderseite, Nährwerttabelle oder Zutatenliste). Lies Produktname, kcal und Fett pro 100 g und die Zutaten. Gib das Produkt als eine Komponente mit einer üblichen Portion an und leite die Auslöser aus der Zutatenliste ab. Ist keine Zutatenliste sichtbar, schreibe das in den Hinweis.\n$FORMAT",
-        jpeg, BetaOutputConfig.Effort.LOW, 4000))
+    suspend fun mealFromPhoto(c: Context, jpeg: ByteArray) = parseMeal(ask(c, PROMPT_PHOTO, jpeg, BetaOutputConfig.Effort.LOW, 4000))
+    suspend fun mealFromPackage(c: Context, jpeg: ByteArray) = parseMeal(ask(c, PROMPT_PACKAGE, jpeg, BetaOutputConfig.Effort.LOW, 4000))
+    suspend fun mealFromText(c: Context, text: String) = parseMeal(ask(c, promptText(text), null, BetaOutputConfig.Effort.LOW, 4000))
+    suspend fun assessment(c: Context, report: String): String = ask(c, promptAssessment(report), null, BetaOutputConfig.Effort.MEDIUM, 16000)
 
-    suspend fun mealFromText(c: Context, text: String) = parseMeal(ask(c,
-        "Du hilfst bei einem Ernährungstagebuch für Reizdarm. Zerlege diese Beschreibung einer Mahlzeit in Bestandteile mit geschätzter Menge, kcal und Fett pro 100 g:\n\"\"\"${text.take(500)}\"\"\"\n$FORMAT",
-        null, BetaOutputConfig.Effort.LOW, 4000))
-
-    suspend fun assessment(c: Context, report: String): String = ask(c, """
+    fun promptAssessment(report: String) = """
 Du bist eine medizinische Informationshilfe für Menschen mit Reizdarm-Beschwerden in Deutschland. Grundlage: S3-Leitlinie Reizdarmsyndrom der DGVS und Rom-IV-Kriterien. Du stellst keine Diagnose.
 Bewerte die folgenden Tagebuchdaten. Berücksichtige Alter, Geschlecht, Vorerkrankungen, Medikamente (inkl. Wirkung auf die Verdauung), Enzymersatz und dessen Dosierung, und Lebensstil.
 Antworte auf Deutsch in einfacher Sprache, als reiner Text ohne Markdown-Zeichen, mit diesen Abschnitten:
@@ -136,5 +133,5 @@ Antworte auf Deutsch in einfacher Sprache, als reiner Text ohne Markdown-Zeichen
 Schreibe nichts, was über die Daten hinausgeht.
 
 DATEN:
-$report""".trimIndent(), null, BetaOutputConfig.Effort.MEDIUM, 16000)
+$report""".trimIndent()
 }

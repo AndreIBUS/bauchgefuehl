@@ -46,3 +46,13 @@ davon gesättigte Fettsäuren 2,1 g""")
         assertTrue(l.ingredients!!.startsWith("Tomaten"))
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class ClaudeAppAnswerTest {
+    @Test fun parsesCopiedCodeBlock() {
+        val copied = "```json\n{\"komponenten\":[{\"name\":\"Linsensuppe\",\"gramm\":400,\"kcal100\":95,\"fett100\":3}],\"ausloeser\":[\"gos\",\"fruktan\"],\"vielleicht_versteckt\":[],\"hinweis\":\"Zwiebeln üblich.\"}\n```"
+        val r = ClaudeAi.parseMeal(copied)
+        assertEquals("Linsensuppe", r.items.single().name)
+        assertEquals(listOf("gos", "fruktan"), r.tags)
+    }
+}

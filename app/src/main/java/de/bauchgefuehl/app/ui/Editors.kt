@@ -7,6 +7,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import de.bauchgefuehl.app.ai.ClaudeAi
+import de.bauchgefuehl.app.ai.ClaudeShare
 import java.io.File
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -70,16 +71,30 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     val aiOn = remember { ClaudeAi.enabled(ctx) }
     var aiHidden by remember { mutableStateOf<List<String>>(emptyList()) }
     var packageMode by remember { mutableStateOf(false) }
+    fun applyAi(r: ClaudeAi.AiMeal) {
+        r.items.forEach { items += Item(it.name, it.kcal100, it.g, it.fat100) }
+        tags = tags + r.tags; aiHidden = r.hidden; q = ""; online = emptyList()
+        info = listOfNotNull(if (r.items.isEmpty()) "Nichts erkannt." else "Von Claude geschätzt – bitte Mengen prüfen.", r.hint.takeIf { it.isNotBlank() }).joinToString(" ")
+    }
     fun runAi(label: String, block: suspend () -> ClaudeAi.AiMeal) = scope.launch {
         busy = true; info = "$label …"
-        runCatching { block() }.onSuccess { r ->
-            r.items.forEach { items += Item(it.name, it.kcal100, it.g, it.fat100) }
-            tags = tags + r.tags; aiHidden = r.hidden; q = ""; online = emptyList()
-            info = listOfNotNull(if (r.items.isEmpty()) "Nichts erkannt." else "Von Claude geschätzt – bitte Mengen prüfen.", r.hint.takeIf { it.isNotBlank() }).joinToString(" ")
-        }.onFailure { info = it.message ?: "KI-Erkennung fehlgeschlagen." }
+        runCatching { block() }.onSuccess { applyAi(it) }.onFailure { info = it.message ?: "KI-Erkennung fehlgeschlagen." }
         busy = false
     }
-    var needKey by remember { mutableStateOf(false) }
+    // Kostenloser Weg über die Claude-App (claude.ai-Konto): senden, Antwort kopieren, zurück
+    var awaitingClaude by remember { mutableStateOf(false) }
+    var noClaude by remember { mutableStateOf(false) }
+    fun takeClaudeAnswer(silent: Boolean) {
+        val t = ClaudeShare.pasted(ctx)
+        if (t == null) { if (!silent) info = "In der Zwischenablage ist noch keine Antwort von Claude. Tippe in der Claude-App bei der Antwort auf Kopieren."; return }
+        runCatching { ClaudeAi.parseMeal(t) }.onSuccess { applyAi(it); awaitingClaude = false }.onFailure { if (!silent) info = "Die kopierte Antwort ließ sich nicht lesen." }
+    }
+    androidx.lifecycle.compose.LifecycleResumeEffect(awaitingClaude) { if (awaitingClaude) takeClaudeAnswer(silent = true); onPauseOrDispose { } }
+    fun viaClaudeApp(send: () -> Unit) {
+        if (!ClaudeShare.installed(ctx)) { noClaude = true; return }
+        send(); awaitingClaude = true
+        info = "Claude antwortet in der Claude-App. Dort bei der Antwort auf Kopieren tippen und zurückkommen – die Werte werden übernommen."
+    }
     fun readLabelOnDevice(uri: Uri) = scope.launch {
         busy = true; info = "Verpackung wird gelesen …"
         runCatching { LabelReader.read(ctx, uri) }.onSuccess { l ->
@@ -98,7 +113,11 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     }
     fun analyzeUri(uri: Uri) {
         val pkg = packageMode
-        if (!aiOn) { if (pkg) readLabelOnDevice(uri) else needKey = true; return }
+        if (!aiOn) {
+            if (pkg) readLabelOnDevice(uri)
+            else viaClaudeApp { runCatching { ClaudeShare.sendImage(ctx, ClaudeAi.loadJpeg(ctx, uri), false) }.onFailure { info = "Bild konnte nicht gelesen werden." } }
+            return
+        }
         runAi(if (pkg) "Verpackung wird gelesen" else "Foto wird ausgewertet") {
             val jpeg = ClaudeAi.loadJpeg(ctx, uri)
             if (pkg) ClaudeAi.mealFromPackage(ctx, jpeg) else ClaudeAi.mealFromPhoto(ctx, jpeg)
@@ -161,18 +180,32 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             }) { Text("Online suchen") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            OutlinedButton(enabled = !busy, onClick = { if (aiOn) shoot(false) else needKey = true }) { Text("Foto vom Essen") }
+            OutlinedButton(enabled = !busy, onClick = { if (aiOn || ClaudeShare.installed(ctx)) shoot(false) else noClaude = true }) { Text("Foto vom Essen") }
             OutlinedButton(enabled = !busy, onClick = { shoot(true) }) { Text(if (aiOn) "Verpackung" else "Zutatenliste") }
         }
-        TextButton(enabled = !busy, onClick = { packageMode = !aiOn; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-            Text(if (aiOn) "Bild aus der Galerie" else "Zutatenliste aus der Galerie")
+        Row {
+            TextButton(enabled = !busy, onClick = { packageMode = false; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Essen aus Galerie") }
+            TextButton(enabled = !busy, onClick = { packageMode = true; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text(if (aiOn) "Verpackung aus Galerie" else "Zutatenliste aus Galerie") }
         }
-        if (needKey) AlertDialog(onDismissRequest = { needKey = false }, confirmButton = { TextButton(onClick = { needKey = false }) { Text("OK") } },
-            title = { Text("Auswertung mit KI") },
-            text = { Text("Fotos und Beschreibungen wertet Claude aus. Dafür in Einstellungen → KI-Funktionen einen eigenen API-Schlüssel eintragen (console.anthropic.com, wenige Cent pro Foto).\n\nOhne Schlüssel kostenlos: „Zutatenliste“ fotografieren – die App liest Zutaten, kcal und Fett direkt auf dem Handy.") })
         if (q.trim().length >= 3) TextButton(enabled = !busy, onClick = {
-            val t = q.trim(); if (aiOn) runAi("Beschreibung wird ausgewertet") { ClaudeAi.mealFromText(ctx, t) } else needKey = true
+            val t = q.trim()
+            if (aiOn) runAi("Beschreibung wird ausgewertet") { ClaudeAi.mealFromText(ctx, t) } else viaClaudeApp { ClaudeShare.sendText(ctx, ClaudeAi.promptText(t)) }
         }) { Text("„${q.trim().take(30)}“ mit KI auswerten") }
+        if (awaitingClaude) Card(Modifier.fillMaxWidth().padding(top = 8.dp), colors = CardDefaults.cardColors(containerColor = LocalExtra.current.soft)) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Warte auf Claudes Antwort", fontWeight = FontWeight.SemiBold)
+                Muted("In der Claude-App die Antwort kopieren (Kopieren-Symbol am Codeblock) und hierher zurückkehren.")
+                Row {
+                    TextButton(onClick = { takeClaudeAnswer(silent = false) }) { Text("Antwort übernehmen") }
+                    TextButton(onClick = { awaitingClaude = false; info = null }) { Text("Abbrechen") }
+                }
+            }
+        }
+        if (noClaude) AlertDialog(onDismissRequest = { noClaude = false },
+            confirmButton = { TextButton(onClick = { noClaude = false; ClaudeShare.openStore(ctx) }) { Text("Claude-App holen") } },
+            dismissButton = { TextButton(onClick = { noClaude = false }) { Text("Schließen") } },
+            title = { Text("Auswertung mit Claude") },
+            text = { Text("Kostenlos geht es mit der Claude-App und einem claude.ai-Konto: Die App schickt Foto oder Beschreibung mit fertiger Anweisung an Claude, du kopierst die Antwort und kommst zurück.\n\nOhne Konto kostenlos: „Zutatenliste“ fotografieren – die App liest Zutaten, kcal und Fett direkt auf dem Handy.\n\nOptional, am bequemsten: eigener API-Schlüssel in Einstellungen → KI-Funktionen.") })
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
 
         val local = if (q.isBlank()) {

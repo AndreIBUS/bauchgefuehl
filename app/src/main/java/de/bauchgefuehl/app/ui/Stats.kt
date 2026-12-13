@@ -152,7 +152,15 @@ private fun AiAssessment(a: Analysis) {
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
     SectionCard("Einschätzung durch Claude") {
-        if (!ClaudeAi.enabled(ctx)) { Muted("Optional: Mit eigenem Anthropic-API-Schlüssel (Einstellungen → KI-Funktionen) bewertet Claude deine Daten ausführlich in Worten."); return@SectionCard }
+        if (!ClaudeAi.enabled(ctx)) {
+            Muted("Claude bewertet deine Daten ausführlich in Worten – kostenlos über die Claude-App mit deinem claude.ai-Konto. Gesendet wird die Auswertung ohne Namen.")
+            Button(onClick = {
+                if (de.bauchgefuehl.app.ai.ClaudeShare.installed(ctx)) de.bauchgefuehl.app.ai.ClaudeShare.sendText(ctx, ClaudeAi.promptAssessment(a.report()), wantsJson = false)
+                else de.bauchgefuehl.app.ai.ClaudeShare.openStore(ctx)
+            }, modifier = Modifier.padding(top = 8.dp)) { Text(if (de.bauchgefuehl.app.ai.ClaudeShare.installed(ctx)) "In der Claude-App bewerten lassen" else "Claude-App holen") }
+            Muted("Mit eigenem API-Schlüssel erscheint die Einschätzung direkt hier.", Modifier.padding(top = 6.dp))
+            return@SectionCard
+        }
         Muted("Sendet die Auswertung (ohne Namen) an Claude. Kostet wenige Cent. Keine Diagnose.")
         Button(enabled = !busy, onClick = {
             scope.launch { busy = true; err = null

@@ -232,7 +232,8 @@ private fun AiKeySection() {
         busy = false
     }
     SectionCard("KI-Funktionen (optional)") {
-        Muted("Mit Claude erkennt die App Mahlzeiten auf Fotos, liest Verpackungen, wertet Beschreibungen aus und schreibt eine Einschätzung deiner Daten. Der Schlüssel selbst ist kostenlos, bezahlt wird nur die Nutzung von deinem Guthaben: etwa 1–3 Cent pro Foto. 5 € reichen für viele Monate.")
+        Muted("Ohne Schlüssel und kostenlos: Fotos, Beschreibungen und die Einschätzung laufen über die Claude-App mit deinem claude.ai-Konto (senden, Antwort kopieren, zurück). Zutatenlisten liest die App selbst.")
+        Muted("Optional bequemer – alles direkt in der App: eigener API-Schlüssel. Der Schlüssel ist kostenlos, bezahlt wird nur die Nutzung vom Guthaben (etwa 1–3 Cent pro Foto).", Modifier.padding(top = 6.dp))
         if (key.isNotBlank()) {
             Text("✓ KI aktiv", fontWeight = FontWeight.SemiBold, color = Sage, modifier = Modifier.padding(top = 10.dp))
             Muted("Schlüssel: ${key.take(10)}…${key.takeLast(4)}")
@@ -241,7 +242,7 @@ private fun AiKeySection() {
                 TextButton(onClick = { key = ""; ClaudeAi.setKey(ctx, ""); msg = null }) { Text("Entfernen") }
             }
         } else {
-            Text("Einrichten in 4 Schritten", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            Text("Schlüssel einrichten (optional)", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
             @Composable fun Step(n: Int, text: String, button: String?, url: String?) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
                     Text("$n", fontWeight = FontWeight.Bold, color = Apricot, modifier = Modifier.width(22.dp))
