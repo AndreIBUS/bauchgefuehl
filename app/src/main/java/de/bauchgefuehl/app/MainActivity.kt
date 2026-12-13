@@ -58,10 +58,14 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
     var edit by remember { mutableStateOf<Edit?>(null) }
 
     LaunchedEffect(openMood.value) { if (openMood.value) { edit = Edit.O(null); openMood.value = false } }
-    // Health Connect beim Start abgleichen (höchstens alle 3 Stunden)
-    LaunchedEffect(Unit) {
-        if (Health.available(ctx) && Health.granted(ctx).isNotEmpty() && System.currentTimeMillis() - prefs.lastHealthSync > 3 * 3_600_000L)
-            runCatching { repo.saveDays(Health.sync(ctx)); prefs.markHealthSync(System.currentTimeMillis()) }
+    // Health Connect bei jedem Öffnen abgleichen (höchstens einmal pro Minute; 90 Tage einmal täglich, sonst die letzten 10 Tage)
+    var resumes by remember { mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { resumes++; onPauseOrDispose { } }
+    LaunchedEffect(resumes) {
+        if (resumes == 0) return@LaunchedEffect
+        val since = System.currentTimeMillis() - prefs.lastHealthSync
+        if (since > 60_000L && Health.available(ctx) && Health.granted(ctx).isNotEmpty())
+            runCatching { repo.saveDays(Health.sync(ctx, if (since > 24 * 3_600_000L) 90 else 10)); prefs.markHealthSync(System.currentTimeMillis()) }
     }
 
     // Update-Prüfung (höchstens einmal täglich)

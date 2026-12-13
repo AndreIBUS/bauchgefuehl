@@ -270,7 +270,8 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     var bloat by remember { mutableIntStateOf(existing?.bloating ?: 2) }
     var flags by remember { mutableStateOf(existing?.flags?.toSet() ?: emptySet()) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
-    EditorScaffold("Stuhlgang", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
+    val empty = "ohne" in flags
+    EditorScaffold(if (empty) "Toilettengang" else "Stuhlgang", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         scope.launch {
             repo.save(Stool(existing?.id ?: newId(), time.resolve(), b, urg, pain, bloat, flags.toList(), note.trim()))
             if ("blut" in flags) Toast.makeText(ctx, "Gespeichert. Blut im Stuhl bitte ärztlich abklären lassen.", Toast.LENGTH_LONG).show()
@@ -278,14 +279,23 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
         }
     }) {
         TimeButton(time)
-        Label("Bristol-Stuhlformen-Skala")
-        BristolPicker(b) { b = it }
-        K.BRISTOL[b - 1].let { Muted("Typ ${it.first}: ${it.second} (${it.third})", Modifier.padding(top = 6.dp)) }
-        LabeledSlider("Dringlichkeit", urg, 0..10, { urg = it })
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Ohne Erfolg", fontWeight = FontWeight.SemiBold)
+                Muted("Nur Drang, z. B. vorsorglich vor dem Losgehen")
+            }
+            Switch(empty, { on -> flags = if (on) flags + "ohne" else flags - "ohne" })
+        }
+        if (!empty) {
+            Label("Bristol-Stuhlformen-Skala")
+            BristolPicker(b) { b = it }
+            K.BRISTOL[b - 1].let { Muted("Typ ${it.first}: ${it.second} (${it.third})", Modifier.padding(top = 6.dp)) }
+        }
+        LabeledSlider(if (empty) "Wie stark war der Drang?" else "Dringlichkeit", urg, 0..10, { urg = it })
         LabeledSlider("Bauchschmerz", pain, 0..10, { pain = it })
         LabeledSlider("Blähungen", bloat, 0..10, { bloat = it })
         Label("Auffälligkeiten")
-        ChipsMulti(K.SFLAGS, flags) { f -> flags = if (f in flags) flags - f else flags + f }
+        ChipsMulti(K.SFLAGS.filterKeys { it != "ohne" && (!empty || it in setOf("krampf", "schleim", "blut")) }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
         OutlinedTextField(note, { note = it }, label = { Text("Notiz") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     }
 }
@@ -304,16 +314,22 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
     var weight by remember { mutableStateOf(existing?.weight?.toString()?.replace('.', ',') ?: "") }
     var flags by remember { mutableStateOf(existing?.flags?.toSet() ?: emptySet()) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
+    var anxOn by remember { mutableStateOf(existing?.anx != null) }
+    var anx by remember { mutableIntStateOf(existing?.anx ?: 5) }
     EditorScaffold("Befinden", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         scope.launch {
             repo.save(Mood(existing?.id ?: newId(), time.resolve(), stress, mood, if (sleepOn) sleepQ else null, sleepH.toDoubleDe(), steps.toLongOrNull(),
-                hr.toIntOrNull(), weight.toDoubleDe(), flags.toList(), note.trim()))
+                hr.toIntOrNull(), weight.toDoubleDe(), flags.toList(), note.trim(), if (anxOn) anx else null))
             onDone()
         }
     }) {
         TimeButton(time)
         LabeledSlider("Stress", stress, 1..10, { stress = it }, "entspannt", "sehr gestresst")
         LabeledSlider("Stimmung", mood, 1..10, { mood = it }, "schlecht", "sehr gut")
+        Label("Steht etwas an?")
+        ChipsMulti(K.OUTINGS, flags) { f -> flags = if (f in flags) flags - f else flags + f; if (f in flags) anxOn = true }
+        Section("Sorge, ob und wo ich zur Toilette kann", anxOn) { anxOn = it }
+        if (anxOn) LabeledSlider("Sorge", anx, 0..10, { anx = it }, "keine", "sehr groß")
         Section("Schlaf letzte Nacht bewerten", sleepOn) { sleepOn = it }
         if (sleepOn) LabeledSlider("Schlafqualität", sleepQ, 1..10, { sleepQ = it })
         Label("Optional, falls nicht aus Health Connect")
@@ -326,7 +342,7 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
             NumField("Gewicht (kg)", weight, { weight = it }, Modifier.weight(1f))
         }
         Label("Sonstiges")
-        ChipsMulti(K.OFLAGS.filterKeys { it != "periode" || profile.sex != "m" }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
+        ChipsMulti(K.OFLAGS.filterKeys { it !in K.OUTINGS && (it != "periode" || profile.sex != "m") }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
         OutlinedTextField(note, { note = it }, label = { Text("Notiz") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     }
 }

@@ -34,7 +34,9 @@ data class Stool(
     val flags: List<String>, val note: String = "",
 ) : Entry() {
     override val type get() = "stool"
-    val bad get() = bristol <= 2 || bristol >= 6 || pain >= 5
+    /** Toilettengang ohne Erfolg (nur Drang). */
+    val empty get() = "ohne" in flags
+    val bad get() = !empty && (bristol <= 2 || bristol >= 6 || pain >= 5)
 }
 
 data class Mood(
@@ -42,6 +44,8 @@ data class Mood(
     val stress: Int, val mood: Int, val sleepQ: Int?,
     val sleepH: Double? = null, val steps: Long? = null, val hr: Int? = null, val weight: Double? = null,
     val flags: List<String> = emptyList(), val note: String = "",
+    /** Sorge, ob/wann/wo eine Toilette erreichbar ist (0–10), z. B. vor dem Losgehen. */
+    val anx: Int? = null,
 ) : Entry() {
     override val type get() = "mood"
 }
@@ -93,7 +97,7 @@ object Codec {
                 }, o.strs("tags"), o.s("ean"), o.s("note"), o.dOrNull("fatManual"))
             "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"))
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
-                o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"))
+                o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"))
             "med" -> Med(id, ts, o.s("name"), o.s("dose"), o.s("kind"), o.s("note"), o.s("mealId").ifEmpty { null }, o.lOrNull("units"), o.lOrNull("recUnits"))
             else -> null
         }
@@ -111,7 +115,7 @@ object Codec {
             is Mood -> {
                 put("stress", e.stress); put("mood", e.mood); put("sleepQ", e.sleepQ ?: JSONObject.NULL)
                 put("sleepH", e.sleepH ?: JSONObject.NULL); put("steps", e.steps ?: JSONObject.NULL); put("hr", e.hr ?: JSONObject.NULL)
-                put("weight", e.weight ?: JSONObject.NULL); put("flags", arr(e.flags)); put("note", e.note)
+                put("weight", e.weight ?: JSONObject.NULL); put("flags", arr(e.flags)); put("note", e.note); put("anx", e.anx ?: JSONObject.NULL)
             }
             is Med -> {
                 put("name", e.name); put("dose", e.dose); put("kind", e.kind); put("note", e.note)

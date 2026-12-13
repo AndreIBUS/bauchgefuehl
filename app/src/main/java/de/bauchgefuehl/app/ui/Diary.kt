@@ -94,7 +94,7 @@ private fun EntryRowView(e: Entry, onEdit: (Edit) -> Unit) {
     val edit = when (e) { is Meal -> Edit.M(e); is Stool -> Edit.S(e); is Mood -> Edit.O(e); is Med -> Edit.D(e) }
     Row(Modifier.fillMaxWidth().clickable { onEdit(edit) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(e.ts.hm(), fontWeight = FontWeight.SemiBold, modifier = Modifier.width(56.dp))
-        if (e is Stool) BristolIcon(e.bristol, Modifier.size(34.dp, 22.dp).padding(end = 6.dp))
+        if (e is Stool && !e.empty) BristolIcon(e.bristol, Modifier.size(34.dp, 22.dp).padding(end = 6.dp))
         Column(Modifier.weight(1f)) {
             when (e) {
                 is Meal -> {
@@ -103,17 +103,18 @@ private fun EntryRowView(e: Entry, onEdit: (Edit) -> Unit) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { e.tags.forEach { Pill(K.TAGS[it] ?: it, hot = true) } }
                 }
                 is Stool -> {
-                    Text("Stuhlgang · Bristol ${e.bristol}", fontWeight = FontWeight.Bold)
+                    Text(if (e.empty) "Toilettengang ohne Erfolg" else "Stuhlgang · Bristol ${e.bristol}", fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Pill("Dringlichkeit ${e.urgency}"); Pill("Schmerz ${e.pain}"); Pill("Blähungen ${e.bloating}")
-                        e.flags.forEach { Pill(K.SFLAGS[it] ?: it, hot = true) }
+                        Pill((if (e.empty) "Drang " else "Dringlichkeit ") + e.urgency); Pill("Schmerz ${e.pain}"); Pill("Blähungen ${e.bloating}")
+                        e.flags.filter { it != "ohne" }.forEach { Pill(K.SFLAGS[it] ?: it, hot = true) }
                     }
                 }
                 is Mood -> {
                     Text("Befinden · Stress ${e.stress}", fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Pill("Stimmung ${e.mood}"); e.sleepQ?.let { Pill("Schlaf $it/10") }; e.sleepH?.let { Pill("%.1f Std.".format(DE, it).replace(",0 ", " ")) }
-                        e.flags.forEach { Pill(K.OFLAGS[it] ?: it) }
+                        e.anx?.let { Pill("Toilettensorge $it/10", hot = it >= 5) }
+                        e.flags.forEach { Pill(K.OUTINGS[it] ?: K.OFLAGS[it] ?: it) }
                     }
                 }
                 is Med -> {

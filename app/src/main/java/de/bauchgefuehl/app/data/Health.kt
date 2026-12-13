@@ -35,6 +35,46 @@ object Health {
         return out
     }
 
+    data class Night(val date: LocalDate, val minutes: Int, val sources: Set<String>, val sessions: Int)
+
+    private val AWAKE = setOf(SleepSessionRecord.STAGE_TYPE_AWAKE, SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED, SleepSessionRecord.STAGE_TYPE_OUT_OF_BED)
+
+    /**
+     * Fasst Schlafeinträge pro Nacht zusammen (Tag des Aufwachens; Nickerchen tagsüber zählen zum selben Tag).
+     * Überlappende Einträge aus mehreren Apps (z. B. Uhr und Handy) werden nicht doppelt gezählt, Wachphasen abgezogen.
+     */
+    fun nights(sessions: List<SleepSessionRecord>, zone: ZoneId): List<Night> =
+        sessions.groupBy { it.endTime.atZone(zone).toLocalDate() }.map { (d, l) ->
+            val sleep = merge(l.map { it.startTime to it.endTime })
+            val awake = merge(l.flatMap { s -> s.stages.filter { it.stage in AWAKE }.map { it.startTime to it.endTime } })
+            val min = (total(sleep) - total(intersect(sleep, awake))).toMinutes().toInt()
+            Night(d, min, l.map { it.metadata.dataOrigin.packageName }.toSet(), l.size)
+        }.sortedBy { it.date }
+
+    private fun merge(iv: List<Pair<Instant, Instant>>): List<Pair<Instant, Instant>> {
+        val out = mutableListOf<Pair<Instant, Instant>>()
+        for (p in iv.filter { it.second > it.first }.sortedBy { it.first }) {
+            val last = out.lastOrNull()
+            if (last != null && p.first <= last.second) out[out.size - 1] = last.first to maxOf(last.second, p.second) else out += p
+        }
+        return out
+    }
+    private fun intersect(a: List<Pair<Instant, Instant>>, b: List<Pair<Instant, Instant>>) =
+        a.flatMap { x -> b.mapNotNull { y -> val s = maxOf(x.first, y.first); val e = minOf(x.second, y.second); if (e > s) s to e else null } }
+    private fun total(iv: List<Pair<Instant, Instant>>) = iv.fold(Duration.ZERO) { acc, p -> acc + Duration.between(p.first, p.second) }
+
+    /** Schlaf der letzten [days] Nächte mit Herkunft – zum Prüfen, ob alles ankommt. */
+    suspend fun sleepCheck(c: Context, days: Int = 14): List<Night> {
+        val zone = ZoneId.systemDefault(); val today = LocalDate.now()
+        val from = today.minusDays(days.toLong() + 1).atStartOfDay(zone).toInstant(); val to = today.plusDays(1).atStartOfDay(zone).toInstant()
+        val found = nights(readAll(HealthConnectClient.getOrCreate(c), SleepSessionRecord::class, from, to), zone).associateBy { it.date }
+        return (0 until days).map { today.minusDays(it.toLong()) }.map { found[it] ?: Night(it, 0, emptySet(), 0) }
+    }
+
+    fun appName(c: Context, pkg: String): String = runCatching {
+        c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
+    }.getOrDefault(pkg)
+
     /** Holt die letzten [days] Tage und gibt pro Tag einen Datensatz zurück. */
     suspend fun sync(c: Context, days: Int = 90): List<HealthDay> {
         val client = HealthConnectClient.getOrCreate(c)
@@ -52,9 +92,7 @@ object Health {
             for (b in res) b.result[StepsRecord.COUNT_TOTAL]?.let { s -> upd(b.startTime.toLocalDate()) { it.copy(steps = s) } }
         }
         if (HealthPermission.getReadPermission(SleepSessionRecord::class) in ok) runCatching {
-            val bySleep = readAll(client, SleepSessionRecord::class, from.minusSeconds(86400), to)
-                .groupBy { it.endTime.atZone(zone).toLocalDate() }
-            for ((d, l) in bySleep) upd(d) { it.copy(sleepMin = l.sumOf { s -> Duration.between(s.startTime, s.endTime).toMinutes() }.toInt()) }
+            for (n in nights(readAll(client, SleepSessionRecord::class, from.minusSeconds(86400), to), zone)) upd(n.date) { it.copy(sleepMin = n.minutes) }
         }
         if (HealthPermission.getReadPermission(RestingHeartRateRecord::class) in ok) runCatching {
             for ((d, l) in readAll(client, RestingHeartRateRecord::class, from, to).groupBy { it.time.atZone(zone).toLocalDate() })

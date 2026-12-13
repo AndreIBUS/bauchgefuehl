@@ -70,6 +70,26 @@ fun StatsScreen(a: Analysis) {
                 a.life.forEach { BarRow(it.label, "${it.n} ${it.unit}", it.rate.r, a.badShare, a.badShare != null && (it.rate.r ?: 0.0) - a.badShare >= 0.15, pct(it.rate.r)) }
             }
         }
+        a.outing?.let { o ->
+            item {
+                SectionCard("Unterwegs und Toilettensorge") {
+                    Muted("Toilettengänge pro Tag (mit und ohne Erfolg). Trage im Befinden ein, was ansteht und wie groß die Sorge ist.")
+                    val mx = maxOf(o.visitsOut, o.visitsHome, 0.1)
+                    if (o.outDays > 0) BarRow("Wenn etwas ansteht", "${o.outDays} Tage", o.visitsOut / mx, null, o.visitsOut >= o.visitsHome * 1.3 && o.visitsOut - o.visitsHome >= 0.5, o.visitsOut.de())
+                    if (o.homeDays > 0) BarRow("Andere Tage", "${o.homeDays} Tage", o.visitsHome / mx, null, false, o.visitsHome.de())
+                    Muted("Davon ohne Erfolg: ${o.emptyOut.de()} vs. ${o.emptyHome.de()} pro Tag · insgesamt ${o.emptyTotal}-mal ohne Erfolg", Modifier.padding(top = 6.dp))
+                    if (o.visits3hAnx != null) Muted("In den 3 Stunden nach großer Sorge (5–10): ${o.visits3hAnx.de()} Toilettengänge" +
+                        (o.visits3hCalm?.let { " · bei wenig Sorge (0–2): ${it.de()}" } ?: ""), Modifier.padding(top = 4.dp))
+                    if ((o.outDays > 0 && o.visitsOut - o.visitsHome >= 0.5) || (o.avgAnx ?: 0.0) >= 5) {
+                        Text("Das ist bei Reizdarm häufig", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
+                        Text("Darm und Gehirn sind eng verbunden: Schon die Sorge, unterwegs keine Toilette zu finden, macht den Darm unruhig – und das bestätigt die Sorge. " +
+                            "Die S3-Leitlinie empfiehlt dafür bauchgerichtete Hypnose und kognitive Verhaltenstherapie, auch als App auf Rezept (DiGA). " +
+                            "Praktisch hilft vielen ein fester Ablauf vor dem Losgehen, eine Toiletten-Finder-App und das Wissen: Drang ohne Erfolg ist meist Nervosität, kein „Muss“. Sprich es beim Arzttermin an.",
+                            fontSize = 14.sp, lineHeight = 20.sp)
+                    }
+                }
+            }
+        }
         item {
             SectionCard("Bristol-Verteilung") {
                 val mx = (a.dist.maxOrNull() ?: 1).coerceAtLeast(1)

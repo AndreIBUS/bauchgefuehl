@@ -83,6 +83,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
                         Button(onClick = { sync() }, enabled = !syncing) { Text(if (syncing) "Lädt …" else "Jetzt abgleichen") }
                         OutlinedButton(onClick = { hcLauncher.launch(Health.PERMISSIONS) }) { Text("Freigaben") }
                     }
+                    SleepCheck(granted)
                 }
             }
         }
@@ -156,4 +157,33 @@ private fun OpenStore(ctx: android.content.Context) {
     TextButton(onClick = {
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }) { Text("Im Play Store öffnen") }
+}
+
+@Composable
+private fun SleepCheck(granted: Set<String>) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var nights by remember { mutableStateOf<List<Health.Night>?>(null) }
+    var err by remember { mutableStateOf<String?>(null) }
+    val sleepPerm = androidx.health.connect.client.permission.HealthPermission.getReadPermission(androidx.health.connect.client.records.SleepSessionRecord::class)
+    if (sleepPerm !in granted) { Muted("Schlaf ist nicht freigegeben. Tippe auf „Freigaben“ und erlaube Schlaf.", Modifier.padding(top = 10.dp)); return }
+    TextButton(onClick = { scope.launch { err = null; runCatching { Health.sleepCheck(ctx) }.onSuccess { nights = it }.onFailure { err = "Schlaf konnte nicht gelesen werden." } } },
+        modifier = Modifier.padding(top = 4.dp)) { Text(if (nights == null) "Schlaf der letzten 14 Nächte prüfen" else "Erneut prüfen") }
+    err?.let { Muted(it) }
+    nights?.let { list ->
+        list.forEach { n ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                Text(n.date.format(java.time.format.DateTimeFormatter.ofPattern("EE dd.MM.", java.util.Locale.GERMANY)), modifier = Modifier.width(92.dp))
+                if (n.sessions == 0) Text("fehlt", color = LocalExtra.current.warn, fontWeight = FontWeight.SemiBold)
+                else Column {
+                    Text("%d:%02d Std.".format(n.minutes / 60, n.minutes % 60) + if (n.sessions > 1) " (${n.sessions} Einträge)" else "", fontWeight = FontWeight.SemiBold)
+                    Muted(n.sources.joinToString(", ") { Health.appName(ctx, it) })
+                }
+            }
+        }
+        val missing = list.count { it.sessions == 0 }
+        if (missing > 0) Muted("$missing Nächte fehlen in Health Connect. Das liegt meist an der Quell-App: In Samsung Health unter Einstellungen → Health Connect das Schreiben von Schlaf erlauben; " +
+            "bei Uhren muss die Uhr vorher mit dem Handy synchronisiert haben. Fehlt eine Nacht hier, sieht sie auch keine andere App.", Modifier.padding(top = 8.dp))
+        else Muted("Alle Nächte sind da. Mehrere Apps für dieselbe Nacht werden nicht doppelt gezählt, Wachphasen abgezogen.", Modifier.padding(top = 8.dp))
+    }
 }

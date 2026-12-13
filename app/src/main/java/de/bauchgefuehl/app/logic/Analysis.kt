@@ -22,7 +22,10 @@ data class LifeRow(val label: String, val n: Int, val unit: String, val rate: Ra
 
 class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile: Profile) {
     val meals = entries.filterIsInstance<Meal>()
-    val stools = entries.filterIsInstance<Stool>()
+    /** Echte Stuhlgänge (ohne erfolglose Toilettengänge). */
+    val stools = entries.filterIsInstance<Stool>().filter { !it.empty }
+    /** Toilettengänge ohne Erfolg (nur Drang). */
+    val attempts = entries.filterIsInstance<Stool>().filter { it.empty }
     val moods = entries.filterIsInstance<Mood>()
     val meds = entries.filterIsInstance<Med>()
 
@@ -78,9 +81,30 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             dayGroup("Niedrige HRV (Stresszeichen)") { (it.third ?: Double.MAX_VALUE) < med * 0.85 }
         }
         moodGroup("Während der Periode") { "periode" in it.flags }
+        moodGroup("Wenn etwas ansteht (Termin, Arbeit, unterwegs)") { m -> m.flags.any { it in K.OUTINGS } }
+        moodGroup("Große Sorge wegen Toilette (5–10)") { (it.anx ?: -1) >= 5 }
         for ((_, g) in meds.groupBy { it.name.trim().lowercase() }) if (g.size >= 2)
             out += LifeRow("Nach ${g.first().name}", g.size, "Einnahmen", rate(g.map { win(it.ts, 2 * H, 48 * H) }))
         out
+    }
+
+    /** Erwartungsangst: Toilettengänge an Tagen, an denen etwas ansteht, und nach Einträgen mit Sorge. */
+    data class OutingStats(val outDays: Int, val homeDays: Int, val visitsOut: Double, val visitsHome: Double,
+                           val emptyOut: Double, val emptyHome: Double, val anxEntries: Int, val visits3hAnx: Double?, val visits3hCalm: Double?,
+                           val avgAnx: Double?, val emptyTotal: Int)
+
+    val outing: OutingStats? by lazy {
+        val all = entries.filterIsInstance<Stool>()
+        if (firstTs == null) return@lazy null
+        val outD = moods.filter { m -> m.flags.any { it in K.OUTINGS } }.map { it.ts.localDate() }.toSet()
+        val logged = (all.map { it.ts.localDate() } + moods.map { it.ts.localDate() }).toSet()
+        val homeD = logged - outD
+        if (outD.isEmpty() && moods.none { it.anx != null } && attempts.isEmpty()) return@lazy null
+        fun perDay(ds: Set<LocalDate>, f: (Stool) -> Boolean) = if (ds.isEmpty()) 0.0 else all.count { it.ts.localDate() in ds && f(it) }.toDouble() / ds.size
+        val anxM = moods.filter { (it.anx ?: -1) >= 5 }; val calmM = moods.filter { it.anx != null && it.anx <= 2 }
+        fun after3h(l: List<Mood>) = if (l.isEmpty()) null else l.map { m -> all.count { it.ts in m.ts..(m.ts + 3 * H) } }.average()
+        OutingStats(outD.size, homeD.size, perDay(outD) { true }, perDay(homeD) { true }, perDay(outD) { it.empty }, perDay(homeD) { it.empty },
+            anxM.size, after3h(anxM), after3h(calmM), moods.mapNotNull { it.anx }.takeIf { it.isNotEmpty() }?.average(), attempts.size)
     }
 
     data class EnzymeStats(val fatMeals: Int, val logged: Int, val under: Int, val over: Int, val coverage: Double?,
@@ -171,6 +195,11 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             sb.appendLine("Enzymersatz ${profile.enzName} (${profile.enzPerG} Einheiten/g Fett): ${e.logged} von ${e.fatMeals} fetthaltigen Mahlzeiten mit Einnahme, ${e.under} unter Empfehlung, Abdeckung im Schnitt ${pct(e.coverage)}")
             sb.appendLine("  Auffällige Stuhlgänge 2–24 h danach: unterdosiert/vergessen ${pct(e.badUnder.r)}, passend ${pct(e.badOk.r)}")
         }
+        outing?.let { o ->
+            sb.appendLine("Toilettengänge ohne Erfolg: ${o.emptyTotal}")
+            if (o.outDays > 0) sb.appendLine("Erwartungsangst: An ${o.outDays} Tagen mit anstehenden Terminen/Unterwegs ${o.visitsOut.de()} Toilettengänge pro Tag (davon ${o.emptyOut.de()} ohne Erfolg), an anderen Tagen ${o.visitsHome.de()} (${o.emptyHome.de()})")
+            o.avgAnx?.let { sb.appendLine("Sorge, ob/wo eine Toilette erreichbar ist: im Schnitt ${it.de()}/10" + (o.visits3hAnx?.let { v -> ", in 3 h nach großer Sorge ${v.de()} Toilettengänge" } ?: "") + (o.visits3hCalm?.let { v -> " vs. ${v.de()} bei wenig Sorge" } ?: "")) }
+        }
         if (life.isNotEmpty()) { sb.appendLine("Lebensstil und Medikamente:"); life.forEach { sb.appendLine("  ${it.label}: ${pct(it.rate.r)} (${it.n} ${it.unit})") } }
         sb.appendLine("Warnzeichen-Prüfung:"); redFlags().forEach { sb.appendLine("  - ${it.second}") }
         sb.append("Hinweis: Beobachtete Zusammenhänge, keine Diagnose.")
@@ -186,8 +215,8 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             c[0] = e.ts.dmy(); c[1] = e.ts.hm()
             when (e) {
                 is Meal -> { c[2] = "Mahlzeit"; c[3] = e.meal; c[4] = e.items.joinToString(", ") { "${it.name} ${it.g.roundToInt()}g" }; c[5] = e.kcal.roundToInt(); c[6] = e.tags.joinToString(", ") { K.TAGS[it] ?: it }; c[21] = e.ean; c[22] = e.note }
-                is Stool -> { c[2] = "Stuhlgang"; c[7] = e.bristol; c[8] = e.urgency; c[9] = e.pain; c[10] = e.bloating; c[18] = e.flags.joinToString(", "); c[22] = e.note }
-                is Mood -> { c[2] = "Befinden"; c[11] = e.stress; c[12] = e.mood; c[13] = e.sleepQ; c[14] = e.sleepH?.de(2); c[15] = e.steps; c[16] = e.hr; c[17] = e.weight?.de(1); c[18] = e.flags.joinToString(", "); c[22] = e.note }
+                is Stool -> { c[2] = if (e.empty) "Toilettengang ohne Erfolg" else "Stuhlgang"; c[7] = e.bristol; c[8] = e.urgency; c[9] = e.pain; c[10] = e.bloating; c[18] = e.flags.joinToString(", "); c[22] = e.note }
+                is Mood -> { c[2] = "Befinden"; c[11] = e.stress; c[12] = e.mood; c[13] = e.sleepQ; c[14] = e.sleepH?.de(2); c[15] = e.steps; c[16] = e.hr; c[17] = e.weight?.de(1); c[18] = (e.flags + listOfNotNull(e.anx?.let { "sorge_toilette $it/10" })).joinToString(", "); c[22] = e.note }
                 is Med -> { c[2] = "Medikament"; c[19] = e.name; c[20] = listOf(e.dose, e.kind).filter { it.isNotBlank() }.joinToString(", "); c[22] = e.note }
             }
             c

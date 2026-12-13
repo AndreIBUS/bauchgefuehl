@@ -159,8 +159,10 @@ object K {
         Triple(4, "Glatte, weiche Wurst", "ideal"), Triple(5, "Weiche Stücke, glatte Ränder", "weich"), Triple(6, "Breiig, ausgefranst", "durchfallartig"),
         Triple(7, "Flüssig, ohne feste Teile", "Durchfall"),
     )
-    val SFLAGS = linkedMapOf("blut" to "Blut", "schleim" to "Schleim", "unvollst" to "Unvollständig entleert", "fettig" to "Fettig/schwimmt", "krampf" to "Krämpfe")
+    val SFLAGS = linkedMapOf("ohne" to "Ohne Erfolg", "blut" to "Blut", "schleim" to "Schleim", "unvollst" to "Unvollständig entleert", "fettig" to "Fettig/schwimmt", "krampf" to "Krämpfe")
     val OFLAGS = linkedMapOf("periode" to "Periode", "sport" to "Sport", "reise" to "Reise", "krank" to "Infekt", "fieber" to "Fieber")
+    /** Was ansteht – für Erwartungsangst ("Kann ich unterwegs?"). */
+    val OUTINGS = linkedMapOf("termin" to "Termin/Verabredung", "arbeit" to "Arbeit/Pendeln", "unterwegs" to "Ausflug/Einkauf", "reise" to "Reise", "fahrt" to "Lange Autofahrt", "veranst" to "Veranstaltung")
     val MEALS = listOf("Frühstück", "Mittagessen", "Abendessen", "Snack", "Getränk")
 
     val DX = linkedMapOf("rds" to "Reizdarm diagnostiziert", "laktose" to "Laktoseintoleranz", "fruktose" to "Fruktosemalabsorption", "sibo" to "SIBO",
