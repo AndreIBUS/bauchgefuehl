@@ -14,7 +14,7 @@ Kostenloses Verdauungstagebuch für Android, gedacht für Menschen mit Reizdarm 
 - **Ärztliche Einordnung**: Warnzeichen nach der S3-Leitlinie Reizdarmsyndrom, abhängig von Alter, Geschlecht und Vorerkrankungen.
 - **Export**: CSV, JSON-Backup (auch nach Google Drive), Arztbericht zum Teilen. Backups der Web-Version lassen sich einlesen.
 - **KI-Funktionen (optional, mit eigenem Claude-API-Schlüssel)**: Mahlzeit per Foto erkennen, Verpackung und Zutatenliste abfotografieren, Mahlzeit in Worten beschreiben, schriftliche Einschätzung der Auswertung. Jede Anfrage kostet wenige Cent auf dem eigenen Anthropic-Konto. Ohne Schlüssel bleibt alles andere kostenlos.
-- **Updates aus der App**: Die App prüft täglich die GitHub-Releases dieses Repositorys und installiert neue Versionen auf Knopfdruck. Die Daten bleiben erhalten.
+- **Updates aus der App**: Die App prüft bei jedem Öffnen die GitHub-Releases dieses Repositorys und installiert neue Versionen auf Knopfdruck. Die Daten bleiben erhalten.
 - Helles oder dunkles Design, oder automatisch wie das Gerät.
 
 Alle Daten bleiben auf dem Gerät (KI-Anfragen nur, wenn man sie auslöst). Die App ersetzt keine ärztliche Beratung.

@@ -70,15 +70,15 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
             runCatching { repo.saveDays(Health.sync(ctx, if (since > 24 * 3_600_000L) 90 else 10)); prefs.markHealthSync(System.currentTimeMillis()) }
     }
 
-    // Update-Prüfung (höchstens einmal täglich)
+    // Update-Prüfung bei jedem Öffnen (höchstens alle 15 Minuten, GitHub erlaubt 60 Anfragen pro Stunde)
     var update by remember { mutableStateOf<Updater.Release?>(null) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(resumes) {
+        if (resumes == 0 || !Updater.enabled) return@LaunchedEffect
         val sp = ctx.getSharedPreferences("update", android.content.Context.MODE_PRIVATE)
-        if (Updater.enabled && System.currentTimeMillis() - sp.getLong("checked", 0) > 20 * 3_600_000L) {
-            runCatching { Updater.check() }.onSuccess { r ->
-                sp.edit().putLong("checked", System.currentTimeMillis()).apply()
-                if (r != null && r.version != sp.getString("skipped", null)) update = r
-            }
+        if (System.currentTimeMillis() - sp.getLong("checked", 0) < 15 * 60_000L) return@LaunchedEffect
+        runCatching { Updater.check() }.onSuccess { r ->
+            sp.edit().putLong("checked", System.currentTimeMillis()).apply()
+            if (r != null && r.version != sp.getString("skipped", null)) update = r
         }
     }
 

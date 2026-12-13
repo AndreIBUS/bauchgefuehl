@@ -51,7 +51,7 @@ fun UpdateSection() {
     SectionCard("App-Version") {
         Text("Bauchgefühl ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.SemiBold)
         if (!Updater.enabled) { Muted("Diese Version ist ohne Update-Quelle gebaut."); return@SectionCard }
-        Muted("Updates kommen direkt von github.com/${Updater.repo}. Die App prüft einmal täglich.")
+        Muted("Updates kommen direkt von github.com/${Updater.repo}. Die App prüft bei jedem Öffnen.")
         rel?.let { Spacer(Modifier.height(8.dp)); UpdateBox(it); return@SectionCard }
         state?.let { Muted(it, Modifier.padding(top = 6.dp)) }
         OutlinedButton(onClick = {
