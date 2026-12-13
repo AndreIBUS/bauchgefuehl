@@ -3,4 +3,5 @@
     <include domain="database" path="." />
     <include domain="sharedpref" path="." />
     <exclude domain="sharedpref" path="secret.xml" />
+    <exclude domain="sharedpref" path="autobackup.xml" />
 </full-backup-content>

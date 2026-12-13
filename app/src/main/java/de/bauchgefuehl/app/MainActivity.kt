@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
         Reminders.createChannel(this)
         Reminders.schedule(this)
+        AutoBackup.schedule(this)
         handle(intent)
         val repo = Repo(applicationContext)
         val prefs = Prefs(applicationContext)
@@ -63,6 +64,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { resumes++; onPauseOrDispose { } }
     LaunchedEffect(resumes) {
         if (resumes == 0) return@LaunchedEffect
+        AutoBackup.catchUp(ctx)
         val since = System.currentTimeMillis() - prefs.lastHealthSync
         if (since > 60_000L && Health.available(ctx) && Health.granted(ctx).isNotEmpty())
             runCatching { repo.saveDays(Health.sync(ctx, if (since > 24 * 3_600_000L) 90 else 10)); prefs.markHealthSync(System.currentTimeMillis()) }

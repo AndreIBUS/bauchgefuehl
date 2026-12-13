@@ -118,6 +118,8 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
             ChipsSingle(opts.values.toList(), opts[prefs.theme] ?: "Automatisch (wie Gerät)") { v -> prefs.changeTheme(opts.entries.first { it.value == v }.key) }
         }
 
+        AutoBackupSection()
+
         SectionCard("Export und Backup") {
             Muted("Beim Speichern kannst du Google Drive als Ziel wählen. Außerdem sichert Android die App-Daten automatisch in deinem Google-Konto, wenn die Gerätesicherung aktiv ist.")
             Button(onClick = { pending = analysis().csv(); createDoc.launch("bauchgefuehl-$stamp.csv") }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("CSV exportieren (Excel, Google Tabellen)") }
@@ -185,5 +187,43 @@ private fun SleepCheck(granted: Set<String>) {
         if (missing > 0) Muted("$missing Nächte fehlen in Health Connect. Das liegt meist an der Quell-App: In Samsung Health unter Einstellungen → Health Connect das Schreiben von Schlaf erlauben; " +
             "bei Uhren muss die Uhr vorher mit dem Handy synchronisiert haben. Fehlt eine Nacht hier, sieht sie auch keine andere App.", Modifier.padding(top = 8.dp))
         else Muted("Alle Nächte sind da. Mehrere Apps für dieselbe Nacht werden nicht doppelt gezählt, Wachphasen abgezogen.", Modifier.padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun AutoBackupSection() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tick by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    val uri = remember(tick) { de.bauchgefuehl.app.AutoBackup.uri(ctx) }
+    val last = remember(tick) { de.bauchgefuehl.app.AutoBackup.last(ctx) }
+    val err = remember(tick) { de.bauchgefuehl.app.AutoBackup.error(ctx) }
+    val name = remember(tick) { de.bauchgefuehl.app.AutoBackup.name(ctx) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u: Uri? ->
+        if (u != null) scope.launch {
+            busy = true
+            val n = runCatching { ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } }.getOrNull() ?: "Backup-Datei"
+            val ok = de.bauchgefuehl.app.AutoBackup.enable(ctx, u, n)
+            busy = false; tick++
+            Toast.makeText(ctx, if (ok) "Automatische Sicherung eingerichtet" else "Datei ließ sich nicht beschreiben", Toast.LENGTH_SHORT).show()
+        }
+    }
+    SectionCard("Automatische Sicherung") {
+        if (uri == null) {
+            Muted("Sichert deine Einträge einmal täglich von selbst in eine Datei, die du auswählst. Tipp: In der Dateiauswahl links „Drive“ wählen – dann liegt das Backup in deinem Google Drive. Ein extra Login ist nicht nötig.")
+            Button(onClick = { pick.launch("bauchgefuehl-auto-backup.json") }, enabled = !busy, modifier = Modifier.padding(top = 10.dp)) { Text("Backup-Datei wählen") }
+        } else {
+            Text(name, fontWeight = FontWeight.SemiBold)
+            Muted(if (last > 0) "Zuletzt gesichert: ${last.dmy()} ${last.hm()} Uhr · danach täglich" else "Noch nicht gesichert")
+            err?.let { Text(it, color = LocalExtra.current.warn, modifier = Modifier.padding(top = 6.dp)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                Button(onClick = { scope.launch { busy = true; val ok = de.bauchgefuehl.app.AutoBackup.run(ctx); busy = false; tick++
+                    Toast.makeText(ctx, if (ok) "Gesichert" else "Sicherung fehlgeschlagen", Toast.LENGTH_SHORT).show() } }, enabled = !busy) { Text(if (busy) "Sichert …" else "Jetzt sichern") }
+                OutlinedButton(onClick = { pick.launch("bauchgefuehl-auto-backup.json") }, enabled = !busy) { Text("Andere Datei") }
+            }
+            TextButton(onClick = { de.bauchgefuehl.app.AutoBackup.disable(ctx); tick++ }) { Text("Ausschalten") }
+            Muted("Wiederherstellen: unten „Backup einlesen“ und diese Datei wählen.")
+        }
     }
 }
