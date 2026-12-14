@@ -38,7 +38,8 @@ fun LocalDate.long(): String = format(DateTimeFormatter.ofPattern("EEEE, d. MMMM
 @Composable
 fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgefuehl.app.Updater.Release? = null, onSkipUpdate: () -> Unit = {}, profile: Profile = Profile(),
                 onCalm: (Stool, Int) -> Unit = { _, _ -> }, waterGoal: Int = 2000, glassMl: Int = 250, kcalGoal: Int = 0,
-                onWater: (LocalDate, Double) -> Unit = { _, _ -> }, onEdit: (Edit) -> Unit) {
+                onWater: (LocalDate, Double) -> Unit = { _, _ -> }, repairCount: Int = 0, repairBusy: Boolean = false,
+                onRepair: () -> Unit = {}, onHideRepair: () -> Unit = {}, onEdit: (Edit) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     CalmTimer.load(ctx)
     val calm = CalmTimer.state.value
@@ -49,6 +50,16 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Header("Bauchgefühl", today.long()) }
         if (update != null) item { SectionCard { UpdateBox(update, onSkipUpdate) } }
+        if (repairCount > 0) item {
+            SectionCard("Nährwerte ergänzen") {
+                Text("Bei $repairCount älteren Mahlzeiten fehlen Kohlenhydrate und Eiweiß, teils stimmen auch die Kalorien nicht. Sie wurden vor Version 0.10 erfasst.", fontSize = 15.sp, lineHeight = 21.sp)
+                Muted("Ergänzt wird aus der Produktdatenbank (gescannte Produkte, braucht Internet) oder mit Richtwerten aus der eingebauten Tabelle. Menge und Name bleiben.", Modifier.padding(top = 4.dp))
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = onRepair, enabled = !repairBusy) { Text(if (repairBusy) "Ergänze …" else "Jetzt ergänzen") }
+                    TextButton(onClick = onHideRepair, enabled = !repairBusy) { Text("Ausblenden") }
+                }
+            }
+        }
         if (calm != null) item { CalmCard(calm, entries.filterIsInstance<Stool>().firstOrNull { it.id == calm.stoolId }, onCalm, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

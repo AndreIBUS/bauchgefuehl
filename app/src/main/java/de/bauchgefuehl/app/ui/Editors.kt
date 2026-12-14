@@ -279,6 +279,16 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                         NumField("g", it.g.roundToInt().toString(), { v -> items[i] = it.copy(g = v.toDoubleDe() ?: 0.0) }, Modifier.width(84.dp), decimal = false)
                         IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, "Entfernen") }
                     }
+                    Nutrition.check(it)?.let { iss ->
+                        Column(Modifier.padding(end = 8.dp, top = 2.dp)) {
+                            Text("⚠ ${iss.text}", color = LocalExtra.current.warn, fontSize = 13.sp, lineHeight = 18.sp)
+                            Row {
+                                iss.fix?.let { f -> TextButton(onClick = { items[i] = Nutrition.apply(it, f) }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Richtwerte übernehmen", fontSize = 13.sp) } }
+                                TextButton(onClick = { q = it.name }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Suchen", fontSize = 13.sp) }
+                                TextButton(onClick = { editIdx = i }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Selbst eintragen", fontSize = 13.sp) }
+                            }
+                        }
+                    }
                 }
                 HorizontalDivider(Modifier.padding(top = 8.dp, end = 8.dp))
                 MacroSummary(Macros.of(items), Modifier.padding(top = 8.dp, end = 8.dp))

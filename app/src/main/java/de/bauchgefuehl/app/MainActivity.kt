@@ -104,6 +104,10 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
     }
 
     val analysis = remember(entries, days, profile) { Analysis(entries, days, profile) }
+    val repairPrefs = remember { ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
+    var repairHidden by remember { mutableStateOf(repairPrefs.getInt("repair_hidden", 0)) }
+    var repairBusy by remember { mutableStateOf(false) }
+    val repairCount = remember(entries) { entries.filterIsInstance<Meal>().count { Nutrition.incomplete(it) } }
     val tabs = listOf("Tagebuch" to Icons.Default.DateRange, "Auswertung" to Icons.Default.Info, "Profil" to Icons.Default.Person, "Einstellungen" to Icons.Default.Settings)
     Scaffold(
         bottomBar = {
@@ -118,7 +122,18 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
         Box(Modifier.padding(pad)) {
             when (tab) {
                 0 -> DiaryScreen(entries, days, update, profile = profile, onCalm = { st, m -> scope.launch { repo.save(st.copy(duration = m)) } },
-                    waterGoal = prefs.waterGoal, glassMl = prefs.glassMl, kcalGoal = prefs.kcalGoal, onWater = { d, ml -> scope.launch { Water.add(repo, entries, d, ml) } }, onSkipUpdate = {
+                    waterGoal = prefs.waterGoal, glassMl = prefs.glassMl, kcalGoal = prefs.kcalGoal, onWater = { d, ml -> scope.launch { Water.add(repo, entries, d, ml) } },
+                    repairCount = if (repairCount > repairHidden) repairCount else 0, repairBusy = repairBusy,
+                    onHideRepair = { repairHidden = repairCount; repairPrefs.edit().putInt("repair_hidden", repairCount).apply() },
+                    onRepair = { scope.launch {
+                        repairBusy = true
+                        val r = Nutrition.repairAll(entries.filterIsInstance<Meal>(), dishes) { ean -> OpenFoodFacts.byBarcode(ean)?.item() }
+                        r.meals.forEach { repo.save(it) }; r.dishes.forEach { repo.saveDish(it) }
+                        repairBusy = false
+                        val left = entries.filterIsInstance<Meal>().count { Nutrition.incomplete(it) } - r.meals.count { m -> m.items.none { Nutrition.incomplete(it) } }
+                        if (left > 0) { repairHidden = left; repairPrefs.edit().putInt("repair_hidden", left).apply() }
+                        Toast.makeText(ctx, "${r.fixed} Lebensmittel ergänzt" + if (r.open.isNotEmpty()) ". Ohne Richtwert: ${r.open.take(4).joinToString(", ")}${if (r.open.size > 4) " …" else ""} – im Eintrag antippen und selbst eintragen." else ".", Toast.LENGTH_LONG).show()
+                    } }, onSkipUpdate = {
                     ctx.getSharedPreferences("update", android.content.Context.MODE_PRIVATE).edit().putString("skipped", update?.version).apply(); update = null
                 }) { edit = it }
                 1 -> StatsScreen(analysis)

@@ -113,6 +113,8 @@
   <p>Optional: <b>Medikament dazu</b>, <b>Befinden dazu</b>, Notiz.</p>
 </div></div>
 <div class="tip">Fehlt bei einem Lebensmittel die Fettangabe, steht „Fett ?“ dabei. Dann ✎ antippen und den Wert ergänzen – wichtig für die Enzym-Dosis.</div>
+<p><b>Nährwerte-Prüfung:</b> Fehlen Kohlenhydrate oder Eiweiß, sind Werte unmöglich oder passen die Kalorien nicht zu den Nährwerten, erscheint unter dem Lebensmittel ein Hinweis mit ⚠. Dann hilft <span class="k">Richtwerte übernehmen</span> (aus der eingebauten Tabelle, z. B. „Pasta mit Bolognese“ → Spaghetti Bolognese), <span class="k">Suchen</span> oder <span class="k">Selbst eintragen</span>.</p>
+<p><b>Ältere Mahlzeiten ergänzen:</b> Mahlzeiten von vor Version 0.10 haben noch keine Kohlenhydrate und kein Eiweiß. Im Tagebuch erscheint dann oben die Karte <span class="k">Nährwerte ergänzen → Jetzt ergänzen</span>. Gescannte Produkte werden mit ihrem Barcode neu aus der Produktdatenbank geladen (Internet nötig), alles andere bekommt Richtwerte aus der Tabelle. Name und Menge bleiben. Was die App nicht zuordnen kann, nennt sie – das im Eintrag antippen und selbst eintragen.</p>
 
 <h2 id="gerichte">4. Eigene Gerichte und Lebensmittel</h2>
 <ul>
@@ -150,7 +152,7 @@
 <h2 id="befinden">8. Befinden</h2>
 <ul>
   <li><b>Stress</b> und <b>Stimmung</b> (1–10), auf Wunsch <b>Schlafqualität</b>.</li>
-  <li><b>Steht etwas an?</b> Termin, Arbeit, Unterwegs, Reise, Fahrt, Veranstaltung – und wie groß die <b>Sorge</b> ist, ob und wo du zur Toilette kannst. Die Auswertung zeigt, ob der Bauch vor solchen Anlässen häufiger unruhig wird.</li>
+  <li><b>Steht etwas an?</b> Termin, Arbeit, Unterwegs, Reise, Fahrt, Veranstaltung – und wie groß die <b>Sorge</b> ist, ob und wo du zur Toilette kannst. Die Auswertung zeigt, ob der Bauch vor solchen Anlässen häufiger unruhig wird, und macht einen Realitätscheck der Sorge (Kapitel 10).</li>
   <li><b>Erinnerung:</b> <span class="k">Einstellungen → Erinnerung ans Befinden</span> – zu festen Zeiten eine Benachrichtigung, in der du direkt „Entspannt“, „Mittel“ oder „Gestresst“ antippen kannst.</li>
 </ul>
 
@@ -165,11 +167,30 @@
 <div class="shot"><img src="auswertung.jpg" alt="Auswertung"><div>
   <ul>
     <li><b>Mögliche Auslöser:</b> wie oft nach Mahlzeiten mit einem Auslöser (6–48 Std. später) Beschwerden kamen – im Vergleich zu Mahlzeiten ohne.</li>
-    <li><b>Enzym-Abgleich</b>, <b>Stress, Schlaf, Bewegung</b>, <b>Unterwegs und Toilettensorge</b>, <b>Bristol-Verteilung</b>, Getränke und Zeit bis zur Ruhe.</li>
+    <li><b>Enzym-Abgleich</b>, <b>Stress, Schlaf, Bewegung</b>, <b>Unterwegs und Toilettensorge</b>, <b>Befinden und Sorgen</b> (siehe unten), <b>Bristol-Verteilung</b>, Getränke und Zeit bis zur Ruhe.</li>
     <li><b>Ärztliche Einordnung:</b> Warnzeichen und Hinweise nach Leitlinie.</li>
   </ul>
 </div></div>
 <div class="tip">Zusammenhänge sind Hinweise, keine Beweise. Je mehr Tage eingetragen sind, desto verlässlicher.</div>
+
+<h3>Befinden und Sorgen</h3>
+<p>Ab drei Befinden-Einträgen wertet die App Kopf und Bauch genauer aus. Je regelmäßiger du Stress, Stimmung und die Toilettensorge einträgst, desto aussagekräftiger wird es.</p>
+<div class="shot"><img src="befinden.jpg" alt="Befinden im Verlauf"><div>
+  <ul>
+    <li><b>Befinden im Verlauf:</b> Wochenmittel von Stimmung, Stress und Sorge der letzten 8 Wochen als Linien. Darunter: die letzten 2 Wochen gegenüber den 4 Wochen davor, mit „besser“, „gleich“ oder „schlechter“ (auch Schlafqualität).</li>
+    <li><b>Kopf und Bauch:</b> Bauchschmerz, Blähungen, Toilettengänge und auffälliger Stuhl in den 12 Stunden nach einem Eintrag, getrennt nach hohem und niedrigem Stress, gedrückter und guter Stimmung, großer und kleiner Sorge, schlechtem und gutem Schlaf.</li>
+    <li><b>Zusammenhang Tag für Tag:</b> ab 7 Tagen, in Worten von „kaum“ bis „deutlich“.</li>
+    <li><b>Bauch → Kopf:</b> wie Stimmung, Stress und Sorge am Tag nach einem schlechten Bauch-Tag sind – im Vergleich zu einem guten. So wird ein möglicher Teufelskreis sichtbar.</li>
+  </ul>
+</div></div>
+<div class="shot"><img src="sorge.jpg" alt="Sorge im Realitätscheck"><div>
+  <ul>
+    <li><b>Sorge im Realitätscheck:</b> Was nach großer Toilettensorge (5–10) in den 4 Stunden danach wirklich passiert ist: dringender Stuhlgang, normaler, nur Drang ohne Erfolg oder nichts. Oft ist die Sorge größer als das, was dann geschieht – das hilft vor dem nächsten Losgehen.</li>
+    <li><b>Je Anlass:</b> Sorge im Schnitt und Toilettengänge danach für Termin, Arbeit, Ausflug, Reise, Fahrt, Veranstaltung.</li>
+    <li><b>Tageszeit und Wochentag:</b> wann die meisten Toilettengänge sind (dringend und ohne Erfolg extra) und der stressigste Wochentag.</li>
+  </ul>
+</div></div>
+<p>Im Streifen <b>Letzte 14 Tage</b> gibt es dafür eine eigene Zeile <b>Sorge</b>. Alles fließt auch in den Arztbericht und die Einschätzung durch Claude ein.</p>
 <ul>
   <li><b>Arztbericht teilen</b> (<span class="k">Einstellungen → Export und Backup</span>): Zusammenfassung als Text, z. B. per Mail oder Messenger.</li>
   <li><b>CSV exportieren:</b> alle Einträge als Tabelle für Excel oder Google Tabellen.</li>
@@ -214,6 +235,8 @@
 <p>Für die Online-Suche braucht es Internet und mindestens 3 Buchstaben. Probiere Marke oder Laden dazu („skyr lidl“) oder scanne den Barcode. Fehlt ein Produkt, fotografiere die Zutatenliste oder trage es selbst ein.</p>
 <h3>Bei einem Lebensmittel stehen 0 kcal oder „Fett ?“.</h3>
 <p>Lebensmittel antippen (✎) und die Werte von der Packung eintragen. Als eigenes Lebensmittel gespeichert, sind sie beim nächsten Mal richtig.</p>
+<h3>Die Nährwerte einer Mahlzeit stimmen nicht.</h3>
+<p>Ältere Einträge (vor Version 0.10) haben keine Kohlenhydrate und kein Eiweiß. Im Tagebuch <span class="k">Nährwerte ergänzen → Jetzt ergänzen</span> antippen. Einzelne Lebensmittel mit ⚠ im Eintrag öffnen und <span class="k">Richtwerte übernehmen</span> oder selbst eintragen.</p>
 <h3>Verbrauchte Kalorien oder Schritte fehlen.</h3>
 <p><span class="k">Einstellungen → Health Connect → Freigaben</span>: Kalorien und Schritte erlauben. Prüfe auch, ob deine Fitness-App in Health Connect schreiben darf.</p>
 <h3>Werte aus der Uhr wirken zu hoch.</h3>

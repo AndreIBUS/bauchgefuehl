@@ -90,6 +90,7 @@ fun StatsScreen(a: Analysis) {
                 }
             }
         }
+        mindItems(a)
         item {
             SectionCard("Bristol-Verteilung") {
                 val mx = (a.dist.maxOrNull() ?: 1).coerceAtLeast(1)
@@ -144,8 +145,9 @@ private fun Strip(a: Analysis) {
     RowOf("Stuhl") { d -> val b = a.stools.filter { it.ts.localDate() == d }.groupingBy { it.bristol }.eachCount().maxByOrNull { it.value }?.key; b to cell(b, b != null && (b <= 2 || b >= 6), b == 3 || b == 5) }
     RowOf("Auslöser") { d -> val n = a.meals.filter { it.ts.localDate() == d }.flatMap { it.tags }.toSet().size; (if (n > 0) n else null) to ex.soft }
     RowOf("Stress") { d -> val v = a.moods.filter { it.ts.localDate() == d }.maxOfOrNull { it.stress }; v to cell(v, (v ?: 0) >= 7, (v ?: 0) in 5..6) }
+    RowOf("Sorge") { d -> val v = a.moods.filter { it.ts.localDate() == d }.mapNotNull { it.anx }.maxOrNull(); v to cell(v, (v ?: 0) >= 7, (v ?: 0) in 4..6) }
     RowOf("Schlaf") { d -> val v = a.moods.firstOrNull { it.ts.localDate() == d && it.sleepQ != null }?.sleepQ; v to cell(v, (v ?: 10) <= 4, (v ?: 10) in 5..6) }
-    Muted("Stuhl: häufigste Bristol-Stufe. Stress und Schlafqualität 1–10.", Modifier.padding(top = 8.dp))
+    Muted("Stuhl: häufigste Bristol-Stufe. Stress und Schlafqualität 1–10, Toilettensorge 0–10.", Modifier.padding(top = 8.dp))
 }
 
 @Composable

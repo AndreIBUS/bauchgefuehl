@@ -61,6 +61,9 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
 
     val topTrigger = triggers.firstOrNull { it.hot }
 
+    /** Vertiefte Auswertung von Befinden und Sorgen. */
+    val mind by lazy { Mind(this) }
+
     /** Tageswerte: Health Connect hat Vorrang, sonst manuelle Angaben. */
     private val dayValues: Map<LocalDate, Triple<Double?, Long?, Double?>> by lazy {
         val m = mutableMapOf<LocalDate, Triple<Double?, Long?, Double?>>()
@@ -228,6 +231,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             if (o.outDays > 0) sb.appendLine("Erwartungsangst: An ${o.outDays} Tagen mit anstehenden Terminen/Unterwegs ${o.visitsOut.de()} Toilettengänge pro Tag (davon ${o.emptyOut.de()} ohne Erfolg), an anderen Tagen ${o.visitsHome.de()} (${o.emptyHome.de()})")
             o.avgAnx?.let { sb.appendLine("Sorge, ob/wo eine Toilette erreichbar ist: im Schnitt ${it.de()}/10" + (o.visits3hAnx?.let { v -> ", in 3 h nach großer Sorge ${v.de()} Toilettengänge" } ?: "") + (o.visits3hCalm?.let { v -> " vs. ${v.de()} bei wenig Sorge" } ?: "")) }
         }
+        mind.report().takeIf { it.isNotEmpty() }?.let { sb.appendLine(it) }
         if (life.isNotEmpty()) { sb.appendLine("Lebensstil und Medikamente:"); life.forEach { sb.appendLine("  ${it.label}: ${pct(it.rate.r)} (${it.n} ${it.unit})") } }
         sb.appendLine("Warnzeichen-Prüfung:"); redFlags().forEach { sb.appendLine("  - ${it.second}") }
         sb.append("Hinweis: Beobachtete Zusammenhänge, keine Diagnose.")
