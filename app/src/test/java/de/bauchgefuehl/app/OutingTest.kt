@@ -73,3 +73,20 @@ class IntakeFalsePositiveTest {
         assertEquals(38.0 * 4 * 0.789 / 10, I.alcohol(Item("Weinbrand", 0.0, 4.0))!!.second * 10, 0.1)
     }
 }
+
+class PznTest {
+    @Test fun checksumAndScans() {
+        // Prüfziffer = Summe(Ziffer × Stelle 1..7) mod 11
+        val sum = { s: String -> (0..6).sumOf { (s[it] - '0') * (it + 1) } % 11 }
+        val base = "0487780"; val p = base + sum(base)
+        assertTrue(de.bauchgefuehl.app.data.Pzn.valid(p))
+        assertTrue(!de.bauchgefuehl.app.data.Pzn.valid(base + ((sum(base) + 1) % 10)))
+        val pzn = de.bauchgefuehl.app.data.Pzn
+        assertEquals(p, pzn.fromScan("-$p"))                              // Code 39
+        assertEquals(p, pzn.fromScan("[)>\u001e06\u001d9N11${p}42\u001d1T12345\u001e\u0004")) // securPharm PPN
+        assertEquals(p, pzn.fromScan("0104150${p}7\u001d17271231"))       // GS1 NTIN
+        assertEquals(p, pzn.fromScan("4150${p}3"))                         // EAN-13
+        assertEquals(p, pzn.normalize("PZN-$p"))
+        assertEquals(null, pzn.fromScan("4006381333931"))                  // normales Lebensmittel
+    }
+}

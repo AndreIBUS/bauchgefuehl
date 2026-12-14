@@ -128,7 +128,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                 }
                 is Med -> {
                     Text("Medikament · ${e.name}", fontWeight = FontWeight.Bold)
-                    Text(listOf(e.dose, e.kind).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 14.sp)
+                    Text(listOf(e.dose, e.kind, e.pzn.takeIf { it.isNotBlank() }?.let { "PZN $it" } ?: "").filter { it.isNotBlank() }.joinToString(" · "), fontSize = 14.sp)
                 }
             }
             val note = when (e) { is Stool -> e.note; is Mood -> e.note; is Med -> e.note; else -> "" }

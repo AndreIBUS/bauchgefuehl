@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.sp
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import android.content.Intent
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import de.bauchgefuehl.app.data.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -452,16 +455,49 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
     var dose by remember { mutableStateOf(existing?.dose ?: "") }
     var kind by remember { mutableStateOf(existing?.kind?.ifBlank { null } ?: "bei Bedarf") }
     var note by remember { mutableStateOf(existing?.note ?: "") }
+    var pzn by remember { mutableStateOf(existing?.pzn ?: "") }
+    var pznInfo by remember { mutableStateOf<String?>(null) }
     val ctx = LocalContext.current
+    val known = remember(entries) { entries.filterIsInstance<Med>().filter { it.pzn.isNotBlank() }.sortedByDescending { it.ts } }
+    fun applyPzn(p: String) {
+        pzn = p
+        val prev = known.firstOrNull { it.pzn == p }
+        pznInfo = if (prev != null) { if (name.isBlank()) name = prev.name; if (dose.isBlank()) dose = prev.dose; "Bekannt: ${prev.name}" }
+            else "PZN $p erkannt. Name und Dosis bitte einmal eintragen – beim nächsten Scan werden sie übernommen."
+    }
     EditorScaffold("Medikament", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         if (name.isBlank()) { Toast.makeText(ctx, "Bitte einen Namen eingeben", Toast.LENGTH_SHORT).show(); return@EditorScaffold }
-        scope.launch { repo.save((existing ?: Med(ts = 0, name = "", dose = "", kind = "")).copy(id = existing?.id ?: newId(), ts = time.resolve(), name = name.trim(), dose = dose.trim(), kind = kind, note = note.trim())); onDone() }
+        val p = if (pzn.isBlank()) "" else Pzn.normalize(pzn)?.takeIf(Pzn::valid)
+        if (p == null) { Toast.makeText(ctx, "Die PZN ist ungültig (Prüfziffer passt nicht)", Toast.LENGTH_SHORT).show(); return@EditorScaffold }
+        scope.launch { repo.save((existing ?: Med(ts = 0, name = "", dose = "", kind = "")).copy(id = existing?.id ?: newId(), ts = time.resolve(), name = name.trim(), dose = dose.trim(), kind = kind, note = note.trim(), pzn = p)); onDone() }
     }) {
         TimeButton(time)
         Label("Name")
-        MedSuggestions(entries, profile, name) { n, d -> name = n; if (d != null) dose = d }
+        MedSuggestions(entries, profile, name) { n, d -> name = n; if (d != null) dose = d
+            if (pzn.isBlank()) known.firstOrNull { it.name.equals(n, true) }?.let { pzn = it.pzn } }
         OutlinedTextField(name, { name = it }, label = { Text("z. B. Buscopan, Loperamid, Flohsamen") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(dose, { dose = it }, label = { Text("Dosis, z. B. 10 mg oder 1 Tablette") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        Label("PZN (Pharmazentralnummer)")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(pzn, { pzn = it.filter { c -> c.isDigit() }.take(8); pznInfo = null }, label = { Text("8 Ziffern, optional") }, singleLine = true,
+                isError = pzn.length >= 7 && !Pzn.valid(pzn),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+            FilledTonalButton(onClick = {
+                val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_DATA_MATRIX, Barcode.FORMAT_CODE_39, Barcode.FORMAT_EAN_13).build()
+                scope.launch {
+                    val raw = runCatching { GmsBarcodeScanning.getClient(ctx, opts).startScan().await().rawValue }.getOrNull() ?: return@launch
+                    val p = Pzn.fromScan(raw)
+                    if (p != null) applyPzn(p) else pznInfo = "In diesem Code steckt keine PZN. Scanne den quadratischen Data-Matrix-Code oder den Strichcode mit „PZN“ darunter."
+                }
+            }) { Text("Scannen") }
+        }
+        if (pzn.length >= 7 && !Pzn.valid(pzn)) Muted("Prüfziffer passt nicht – bitte Ziffern kontrollieren.")
+        pznInfo?.let { Muted(it, Modifier.padding(top = 4.dp)) }
+        if (Pzn.valid(pzn)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+            val p = Pzn.normalize(pzn)!!
+            OutlinedButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Pzn.searchUri(p))) } }) { Text("Wirkstoff nachschlagen") }
+            OutlinedButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Pzn.searchUri(p, leaflet = true))) } }) { Text("Beipackzettel") }
+        }
         Label("Einnahme")
         ChipsSingle(listOf("bei Bedarf", "regelmäßig", "zur Mahlzeit"), kind) { kind = it }
         K.medEffect(name)?.let {

@@ -61,6 +61,8 @@ data class Med(
     val name: String, val dose: String, val kind: String, val note: String = "",
     /** Enzym zur Mahlzeit: zugehörige Mahlzeit, eingenommene und empfohlene Lipase-Einheiten. */
     val mealId: String? = null, val units: Long? = null, val recUnits: Long? = null,
+    /** Pharmazentralnummer (PZN8), leer wenn unbekannt. */
+    val pzn: String = "",
 ) : Entry() {
     override val type get() = "med"
 }
@@ -104,7 +106,7 @@ object Codec {
             "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration"), o.iOrNull("calm"))
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
                 o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"))
-            "med" -> Med(id, ts, o.s("name"), o.s("dose"), o.s("kind"), o.s("note"), o.s("mealId").ifEmpty { null }, o.lOrNull("units"), o.lOrNull("recUnits"))
+            "med" -> Med(id, ts, o.s("name"), o.s("dose"), o.s("kind"), o.s("note"), o.s("mealId").ifEmpty { null }, o.lOrNull("units"), o.lOrNull("recUnits"), o.s("pzn"))
             else -> null
         }
     }.getOrNull()
@@ -127,6 +129,7 @@ object Codec {
             is Med -> {
                 put("name", e.name); put("dose", e.dose); put("kind", e.kind); put("note", e.note)
                 put("mealId", e.mealId ?: JSONObject.NULL); put("units", e.units ?: JSONObject.NULL); put("recUnits", e.recUnits ?: JSONObject.NULL)
+                if (e.pzn.isNotBlank()) put("pzn", e.pzn)
             }
         }
     }

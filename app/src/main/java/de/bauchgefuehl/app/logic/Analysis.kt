@@ -225,7 +225,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
                 is Stool -> { c[2] = if (e.empty) "Toilettengang ohne Erfolg" else "Stuhlgang"; c[7] = e.bristol; c[8] = e.urgency; c[9] = e.pain; c[10] = e.bloating
                     c[18] = (e.flags + listOfNotNull(e.duration?.let { "dauer ${it} min" }, e.calm?.let { "ruhe nach ${it} min" })).joinToString(", "); c[22] = e.note }
                 is Mood -> { c[2] = "Befinden"; c[11] = e.stress; c[12] = e.mood; c[13] = e.sleepQ; c[14] = e.sleepH?.de(2); c[15] = e.steps; c[16] = e.hr; c[17] = e.weight?.de(1); c[18] = (e.flags + listOfNotNull(e.anx?.let { "sorge_toilette $it/10" })).joinToString(", "); c[22] = e.note }
-                is Med -> { c[2] = "Medikament"; c[19] = e.name; c[20] = listOf(e.dose, e.kind).filter { it.isNotBlank() }.joinToString(", "); c[22] = e.note }
+                is Med -> { c[2] = "Medikament"; c[19] = e.name + if (e.pzn.isNotBlank()) " (PZN ${e.pzn})" else ""; c[20] = listOf(e.dose, e.kind).filter { it.isNotBlank() }.joinToString(", "); c[22] = e.note }
             }
             c
         }
