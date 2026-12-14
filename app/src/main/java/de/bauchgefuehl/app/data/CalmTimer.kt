@@ -1,0 +1,41 @@
+package de.bauchgefuehl.app.data
+
+import android.content.Context
+import androidx.compose.runtime.mutableStateOf
+
+/**
+ * Stoppuhr „bis wieder Ruhe im Bauch“: startet mit dem Toilettengang und läuft weiter,
+ * auch nach dem Speichern und wenn die App geschlossen wird. Gestoppt wird im Tagebuch
+ * mit „Jetzt ist Ruhe“; die Minuten landen dann im zugehörigen Eintrag.
+ */
+object CalmTimer {
+    data class Running(val start: Long, val stoolId: String?)
+
+    val state = mutableStateOf<Running?>(null)
+    private var loaded = false
+
+    private fun sp(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    fun load(c: Context): Running? {
+        if (!loaded) {
+            loaded = true
+            val s = sp(c).getLong("calm_start", 0L)
+            state.value = if (s > 0) Running(s, sp(c).getString("calm_id", null)) else null
+        }
+        return state.value
+    }
+
+    fun start(c: Context, at: Long = System.currentTimeMillis()) {
+        sp(c).edit().putLong("calm_start", at).remove("calm_id").apply(); state.value = Running(at, null)
+    }
+
+    /** Verknüpft die laufende Uhr mit dem gespeicherten Eintrag. */
+    fun attach(c: Context, id: String) {
+        val r = load(c) ?: return
+        sp(c).edit().putString("calm_id", id).apply(); state.value = r.copy(stoolId = id)
+    }
+
+    fun clear(c: Context) { sp(c).edit().remove("calm_start").remove("calm_id").apply(); state.value = null }
+
+    fun minutes(r: Running, now: Long = System.currentTimeMillis()) = ((now - r.start) / 60_000L).toInt().coerceAtLeast(1)
+}

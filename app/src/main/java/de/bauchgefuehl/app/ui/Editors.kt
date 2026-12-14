@@ -347,17 +347,18 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     var note by remember { mutableStateOf(existing?.note ?: "") }
     val empty = "ohne" in flags
     var duration by remember { mutableStateOf(existing?.duration?.toString() ?: "") }
-    var calm by remember { mutableStateOf(existing?.calm) }
-    // Stoppuhr: Startzeit überlebt das Verlassen der App
-    val sp = remember { ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
-    var timerStart by remember { mutableLongStateOf(if (existing == null) sp.getLong("stool_timer", 0L) else 0L) }
+    // Stoppuhr bis Ruhe im Bauch: läuft nach dem Speichern weiter, gestoppt wird im Tagebuch
+    val running = CalmTimer.load(ctx)
+        ?.takeIf { if (existing == null) it.stoolId == null else it.stoolId == existing.id }
+    var timerStart by remember { mutableLongStateOf(running?.start ?: 0L) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(timerStart) { while (timerStart > 0) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
-    fun stopTimer() { duration = (((System.currentTimeMillis() - timerStart) / 60_000L).toInt().coerceAtLeast(1)).toString(); timerStart = 0; sp.edit().remove("stool_timer").apply() }
+    fun stopTimer() { duration = CalmTimer.minutes(CalmTimer.Running(timerStart, null)).toString(); timerStart = 0; CalmTimer.clear(ctx) }
     EditorScaffold(if (empty) "Toilettengang" else "Stuhlgang", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         scope.launch {
-            if (timerStart > 0) stopTimer()
-            repo.save(Stool(existing?.id ?: newId(), time.resolve(), b, urg, pain, bloat, flags.toList(), note.trim(), duration.toIntOrNull(), calm))
+            val id = existing?.id ?: newId()
+            repo.save(Stool(id, time.resolve(), b, urg, pain, bloat, flags.toList(), note.trim(), if (timerStart > 0) null else duration.toIntOrNull()))
+            if (timerStart > 0) { CalmTimer.attach(ctx, id); Toast.makeText(ctx, "Die Uhr läuft weiter. Tippe im Tagebuch auf „Jetzt ist Ruhe“.", Toast.LENGTH_LONG).show() }
             if ("blut" in flags) Toast.makeText(ctx, "Gespeichert. Blut im Stuhl bitte ärztlich abklären lassen.", Toast.LENGTH_LONG).show()
             onDone()
         }
@@ -376,22 +377,19 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
             K.BRISTOL[b - 1].let { Muted("Typ ${it.first}: ${it.second} (${it.third})", Modifier.padding(top = 6.dp)) }
         }
         LabeledSlider(if (empty) "Wie stark war der Drang?" else "Dringlichkeit", urg, 0..10, { urg = it })
-        Label("Sitzung")
+        Label("Bis wieder Ruhe im Bauch ist")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (timerStart > 0) {
                 val sec = ((now - timerStart) / 1000).coerceAtLeast(0)
                 Text("%d:%02d".format(sec / 60, sec % 60), fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Button(onClick = { stopTimer() }) { Text("Fertig") }
+                Button(onClick = { stopTimer() }) { Text("Jetzt ist Ruhe") }
             } else {
-                NumField("Dauer (Min.)", duration, { duration = it }, Modifier.weight(1f), decimal = false)
-                if (existing == null) OutlinedButton(onClick = { timerStart = System.currentTimeMillis(); sp.edit().putLong("stool_timer", timerStart).apply() }) { Text("Stoppuhr starten") }
+                NumField("Minuten", duration, { duration = it }, Modifier.weight(1f), decimal = false)
+                if (existing == null && CalmTimer.state.value == null) OutlinedButton(onClick = { CalmTimer.start(ctx); timerStart = CalmTimer.state.value!!.start }) { Text("Stoppuhr starten") }
             }
         }
-        if (timerStart > 0) Muted("Läuft weiter, auch wenn du die App verlässt. Mit „Fertig“ oder „Speichern“ stoppen.")
-        Label("Bis wieder Ruhe im Darm war")
-        val calmOpts = linkedMapOf(0 to "sofort", 20 to "bis 30 Min.", 45 to "30–60 Min.", 90 to "über 1 Std.")
-        ChipsSingle(calmOpts.values.toList(), calm?.let { calmOpts[it] } ?: "") { v -> val k = calmOpts.entries.first { it.value == v }.key; calm = if (calm == k) null else k }
-        Muted("Optional – auch später nachtragbar.")
+        Muted(if (timerStart > 0) "Du kannst jetzt speichern – die Uhr läuft weiter, auch wenn du die App schließt. Im Tagebuch stoppst du sie mit „Jetzt ist Ruhe“."
+            else "Vom Drang bis der Bauch wieder ruhig ist, inklusive weiterer Gänge. Optional, auch später nachtragbar.")
         LabeledSlider("Bauchschmerz", pain, 0..10, { pain = it })
         LabeledSlider("Blähungen", bloat, 0..10, { bloat = it })
         Label("Auffälligkeiten")

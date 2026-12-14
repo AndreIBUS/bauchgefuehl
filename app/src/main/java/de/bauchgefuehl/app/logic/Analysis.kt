@@ -38,10 +38,10 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     val badShare: Double? = if (stools.isEmpty()) null else stools.count { it.bad }.toDouble() / stools.size
     val avgBristol: Double? = if (stools.isEmpty()) null else stools.map { it.bristol }.average()
     val dist = (1..7).map { b -> stools.count { it.bristol == b } }
-    /** Sitzungsdauer im Schnitt (Min.) und Zeit bis Ruhe nach dringendem vs. normalem Stuhlgang. */
+    /** Zeit bis wieder Ruhe im Bauch (Min.): im Schnitt sowie nach dringendem vs. normalem Drang. */
     val avgDuration: Double? = entries.filterIsInstance<Stool>().mapNotNull { it.duration }.takeIf { it.size >= 2 }?.average()
-    val calmUrgent: Double? = stools.filter { it.urgency >= 7 }.mapNotNull { it.calm }.takeIf { it.size >= 2 }?.average()
-    val calmNormal: Double? = stools.filter { it.urgency < 7 }.mapNotNull { it.calm }.takeIf { it.size >= 2 }?.average()
+    val calmUrgent: Double? = entries.filterIsInstance<Stool>().filter { it.urgency >= 7 }.mapNotNull { it.duration }.takeIf { it.size >= 2 }?.average()
+    val calmNormal: Double? = entries.filterIsInstance<Stool>().filter { it.urgency < 7 }.mapNotNull { it.duration }.takeIf { it.size >= 2 }?.average()
 
     val triggers: List<TriggerRow> = K.TAGS.keys.map { t ->
         val w = meals.filter { t in it.tags }; val wo = meals.filter { t !in it.tags }
@@ -191,8 +191,8 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         sb.appendLine("Bristol-Verteilung: " + dist.mapIndexed { i, n -> "Typ ${i + 1}: $n" }.joinToString(", "))
         sb.appendLine("Auffällig (Bristol 1–2/6–7 oder Schmerz ≥5): ${pct(badShare)}")
         stools.count { "blut" in it.flags }.takeIf { it > 0 }?.let { sb.appendLine("Blut im Stuhl notiert: $it-mal") }
-        avgDuration?.let { sb.appendLine("Sitzungsdauer im Schnitt: ${it.de()} Min.") }
-        if (calmUrgent != null || calmNormal != null) sb.appendLine("Bis wieder Ruhe im Darm: nach dringendem Stuhlgang ${calmUrgent?.let { "${it.roundToInt()} Min." } ?: "–"}, sonst ${calmNormal?.let { "${it.roundToInt()} Min." } ?: "–"}")
+        avgDuration?.let { sb.appendLine("Bis wieder Ruhe im Bauch: im Schnitt ${it.roundToInt()} Min.") }
+        if (calmUrgent != null || calmNormal != null) sb.appendLine("Bis wieder Ruhe im Bauch: nach starkem Drang ${calmUrgent?.let { "${it.roundToInt()} Min." } ?: "–"}, sonst ${calmNormal?.let { "${it.roundToInt()} Min." } ?: "–"}")
         Intake.day(meals).let { d -> if (dayCount > 0 && (d.caffeineMg > 0 || d.alcoholG > 0)) sb.appendLine("Im Schnitt pro Tag: Koffein ${(d.caffeineMg / dayCount).roundToInt()} mg, Alkohol ${(d.alcoholG / dayCount).de()} g" + if (d.sweetener.isNotEmpty()) ", Süßstoff ${d.sweetener.size}-mal insgesamt" else "") }
         if (meds.isNotEmpty()) sb.appendLine("Eingetragene Einnahmen: " + meds.groupBy { it.name.lowercase() }.values.joinToString(", ") { "${it.first().name} (${it.size}x)" })
         sb.appendLine("Mögliche Auslöser (auffällige Stuhlgänge 6–48 h danach, mit vs. ohne):")
@@ -223,7 +223,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             when (e) {
                 is Meal -> { c[2] = "Mahlzeit"; c[3] = e.meal; c[4] = e.items.joinToString(", ") { "${it.name} ${it.g.roundToInt()}g" }; c[5] = e.kcal.roundToInt(); c[6] = e.tags.joinToString(", ") { K.TAGS[it] ?: it }; c[21] = e.ean; c[22] = e.note }
                 is Stool -> { c[2] = if (e.empty) "Toilettengang ohne Erfolg" else "Stuhlgang"; c[7] = e.bristol; c[8] = e.urgency; c[9] = e.pain; c[10] = e.bloating
-                    c[18] = (e.flags + listOfNotNull(e.duration?.let { "dauer ${it} min" }, e.calm?.let { "ruhe nach ${it} min" })).joinToString(", "); c[22] = e.note }
+                    c[18] = (e.flags + listOfNotNull(e.duration?.let { "ruhe nach ${it} min" })).joinToString(", "); c[22] = e.note }
                 is Mood -> { c[2] = "Befinden"; c[11] = e.stress; c[12] = e.mood; c[13] = e.sleepQ; c[14] = e.sleepH?.de(2); c[15] = e.steps; c[16] = e.hr; c[17] = e.weight?.de(1); c[18] = (e.flags + listOfNotNull(e.anx?.let { "sorge_toilette $it/10" })).joinToString(", "); c[22] = e.note }
                 is Med -> { c[2] = "Medikament"; c[19] = e.name + if (e.pzn.isNotBlank()) " (PZN ${e.pzn})" else ""; c[20] = listOf(e.dose, e.kind).filter { it.isNotBlank() }.joinToString(", "); c[22] = e.note }
             }

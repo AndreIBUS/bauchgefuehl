@@ -36,7 +36,11 @@ fun LocalDate.long(): String = format(DateTimeFormatter.ofPattern("EEEE, d. MMMM
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgefuehl.app.Updater.Release? = null, onSkipUpdate: () -> Unit = {}, profile: Profile = Profile(), onEdit: (Edit) -> Unit) {
+fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgefuehl.app.Updater.Release? = null, onSkipUpdate: () -> Unit = {}, profile: Profile = Profile(),
+                onCalm: (Stool, Int) -> Unit = { _, _ -> }, onEdit: (Edit) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    CalmTimer.load(ctx)
+    val calm = CalmTimer.state.value
     var day by remember { mutableStateOf(LocalDate.now()) }
     val today = LocalDate.now()
     val list = entries.filter { it.ts.localDate() == day }.sortedBy { it.ts }
@@ -44,6 +48,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Header("Bauchgefühl", today.long()) }
         if (update != null) item { SectionCard { UpdateBox(update, onSkipUpdate) } }
+        if (calm != null) item { CalmCard(calm, entries.filterIsInstance<Stool>().firstOrNull { it.id == calm.stoolId }, onCalm, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null)), Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Medikament", Edit.D(null)))
@@ -174,4 +179,24 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
 @Composable
 private fun SumCell(v: String, l: String, m: Modifier) {
     Column(m) { Text(v, fontSize = 24.sp, fontWeight = FontWeight.Bold); Muted(l) }
+}
+
+@Composable
+private fun CalmCard(r: CalmTimer.Running, stool: Stool?, onCalm: (Stool, Int) -> Unit, onEdit: (Edit) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(r) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
+    val sec = ((now - r.start) / 1000).coerceAtLeast(0)
+    SectionCard {
+        Text("Bis wieder Ruhe im Bauch", fontWeight = FontWeight.Bold)
+        Text(if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec / 60 % 60, sec % 60) else "%d:%02d".format(sec / 60, sec % 60), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            Button(onClick = {
+                val m = CalmTimer.minutes(r)
+                if (stool != null) { onCalm(stool, m); CalmTimer.clear(ctx) }
+                else { if (r.stoolId != null) CalmTimer.start(ctx, r.start); onEdit(Edit.S(null)) }
+            }) { Text(if (stool != null) "Jetzt ist Ruhe" else "Eintrag fertigstellen") }
+            OutlinedButton(onClick = { CalmTimer.clear(ctx) }) { Text("Verwerfen") }
+        }
+    }
 }
