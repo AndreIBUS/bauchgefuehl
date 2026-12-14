@@ -27,7 +27,7 @@ class ScreenshotTest {
     private fun seed(repo: Repo) = runBlocking {
         val H = 3_600_000L
         val today = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        repo.saveProfile(Profile(sex = "w", born = 1982, sub = "M", since = 2018, dx = listOf("rds"), meds = "L-Thyroxin 50",
+        repo.saveProfile(Profile(sex = "w", born = 1982, height = 168, sub = "M", since = 2018, dx = listOf("rds"), meds = "L-Thyroxin 50",
             enzName = "Pangrol 40000", enzUnits = 40000, enzPerG = 2000))
         for (d in 20 downTo 0) {
             val b = today - d * 24 * H
@@ -40,6 +40,7 @@ class ScreenshotTest {
             repo.save(Med(ts = m.ts, name = "Pangrol 40000", dose = "$caps × 40.000", kind = "zur Mahlzeit", mealId = m.id, units = caps * 40000L, recUnits = 40000))
             repo.save(Mood(ts = b + 7 * H + 30 * 60000, stress = 3 + (d * 7) % 7, mood = 6, sleepQ = 4 + d % 5, sleepH = 6.0 + (d % 3)))
             repo.save(Stool(ts = b + 9 * H, bristol = if ((d + 1) % 3 == 0) 6 else 4, urgency = 3, pain = if ((d + 1) % 3 == 0) 5 else 1, bloating = 3, flags = emptyList()))
+            repo.saveDays(listOf(HealthDay(java.time.Instant.ofEpochMilli(b).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(), steps = 6400L + d * 120, weight = 72.5, kcalActive = 310.0 + d * 5, kcalTotal = 2100.0)))
             if (d == 0) repo.save(Med(ts = b + 10 * H, name = "Buscopan", dose = "10 mg", kind = "bei Bedarf"))
             val day = java.time.Instant.ofEpochMilli(b).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
             de.bauchgefuehl.app.data.Water.changed(null, day, 750.0 + 250.0 * (d % 4))?.let { repo.save(it) }

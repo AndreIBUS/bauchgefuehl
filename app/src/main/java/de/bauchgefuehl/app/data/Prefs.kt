@@ -16,6 +16,9 @@ class Prefs(c: Context) {
     /** Trinkziel und Glasgröße in ml. */
     var waterGoal by mutableStateOf(sp.getInt("water_goal", 2000)); private set
     var glassMl by mutableStateOf(sp.getInt("water_glass", 250)); private set
+    /** Eigenes Kalorienziel ohne Bewegung; 0 = aus Profil berechnen. */
+    var kcalGoal by mutableStateOf(sp.getInt("kcal_goal", 0)); private set
+    fun changeKcalGoal(v: Int) { kcalGoal = v; sp.edit().putInt("kcal_goal", v).apply() }
 
     fun changeTheme(v: String) { theme = v; sp.edit().putString("theme", v).apply() }
     fun changeReminders(on: Boolean) { remindersOn = on; sp.edit().putBoolean("rem_on", on).apply() }

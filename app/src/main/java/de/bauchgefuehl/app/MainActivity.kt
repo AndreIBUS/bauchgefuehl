@@ -110,7 +110,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
         Box(Modifier.padding(pad)) {
             when (tab) {
                 0 -> DiaryScreen(entries, days, update, profile = profile, onCalm = { st, m -> scope.launch { repo.save(st.copy(duration = m)) } },
-                    waterGoal = prefs.waterGoal, glassMl = prefs.glassMl, onWater = { d, ml -> scope.launch { Water.add(repo, entries, d, ml) } }, onSkipUpdate = {
+                    waterGoal = prefs.waterGoal, glassMl = prefs.glassMl, kcalGoal = prefs.kcalGoal, onWater = { d, ml -> scope.launch { Water.add(repo, entries, d, ml) } }, onSkipUpdate = {
                     ctx.getSharedPreferences("update", android.content.Context.MODE_PRIVATE).edit().putString("skipped", update?.version).apply(); update = null
                 }) { edit = it }
                 1 -> StatsScreen(analysis)

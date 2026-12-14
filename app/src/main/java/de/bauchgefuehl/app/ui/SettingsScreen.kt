@@ -113,6 +113,13 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
             }
         }
 
+        SectionCard("Kalorienziel") {
+            var goal by remember { mutableStateOf(if (prefs.kcalGoal > 0) prefs.kcalGoal.toString() else "") }
+            NumField("kcal pro Tag (leer = automatisch)", goal, { goal = it; prefs.changeKcalGoal(it.toIntOrNull()?.takeIf { v -> v in 800..6000 } ?: 0) }, Modifier.fillMaxWidth(), decimal = false)
+            Muted("Automatisch: Grundumsatz aus Geschlecht, Alter, Größe (Profil) und Gewicht (Health Connect) × 1,2. " +
+                "Bewegung aus Health Connect kommt jeden Tag dazu – wie bei Lifesum.")
+        }
+
         SectionCard("Getränke") {
             Label("Trinkziel pro Tag")
             val goals = listOf(1500, 2000, 2500, 3000)

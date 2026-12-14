@@ -37,7 +37,7 @@ fun LocalDate.long(): String = format(DateTimeFormatter.ofPattern("EEEE, d. MMMM
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgefuehl.app.Updater.Release? = null, onSkipUpdate: () -> Unit = {}, profile: Profile = Profile(),
-                onCalm: (Stool, Int) -> Unit = { _, _ -> }, waterGoal: Int = 2000, glassMl: Int = 250,
+                onCalm: (Stool, Int) -> Unit = { _, _ -> }, waterGoal: Int = 2000, glassMl: Int = 250, kcalGoal: Int = 0,
                 onWater: (LocalDate, Double) -> Unit = { _, _ -> }, onEdit: (Edit) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     CalmTimer.load(ctx)
@@ -81,7 +81,8 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
             }
         }
         val meals = list.filterIsInstance<Meal>()
-        if (meals.isNotEmpty() || hd?.kcalTotal != null) item { DaySummary(meals, entries, hd, profile, day == today) }
+        item { DaySummary(meals, entries, hd, profile, day == today,
+            de.bauchgefuehl.app.logic.Energy.baseGoal(profile, de.bauchgefuehl.app.logic.Energy.latestWeight(days), kcalGoal)) }
         item { WaterCard(meals, Water.ml(entries, day), waterGoal, glassMl, { onWater(day, it) }) {
             onEdit(Edit.M(Meal(ts = if (day == today) System.currentTimeMillis() else day.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), meal = "Getränk", items = emptyList(), tags = emptyList())))
         } }
@@ -148,34 +149,76 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
 }
 
 @Composable
-private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, profile: Profile, isToday: Boolean) {
+private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, profile: Profile, isToday: Boolean, goal: Int?) {
     val kcalIn = meals.sumOf { it.kcal }
     val fat = meals.sumOf { it.fat ?: 0.0 }
-    val out = hd?.kcalTotal
-    SectionCard(if (isToday) "Heute bisher" else "Tagesbilanz") {
-        Row(Modifier.fillMaxWidth()) {
-            SumCell("${kcalIn.roundToInt()}", "kcal gegessen", Modifier.weight(1f))
-            SumCell(out?.let { "${it.roundToInt()}" } ?: "–", "kcal verbraucht", Modifier.weight(1f))
-            SumCell(out?.let { val d = (kcalIn - it).roundToInt(); (if (d > 0) "+" else "") + d } ?: "–", "Bilanz", Modifier.weight(1f))
+    val active = hd?.kcalActive ?: 0.0
+    val budget = goal?.let { it + active }
+    SectionCard(if (isToday) null else "Tagesbilanz") {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SideStat("Gegessen", kcalIn.roundToInt().toString(), Modifier.weight(1f))
+            Box(Modifier.weight(2f).aspectRatio(1.25f), contentAlignment = Alignment.Center) {
+                KcalArc(if (budget != null && budget > 0) (kcalIn / budget).toFloat() else 0f)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 14.dp)) {
+                    if (budget != null) {
+                        val left = (budget - kcalIn).roundToInt()
+                        Muted(if (left >= 0) (if (isToday) "Übrig heute" else "Übrig") else "Zu viel")
+                        Text("%,d".format(DE, kotlin.math.abs(left)), fontSize = 32.sp, fontWeight = FontWeight.Bold,
+                            color = if (left >= 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
+                        Muted("Ziel %,d kcal".format(DE, goal), Modifier.padding(top = 2.dp))
+                    } else {
+                        Text("%,d".format(DE, kcalIn.roundToInt()), fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                        Muted("kcal gegessen")
+                    }
+                }
+            }
+            SideStat("Bewegung", if (hd?.kcalActive != null) "+${active.roundToInt()}" else "–", Modifier.weight(1f))
         }
-        val parts = mutableListOf("%.0f g Fett".format(DE, fat))
-        hd?.kcalActive?.let { parts += "davon aktiv ${it.roundToInt()} kcal verbraucht" }
-        Muted(parts.joinToString(" · "), Modifier.padding(top = 8.dp))
+        val fatGoal = goal?.let { de.bauchgefuehl.app.logic.Energy.fatGoal(it) }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Fett", fontWeight = FontWeight.SemiBold, modifier = Modifier.width(48.dp))
+            LinearProgressIndicator(progress = { fatGoal?.let { (fat / it).toFloat().coerceIn(0f, 1f) } ?: 0f },
+                modifier = Modifier.weight(1f).height(8.dp), color = Apricot, trackColor = LocalExtra.current.soft, drawStopIndicator = {})
+            Text(" %.0f".format(DE, fat) + (fatGoal?.let { " / $it g" } ?: " g"), fontSize = 14.sp)
+        }
         val it = de.bauchgefuehl.app.logic.Intake.day(meals)
         val extra = listOfNotNull(
             if (it.caffeineMg >= 1) "Koffein ca. ${it.caffeineMg.roundToInt()} mg" + if (it.caffeineMg > 400) " (über 400 mg)" else "" else null,
             if (it.alcoholG > 0) "Alkohol ca. ${it.alcoholG.roundToInt()} g (" + it.alcoholBy.entries.joinToString(", ") { (k, v) -> "${k.label} ${v.roundToInt()} g" } + ")" else null,
             if (it.sweetener.isNotEmpty()) "Süßstoff: ${it.sweetener.joinToString(", ")}" else null,
         )
-        if (extra.isNotEmpty()) Muted(extra.joinToString(" · "), Modifier.padding(top = 2.dp))
-        if (profile.enzymeOn) {
+        if (extra.isNotEmpty()) Muted(extra.joinToString(" · "), Modifier.padding(top = 6.dp))
+        if (profile.enzymeOn && meals.isNotEmpty()) {
             val rec = meals.sumOf { m -> m.fat?.let { profile.capsulesFor(it) } ?: 0 }
             val ids = meals.map { it.id }.toSet()
             val taken = all.filterIsInstance<Med>().filter { it.mealId in ids }.sumOf { (it.units ?: 0L) / profile.enzUnits!! }
             Muted("${profile.enzName}: $rec Kapseln empfohlen · $taken eingetragen", Modifier.padding(top = 2.dp))
         }
-        if (out == null) Muted("Verbrauch kommt aus Health Connect – in den Einstellungen unter „Freigaben“ Kalorien erlauben.", Modifier.padding(top = 6.dp))
-        else if (isToday) Muted("Verbrauch bis jetzt; der Tag ist noch nicht vorbei.", Modifier.padding(top = 2.dp))
+        if (!isToday) hd?.kcalTotal?.let { Muted("Gesamtverbrauch laut Health Connect: %,d kcal".format(DE, it.roundToInt()), Modifier.padding(top = 2.dp)) }
+        if (goal == null) Muted("Für ein Kalorienziel Geschlecht, Geburtsjahr und Größe im Profil eintragen (Gewicht kommt aus Health Connect) – oder ein Ziel in den Einstellungen festlegen.", Modifier.padding(top = 6.dp))
+        if (hd?.kcalActive == null) Muted("Bewegung kommt aus Health Connect – in den Einstellungen unter „Freigaben“ Kalorien erlauben.", Modifier.padding(top = 4.dp))
+    }
+}
+
+@Composable
+private fun SideStat(label: String, value: String, m: Modifier) {
+    Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
+        Muted(label); Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun KcalArc(progress: Float) {
+    val track = LocalExtra.current.soft
+    val over = MaterialTheme.colorScheme.error
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val stroke = 9.dp.toPx()
+        val d = minOf(size.width, size.height * 1.2f) - stroke
+        val tl = androidx.compose.ui.geometry.Offset((size.width - d) / 2, stroke / 2 + 2.dp.toPx())
+        val sz = androidx.compose.ui.geometry.Size(d, d)
+        val st = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawArc(track, 150f, 240f, false, tl, sz, style = st)
+        if (progress > 0f) drawArc(if (progress > 1f) over else Apricot, 150f, 240f * progress.coerceAtMost(1f), false, tl, sz, style = st)
     }
 }
 
