@@ -54,6 +54,14 @@ jobs:
           ./gradlew --no-daemon assembleRelease -PappVersion=$APP_VERSION -PupdateRepo=$GITHUB_REPOSITORY
           cp app/build/outputs/apk/release/app-release.apk "Bauchgefuehl-$APP_VERSION.apk"
 
+      - name: Anleitung als PDF
+        if: steps.v.outputs.skip != 'true'
+        run: |
+          npm install --no-save --silent playwright-core@1
+          CHROME=$(command -v google-chrome || command -v chromium) \
+            node tools/anleitung-pdf.js "Bauchgefuehl-Anleitung-$APP_VERSION.pdf" "$APP_VERSION" \
+            || cp docs/Bauchgefuehl-Anleitung.pdf "Bauchgefuehl-Anleitung-$APP_VERSION.pdf"
+
       - name: GitHub-Release
         if: steps.v.outputs.skip != 'true'
         uses: softprops/action-gh-release@v2
@@ -61,5 +69,7 @@ jobs:
           tag_name: v${{ env.APP_VERSION }}
           name: Bauchgefühl ${{ env.APP_VERSION }}
           target_commitish: ${{ github.sha }}
-          files: Bauchgefuehl-${{ env.APP_VERSION }}.apk
+          files: |
+            Bauchgefuehl-${{ env.APP_VERSION }}.apk
+            Bauchgefuehl-Anleitung-${{ env.APP_VERSION }}.pdf
           generate_release_notes: true
