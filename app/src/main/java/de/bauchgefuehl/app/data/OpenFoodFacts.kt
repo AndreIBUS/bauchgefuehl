@@ -12,13 +12,17 @@ object OpenFoodFacts {
     data class Product(val code: String, val name: String, val brand: String, val kcal100: Double, val portion: Double, val fat100: Double?,
                        val ingredients: String, val tags: List<String>)
 
-    private const val UA = "Bauchgefuehl-Android/0.1 (open source IBS diary)"
+    private val UA = "Bauchgefuehl-Android/${de.bauchgefuehl.app.BuildConfig.VERSION_NAME} (open source IBS diary)"
     private const val FIELDS = "code,product_name,product_name_de,brands,nutriments,ingredients_text_de,ingredients_text,serving_quantity,allergens_tags"
 
     private fun get(url: String): JSONObject {
         val c = URL(url).openConnection() as HttpURLConnection
         c.setRequestProperty("User-Agent", UA); c.connectTimeout = 10000; c.readTimeout = 15000
-        try { return JSONObject(c.inputStream.bufferedReader().readText()) } finally { c.disconnect() }
+        try {
+            // 404 = Produkt unbekannt; die Antwort ist trotzdem gültiges JSON (status 0)
+            val stream = if (c.responseCode >= 400) c.errorStream ?: error("HTTP ${c.responseCode}") else c.inputStream
+            return JSONObject(stream.bufferedReader().readText())
+        } finally { c.disconnect() }
     }
 
     private fun parse(p: JSONObject, code: String? = null): Product? {
@@ -40,8 +44,15 @@ object OpenFoodFacts {
     }
 
     suspend fun search(q: String): List<Product> = withContext(Dispatchers.IO) {
-        val j = get("https://search.openfoodfacts.org/search?q=${URLEncoder.encode(q, "UTF-8")}&langs=de&page_size=25&fields=$FIELDS")
-        val hits = j.optJSONArray("hits") ?: return@withContext emptyList()
-        (0 until hits.length()).mapNotNull { hits.optJSONObject(it)?.let { h -> parse(h) } }
+        val enc = URLEncoder.encode(q, "UTF-8")
+        runCatching {
+            val j = get("https://world.openfoodfacts.org/cgi/search.pl?search_terms=$enc&search_simple=1&json=1&page_size=25&lc=de&cc=de&fields=$FIELDS")
+            val a = j.optJSONArray("products") ?: error("keine Liste")
+            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { p -> parse(p) } }
+        }.getOrElse {
+            val j = get("https://search.openfoodfacts.org/search?q=$enc&langs=de&page_size=25&fields=$FIELDS")
+            val hits = j.optJSONArray("hits") ?: return@withContext emptyList()
+            (0 until hits.length()).mapNotNull { hits.optJSONObject(it)?.let { h -> parse(h) } }
+        }
     }
 }

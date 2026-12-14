@@ -36,7 +36,7 @@ fun LocalDate.long(): String = format(DateTimeFormatter.ofPattern("EEEE, d. MMMM
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgefuehl.app.Updater.Release? = null, onSkipUpdate: () -> Unit = {}, onEdit: (Edit) -> Unit) {
+fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgefuehl.app.Updater.Release? = null, onSkipUpdate: () -> Unit = {}, profile: Profile = Profile(), onEdit: (Edit) -> Unit) {
     var day by remember { mutableStateOf(LocalDate.now()) }
     val today = LocalDate.now()
     val list = entries.filter { it.ts.localDate() == day }.sortedBy { it.ts }
@@ -74,10 +74,12 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                 hd.weight?.let { Pill("%.1f kg".format(DE, it)) }
             }
         }
+        val meals = list.filterIsInstance<Meal>()
+        if (meals.isNotEmpty() || hd?.kcalTotal != null) item { DaySummary(meals, entries, hd, profile, day == today) }
         if (list.isEmpty()) item {
             Muted("Noch nichts eingetragen. Fang mit der nächsten Mahlzeit an.", Modifier.padding(24.dp))
         }
-        items(list, key = { it.id }) { e -> EntryRowView(e) { onEdit(it) } }
+        items(list, key = { it.id }) { e -> EntryRowView(e, entries, profile) { onEdit(it) } }
     }
 }
 
@@ -90,7 +92,7 @@ fun Pill(t: String, hot: Boolean = false) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EntryRowView(e: Entry, onEdit: (Edit) -> Unit) {
+private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (Edit) -> Unit) {
     val edit = when (e) { is Meal -> Edit.M(e); is Stool -> Edit.S(e); is Mood -> Edit.O(e); is Med -> Edit.D(e) }
     Row(Modifier.fillMaxWidth().clickable { onEdit(edit) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(e.ts.hm(), fontWeight = FontWeight.SemiBold, modifier = Modifier.width(56.dp))
@@ -100,6 +102,13 @@ private fun EntryRowView(e: Entry, onEdit: (Edit) -> Unit) {
                 is Meal -> {
                     Text(e.meal + if (e.kcal > 0) " · ${e.kcal.roundToInt()} kcal" else "", fontWeight = FontWeight.Bold)
                     Text(e.items.joinToString(", ") { it.name }.ifEmpty { e.note }, fontSize = 14.sp)
+                    val fat = e.fat
+                    val taken = all.filterIsInstance<Med>().firstOrNull { it.mealId == e.id }?.units
+                    val line = listOfNotNull(
+                        fat?.let { "%.0f g Fett".format(DE, it) + if (e.fatUnknown.isNotEmpty()) " (ohne ${e.fatUnknown.joinToString(", ")})" else "" },
+                        if (profile.enzymeOn && fat != null && fat >= 1) "${profile.enzName}: ${profile.capsulesFor(fat)} empfohlen" +
+                            (taken?.let { " · ${(it / profile.enzUnits!!)} genommen" } ?: " · nicht eingetragen") else null)
+                    if (line.isNotEmpty()) Muted(line.joinToString(" · "))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { e.tags.forEach { Pill(K.TAGS[it] ?: it, hot = true) } }
                 }
                 is Stool -> {
@@ -127,4 +136,42 @@ private fun EntryRowView(e: Entry, onEdit: (Edit) -> Unit) {
         }
     }
     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = LocalExtra.current.line)
+}
+
+@Composable
+private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, profile: Profile, isToday: Boolean) {
+    val kcalIn = meals.sumOf { it.kcal }
+    val fat = meals.sumOf { it.fat ?: 0.0 }
+    val out = hd?.kcalTotal
+    SectionCard(if (isToday) "Heute bisher" else "Tagesbilanz") {
+        Row(Modifier.fillMaxWidth()) {
+            SumCell("${kcalIn.roundToInt()}", "kcal gegessen", Modifier.weight(1f))
+            SumCell(out?.let { "${it.roundToInt()}" } ?: "–", "kcal verbraucht", Modifier.weight(1f))
+            SumCell(out?.let { val d = (kcalIn - it).roundToInt(); (if (d > 0) "+" else "") + d } ?: "–", "Bilanz", Modifier.weight(1f))
+        }
+        val parts = mutableListOf("%.0f g Fett".format(DE, fat))
+        hd?.kcalActive?.let { parts += "davon aktiv ${it.roundToInt()} kcal verbraucht" }
+        Muted(parts.joinToString(" · "), Modifier.padding(top = 8.dp))
+        val it = de.bauchgefuehl.app.logic.Intake.day(meals)
+        val extra = listOfNotNull(
+            if (it.caffeineMg >= 1) "Koffein ca. ${it.caffeineMg.roundToInt()} mg" + if (it.caffeineMg > 400) " (über 400 mg)" else "" else null,
+            if (it.alcoholG > 0) "Alkohol ca. ${it.alcoholG.roundToInt()} g (" + it.alcoholBy.entries.joinToString(", ") { (k, v) -> "${k.label} ${v.roundToInt()} g" } + ")" else null,
+            if (it.sweetener.isNotEmpty()) "Süßstoff: ${it.sweetener.joinToString(", ")}" else null,
+            if (it.drinksMl > 0) "Getränke ${(it.drinksMl / 1000).let { l -> "%.1f".format(DE, l) }} l" else null,
+        )
+        if (extra.isNotEmpty()) Muted(extra.joinToString(" · "), Modifier.padding(top = 2.dp))
+        if (profile.enzymeOn) {
+            val rec = meals.sumOf { m -> m.fat?.let { profile.capsulesFor(it) } ?: 0 }
+            val ids = meals.map { it.id }.toSet()
+            val taken = all.filterIsInstance<Med>().filter { it.mealId in ids }.sumOf { (it.units ?: 0L) / profile.enzUnits!! }
+            Muted("${profile.enzName}: $rec Kapseln empfohlen · $taken eingetragen", Modifier.padding(top = 2.dp))
+        }
+        if (out == null) Muted("Verbrauch kommt aus Health Connect – in den Einstellungen unter „Freigaben“ Kalorien erlauben.", Modifier.padding(top = 6.dp))
+        else if (isToday) Muted("Verbrauch bis jetzt; der Tag ist noch nicht vorbei.", Modifier.padding(top = 2.dp))
+    }
+}
+
+@Composable
+private fun SumCell(v: String, l: String, m: Modifier) {
+    Column(m) { Text(v, fontSize = 24.sp, fontWeight = FontWeight.Bold); Muted(l) }
 }

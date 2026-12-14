@@ -94,6 +94,9 @@ fun StatsScreen(a: Analysis) {
             SectionCard("Bristol-Verteilung") {
                 val mx = (a.dist.maxOrNull() ?: 1).coerceAtLeast(1)
                 a.dist.forEachIndexed { i, n -> BarRow("Typ ${i + 1}", K.BRISTOL[i].third, n.toDouble() / mx, null, i + 1 <= 2 || i + 1 >= 6, "$n") }
+                a.avgDuration?.let { Muted("Sitzung im Schnitt ${it.de()} Min.", Modifier.padding(top = 6.dp)) }
+                if (a.calmUrgent != null || a.calmNormal != null) Muted("Bis wieder Ruhe im Darm: nach dringendem Stuhlgang (Drang 7–10) " +
+                    (a.calmUrgent?.let { "${it.toInt()} Min." } ?: "–") + ", sonst " + (a.calmNormal?.let { "${it.toInt()} Min." } ?: "–"))
             }
         }
         item { SectionCard("Letzte 14 Tage") { Strip(a) } }

@@ -13,6 +13,8 @@ data class HealthDay(
     @PrimaryKey val date: String,
     val steps: Long? = null, val sleepMin: Int? = null, val restHr: Int? = null,
     val weight: Double? = null, val hrv: Double? = null,
+    /** Verbrannte Kalorien gesamt (Grundumsatz + Aktivität) und nur Aktivität, kcal. */
+    val kcalTotal: Double? = null, val kcalActive: Double? = null,
 )
 
 @Dao
@@ -26,13 +28,19 @@ interface AppDao {
     @Upsert suspend fun putDays(d: List<HealthDay>)
 }
 
-@Database(entities = [EntryRow::class, HealthDay::class], version = 1, exportSchema = false)
+@Database(entities = [EntryRow::class, HealthDay::class], version = 2, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): AppDao
     companion object {
         @Volatile private var inst: AppDb? = null
+        val M1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE health_days ADD COLUMN kcalTotal REAL")
+                db.execSQL("ALTER TABLE health_days ADD COLUMN kcalActive REAL")
+            }
+        }
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
-            inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "bauchgefuehl.db").build().also { inst = it }
+            inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "bauchgefuehl.db").addMigrations(M1_2).build().also { inst = it }
         }
     }
 }

@@ -46,3 +46,30 @@ class OutingTest {
         assertEquals(7, back.anx); assertEquals(listOf("arbeit"), back.flags)
     }
 }
+
+class IntakeTest {
+    @Test fun sumsCaffeineAlcoholSweetener() {
+        val meals = listOf(
+            Meal(ts = 1, meal = "Frühstück", items = listOf(Item("Espresso", 2.0, 30.0, 0.2), Item("Brötchen", 270.0, 60.0, 2.0)), tags = emptyList()),
+            Meal(ts = 2, meal = "Getränk", items = listOf(Item("Cola Zero", 0.0, 330.0, 0.0)), tags = listOf("suessstoff")),
+            Meal(ts = 3, meal = "Abendessen", items = listOf(Item("Pils", 43.0, 500.0, 0.0), Item("Rotwein", 80.0, 200.0, 0.0), Item("Alkoholfreies Bier", 25.0, 330.0, 0.0)), tags = emptyList()),
+        )
+        val d = de.bauchgefuehl.app.logic.Intake.day(meals)
+        assertEquals(63.0 + 33.0, d.caffeineMg, 0.5)            // Espresso 30 ml + Cola 330 ml
+        assertEquals(500 * 0.05 * 0.789 + 200 * 0.115 * 0.789, d.alcoholG, 0.1)
+        assertEquals(2, d.alcoholBy.size)
+        assertEquals(listOf("Cola Zero"), d.sweetener)
+        assertEquals(330.0, d.drinksMl, 0.01)
+    }
+}
+
+class IntakeFalsePositiveTest {
+    @Test fun ignoresLookalikes() {
+        val I = de.bauchgefuehl.app.logic.Intake
+        for (n in listOf("Schweinebraten", "Vollkornbrötchen", "Tomate", "Käseplatte", "Weintrauben", "Weizenbrötchen", "Bockwurst", "Rumpsteak", "Spritzgebäck", "Ingwertee"))
+            assertTrue(n, I.alcohol(Item(n, 100.0, 100.0))?.second?.let { it == 0.0 } ?: true)
+        for (n in listOf("Tomate", "Käseplatte", "Pfefferminztee", "Kaffee entkoffeiniert"))
+            assertEquals(n, 0.0, I.caffeine(Item(n, 0.0, 200.0)), 0.001)
+        assertEquals(38.0 * 4 * 0.789 / 10, I.alcohol(Item("Weinbrand", 0.0, 4.0))!!.second * 10, 0.1)
+    }
+}

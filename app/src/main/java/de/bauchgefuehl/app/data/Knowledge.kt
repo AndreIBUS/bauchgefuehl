@@ -100,7 +100,7 @@ object K {
         "Honig" to 0.0,
         "Kaugummi zuckerfrei" to 0.0,
         "Chips" to 34.0,
-        "Kaffee" to 0.0,
+        "Kaffee" to 0.0, "Espresso" to 0.2, "Latte Macchiato" to 2.0, "Milchkaffee" to 1.8, "Kakao" to 1.5, "Hafermilch" to 1.5,
         "Cappuccino" to 2.0,
         "Schwarzer Tee" to 0.0,
         "Pfefferminztee" to 0.0,
@@ -135,7 +135,8 @@ object K {
         f("Kartoffelsalat", 150, 200, "fruktan", "fett"), f("Rührei", 170, 150), f("Erdnussbutter", 600, 20, "fett"), f("Walnüsse", 650, 30, "fett"), f("Cashews", 580, 30, "gos", "fett"),
         f("Mandeln", 580, 30, "fett"), f("Schokolade Vollmilch", 540, 25, "laktose", "fett"), f("Zartbitterschokolade", 550, 20), f("Gummibärchen", 340, 30),
         f("Kuchen", 380, 100, "weizen", "laktose", "fett"), f("Eis", 200, 100, "laktose", "fett"), f("Honig", 300, 15, "fruktose"), f("Kaugummi zuckerfrei", 200, 2, "polyole", "suessstoff"),
-        f("Chips", 530, 50, "fett"), f("Kaffee", 2, 200, "kaffee"), f("Cappuccino", 40, 200, "kaffee", "laktose"), f("Schwarzer Tee", 1, 250), f("Pfefferminztee", 1, 250),
+        f("Chips", 530, 50, "fett"), f("Kaffee", 2, 200, "kaffee"), f("Espresso", 2, 30, "kaffee"), f("Latte Macchiato", 45, 300, "kaffee", "laktose"), f("Milchkaffee", 40, 250, "kaffee", "laktose"),
+        f("Kakao", 70, 250, "laktose"), f("Hafermilch", 46, 200), f("Cappuccino", 40, 200, "kaffee", "laktose"), f("Schwarzer Tee", 1, 250), f("Pfefferminztee", 1, 250),
         f("Wasser", 0, 300), f("Mineralwasser sprudelnd", 0, 300, "kohlensaeure"), f("Cola", 42, 330, "kohlensaeure", "kaffee"), f("Cola zero", 0, 330, "kohlensaeure", "suessstoff", "kaffee"),
         f("Apfelsaft", 46, 250, "fruktose", "polyole"), f("Orangensaft", 45, 250), f("Bier", 43, 500, "alkohol", "kohlensaeure", "weizen"), f("Wein", 80, 200, "alkohol"), f("Energydrink", 45, 250, "kaffee", "kohlensaeure"),
     )

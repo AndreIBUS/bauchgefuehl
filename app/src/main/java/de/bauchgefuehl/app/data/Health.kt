@@ -18,6 +18,8 @@ object Health {
         HealthPermission.getReadPermission(RestingHeartRateRecord::class),
         HealthPermission.getReadPermission(WeightRecord::class),
         HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class),
+        HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
+        HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
     )
 
     fun available(c: Context) = HealthConnectClient.getSdkStatus(c) == HealthConnectClient.SDK_AVAILABLE
@@ -90,6 +92,16 @@ object Health {
             val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(StepsRecord.COUNT_TOTAL),
                 TimeRangeFilter.between(start.atStartOfDay(), today.plusDays(1).atStartOfDay()), Period.ofDays(1)))
             for (b in res) b.result[StepsRecord.COUNT_TOTAL]?.let { s -> upd(b.startTime.toLocalDate()) { it.copy(steps = s) } }
+        }
+        if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in ok) runCatching {
+            val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL),
+                TimeRangeFilter.between(start.atStartOfDay(), today.plusDays(1).atStartOfDay()), Period.ofDays(1)))
+            for (b in res) b.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.let { e -> upd(b.startTime.toLocalDate()) { it.copy(kcalTotal = e.inKilocalories) } }
+        }
+        if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in ok) runCatching {
+            val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL),
+                TimeRangeFilter.between(start.atStartOfDay(), today.plusDays(1).atStartOfDay()), Period.ofDays(1)))
+            for (b in res) b.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { e -> upd(b.startTime.toLocalDate()) { it.copy(kcalActive = e.inKilocalories) } }
         }
         if (HealthPermission.getReadPermission(SleepSessionRecord::class) in ok) runCatching {
             for (n in nights(readAll(client, SleepSessionRecord::class, from.minusSeconds(86400), to), zone)) upd(n.date) { it.copy(sleepMin = n.minutes) }

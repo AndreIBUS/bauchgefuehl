@@ -133,7 +133,9 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         camera.launch(photoUri!!)
     }
 
-    val fatCalc: Double? = if (items.isNotEmpty() && items.all { it.fat100 != null }) items.sumOf { it.fat ?: 0.0 } else null
+    val fatCalc: Double? = if (items.any { it.fat100 != null }) items.sumOf { it.fat ?: 0.0 } else null
+    val fatMissing = items.filter { it.fat100 == null }.map { it.name }
+    var editIdx by remember { mutableStateOf<Int?>(null) }
     val fat = fatManual.toDoubleDe() ?: fatCalc
     val recCaps = fat?.let { profile.capsulesFor(it) }
 
@@ -216,21 +218,37 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             if (q.isBlank() && local.isNotEmpty()) Muted("Zuletzt gegessen", Modifier.padding(start = 12.dp, top = 8.dp))
             local.forEach { f -> ResultRow(f.name, "${f.kcal100.roundToInt()} kcal · ${f.fat100.g()} g Fett /100 g") { addItem(f.name, f.kcal100, f.portion, f.fat100, f.tags) } }
             online.forEach { p -> ResultRow(p.name + if (p.brand.isNotBlank()) " · ${p.brand}" else "", "${p.kcal100.roundToInt()} kcal" + (p.fat100?.let { " · ${it.g()} g Fett" } ?: "") + " /100 g") { addItem(p.name, p.kcal100, p.portion, p.fat100, p.tags); ean = p.code } }
-            if (q.isNotBlank() && local.none { it.name.equals(q.trim(), true) }) ResultRow("„${q.trim()}“ als eigenes Lebensmittel", "ohne Nährwerte") { addItem(q.trim(), 0.0, 100.0, null, K.tagsFromText(q)) }
+            if (q.isNotBlank() && local.none { it.name.equals(q.trim(), true) }) ResultRow("„${q.trim()}“ als eigenes Lebensmittel", "Nährwerte danach antippen und ergänzen") { addItem(q.trim(), 0.0, 100.0, null, K.tagsFromText(q)); editIdx = items.size - 1 }
         }
         info?.let { Muted(it, Modifier.padding(top = 8.dp)) }
 
         items.forEachIndexed { i, it ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).clickable { editIdx = i }) {
                     Text(it.name, fontWeight = FontWeight.SemiBold)
-                    Muted("${it.kcal.roundToInt()} kcal" + (it.fat?.let { f -> " · ${f.g()} g Fett" } ?: " · Fett unbekannt"))
+                    Muted("${it.kcal.roundToInt()} kcal" + (it.fat?.let { f -> " · ${f.g()} g Fett" } ?: " · Fett unbekannt") + " · ✎")
                 }
                 NumField("g", it.g.roundToInt().toString(), { v -> items[i] = it.copy(g = v.toDoubleDe() ?: 0.0) }, Modifier.width(90.dp), decimal = false)
                 IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, "Entfernen") }
             }
         }
-        if (items.isNotEmpty()) Text("Gesamt etwa ${items.sumOf { it.kcal }.roundToInt()} kcal" + (fatCalc?.let { " · ${it.g()} g Fett" } ?: ""), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        if (items.isNotEmpty()) {
+            Text("Gesamt etwa ${items.sumOf { it.kcal }.roundToInt()} kcal" + (fatCalc?.let { " · ${it.g()} g Fett" } ?: ""), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            if (fatMissing.isNotEmpty()) Muted("Ohne Fettangabe: ${fatMissing.joinToString(", ")} – antippen zum Ergänzen.")
+        }
+        editIdx?.let { i -> items.getOrNull(i)?.let { it0 ->
+            var kc by remember(i) { mutableStateOf(if (it0.kcal100 > 0) it0.kcal100.roundToInt().toString() else "") }
+            var ft by remember(i) { mutableStateOf(it0.fat100?.g() ?: "") }
+            AlertDialog(onDismissRequest = { editIdx = null },
+                title = { Text(it0.name) },
+                text = { Column {
+                    Muted("Werte pro 100 g (steht auf der Verpackung). Bei Getränken wie Espresso oder Tee ist Fett etwa 0.")
+                    NumField("kcal pro 100 g", kc, { kc = it }, Modifier.fillMaxWidth().padding(top = 8.dp), decimal = false)
+                    NumField("Fett pro 100 g", ft, { ft = it }, Modifier.fillMaxWidth().padding(top = 8.dp))
+                } },
+                confirmButton = { TextButton(onClick = { items[i] = it0.copy(kcal100 = kc.toDoubleDe() ?: 0.0, fat100 = ft.toDoubleDe()); editIdx = null }) { Text("Übernehmen") } },
+                dismissButton = { TextButton(onClick = { editIdx = null }) { Text("Abbrechen") } })
+        } }
 
         Label("Enthaltene Auslöser")
         ChipsMulti(K.TAGS, tags) { t -> tags = if (t in tags) tags - t else tags + t }
@@ -325,9 +343,18 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     var flags by remember { mutableStateOf(existing?.flags?.toSet() ?: emptySet()) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     val empty = "ohne" in flags
+    var duration by remember { mutableStateOf(existing?.duration?.toString() ?: "") }
+    var calm by remember { mutableStateOf(existing?.calm) }
+    // Stoppuhr: Startzeit überlebt das Verlassen der App
+    val sp = remember { ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
+    var timerStart by remember { mutableLongStateOf(if (existing == null) sp.getLong("stool_timer", 0L) else 0L) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(timerStart) { while (timerStart > 0) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
+    fun stopTimer() { duration = (((System.currentTimeMillis() - timerStart) / 60_000L).toInt().coerceAtLeast(1)).toString(); timerStart = 0; sp.edit().remove("stool_timer").apply() }
     EditorScaffold(if (empty) "Toilettengang" else "Stuhlgang", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         scope.launch {
-            repo.save(Stool(existing?.id ?: newId(), time.resolve(), b, urg, pain, bloat, flags.toList(), note.trim()))
+            if (timerStart > 0) stopTimer()
+            repo.save(Stool(existing?.id ?: newId(), time.resolve(), b, urg, pain, bloat, flags.toList(), note.trim(), duration.toIntOrNull(), calm))
             if ("blut" in flags) Toast.makeText(ctx, "Gespeichert. Blut im Stuhl bitte ärztlich abklären lassen.", Toast.LENGTH_LONG).show()
             onDone()
         }
@@ -346,6 +373,22 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
             K.BRISTOL[b - 1].let { Muted("Typ ${it.first}: ${it.second} (${it.third})", Modifier.padding(top = 6.dp)) }
         }
         LabeledSlider(if (empty) "Wie stark war der Drang?" else "Dringlichkeit", urg, 0..10, { urg = it })
+        Label("Sitzung")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (timerStart > 0) {
+                val sec = ((now - timerStart) / 1000).coerceAtLeast(0)
+                Text("%d:%02d".format(sec / 60, sec % 60), fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Button(onClick = { stopTimer() }) { Text("Fertig") }
+            } else {
+                NumField("Dauer (Min.)", duration, { duration = it }, Modifier.weight(1f), decimal = false)
+                if (existing == null) OutlinedButton(onClick = { timerStart = System.currentTimeMillis(); sp.edit().putLong("stool_timer", timerStart).apply() }) { Text("Stoppuhr starten") }
+            }
+        }
+        if (timerStart > 0) Muted("Läuft weiter, auch wenn du die App verlässt. Mit „Fertig“ oder „Speichern“ stoppen.")
+        Label("Bis wieder Ruhe im Darm war")
+        val calmOpts = linkedMapOf(0 to "sofort", 20 to "bis 30 Min.", 45 to "30–60 Min.", 90 to "über 1 Std.")
+        ChipsSingle(calmOpts.values.toList(), calm?.let { calmOpts[it] } ?: "") { v -> val k = calmOpts.entries.first { it.value == v }.key; calm = if (calm == k) null else k }
+        Muted("Optional – auch später nachtragbar.")
         LabeledSlider("Bauchschmerz", pain, 0..10, { pain = it })
         LabeledSlider("Blähungen", bloat, 0..10, { bloat = it })
         Label("Auffälligkeiten")

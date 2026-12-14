@@ -24,14 +24,20 @@ data class Meal(
 ) : Entry() {
     override val type get() = "meal"
     val kcal get() = items.sumOf { it.kcal }
-    /** Fett in g, oder null wenn unbekannt. */
-    val fat: Double? get() = fatManual ?: if (items.isNotEmpty() && items.all { it.fat100 != null }) items.sumOf { it.fat ?: 0.0 } else null
+    /** Fett in g: manuell, sonst Summe der bekannten Werte; null nur, wenn bei keinem Lebensmittel Fett bekannt ist. */
+    val fat: Double? get() = fatManual ?: if (items.any { it.fat100 != null }) items.sumOf { it.fat ?: 0.0 } else null
+    /** Lebensmittel ohne Fettangabe (fehlen in der Summe). */
+    val fatUnknown: List<String> get() = if (fatManual != null) emptyList() else items.filter { it.fat100 == null }.map { it.name }
 }
 
 data class Stool(
     override val id: String = newId(), override val ts: Long,
     val bristol: Int, val urgency: Int, val pain: Int, val bloating: Int,
     val flags: List<String>, val note: String = "",
+    /** Dauer der Sitzung in Minuten. */
+    val duration: Int? = null,
+    /** Minuten bis wieder Ruhe im Darm (0 = sofort). */
+    val calm: Int? = null,
 ) : Entry() {
     override val type get() = "stool"
     /** Toilettengang ohne Erfolg (nur Drang). */
@@ -95,7 +101,7 @@ object Codec {
                 (o.optJSONArray("items") ?: JSONArray()).let { a ->
                     (0 until a.length()).map { a.getJSONObject(it) }.map { Item(it.s("name"), it.optDouble("kcal100", 0.0), it.optDouble("g", 0.0), it.dOrNull("fat100")) }
                 }, o.strs("tags"), o.s("ean"), o.s("note"), o.dOrNull("fatManual"))
-            "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"))
+            "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration"), o.iOrNull("calm"))
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
                 o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"))
             "med" -> Med(id, ts, o.s("name"), o.s("dose"), o.s("kind"), o.s("note"), o.s("mealId").ifEmpty { null }, o.lOrNull("units"), o.lOrNull("recUnits"))
@@ -111,7 +117,8 @@ object Codec {
                 put("items", JSONArray(e.items.map { JSONObject().put("name", it.name).put("kcal100", it.kcal100).put("g", it.g).put("fat100", it.fat100 ?: JSONObject.NULL) }))
                 put("fatManual", e.fatManual ?: JSONObject.NULL); put("fat", e.fat ?: JSONObject.NULL)
             }
-            is Stool -> { put("bristol", e.bristol); put("urgency", e.urgency); put("pain", e.pain); put("bloating", e.bloating); put("flags", arr(e.flags)); put("note", e.note) }
+            is Stool -> { put("bristol", e.bristol); put("urgency", e.urgency); put("pain", e.pain); put("bloating", e.bloating); put("flags", arr(e.flags)); put("note", e.note)
+                put("duration", e.duration ?: JSONObject.NULL); put("calm", e.calm ?: JSONObject.NULL) }
             is Mood -> {
                 put("stress", e.stress); put("mood", e.mood); put("sleepQ", e.sleepQ ?: JSONObject.NULL)
                 put("sleepH", e.sleepH ?: JSONObject.NULL); put("steps", e.steps ?: JSONObject.NULL); put("hr", e.hr ?: JSONObject.NULL)

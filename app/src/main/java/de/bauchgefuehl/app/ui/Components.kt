@@ -42,12 +42,9 @@ import java.time.format.DateTimeFormatter
 fun Header(title: String, sub: String? = null, trailing: @Composable RowScope.() -> Unit = {}) {
     val ex = LocalExtra.current
     Box(Modifier.fillMaxWidth().background(ex.header).statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 22.dp)) {
-        Canvas(Modifier.align(Alignment.TopEnd).size(120.dp, 70.dp)) {
-            val p = Path().apply { moveTo(size.width * .2f, size.height * .15f); cubicTo(size.width * .9f, 0f, size.width * 1.05f, size.height * .6f, size.width * .7f, size.height * .75f); cubicTo(size.width * .45f, size.height * .85f, size.width * .6f, size.height, size.width * .75f, size.height * 1.1f) }
-            drawPath(p, Apricot, style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round))
-            drawCircle(SageLight.copy(alpha = .8f), radius = 6.dp.toPx(), center = Offset(size.width * .12f, size.height * .2f))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(de.bauchgefuehl.app.R.drawable.ic_launcher_fg), null,
+            Modifier.align(Alignment.CenterEnd).size(96.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 84.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(title, color = Color(0xFFFBEEE4), fontSize = 32.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp)
                 if (sub != null) Text(sub, color = Color(0xFFE7CFC3), fontSize = 15.sp)
