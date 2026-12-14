@@ -73,6 +73,30 @@ object Health {
         return (0 until days).map { today.minusDays(it.toLong()) }.map { found[it] ?: Night(it, 0, emptySet(), 0) }
     }
 
+    /** Rohdaten von heute (Schritte, Kalorien) je App, zur Fehlersuche bei unplausiblen Werten. */
+    suspend fun rawToday(c: Context): String {
+        val client = HealthConnectClient.getOrCreate(c); val zone = ZoneId.systemDefault()
+        val day = LocalDate.now(); val from = day.minusDays(1).atStartOfDay(zone).toInstant(); val to = day.plusDays(2).atStartOfDay(zone).toInstant()
+        val dayStart = day.atStartOfDay(zone).toInstant(); val dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant()
+        val f = java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm").withZone(zone)
+        val sb = StringBuilder("Heute ${day}, abgefragt ${f.format(Instant.now())}\n")
+        fun line(kind: String, s: Instant, e: Instant, v: String, pkg: String) =
+            sb.appendLine("$kind $v · ${f.format(s)}–${f.format(e)} · ${appName(c, pkg)}")
+        suspend fun <T : Record> section(t: KClass<T>, title: String, span: (T) -> Pair<Instant, Instant>, one: (T) -> Unit) {
+            sb.appendLine("\n$title")
+            val l = runCatching { readAll(client, t, from, to) }.getOrElse { sb.appendLine("  nicht freigegeben"); return }
+            val today = l.filter { r -> span(r).let { (a, b) -> b > dayStart && a < dayEnd } }
+            if (today.isEmpty()) sb.appendLine("  keine Einträge")
+            // Pro App summieren, dann die größten Einzeleinträge
+            today.groupBy { it.metadata.dataOrigin.packageName }.forEach { (pkg, rs) -> sb.appendLine("  ${appName(c, pkg)}: ${rs.size} Einträge") }
+            today.take(400).forEach(one)
+        }
+        section(StepsRecord::class, "SCHRITTE", { it.startTime to it.endTime }) { line("  ", it.startTime, it.endTime, "${it.count}", it.metadata.dataOrigin.packageName) }
+        section(ActiveCaloriesBurnedRecord::class, "AKTIVE KALORIEN", { it.startTime to it.endTime }) { line("  ", it.startTime, it.endTime, "${it.energy.inKilocalories.toInt()} kcal", it.metadata.dataOrigin.packageName) }
+        section(TotalCaloriesBurnedRecord::class, "KALORIEN GESAMT", { it.startTime to it.endTime }) { line("  ", it.startTime, it.endTime, "${it.energy.inKilocalories.toInt()} kcal", it.metadata.dataOrigin.packageName) }
+        return sb.toString()
+    }
+
     fun appName(c: Context, pkg: String): String = runCatching {
         c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
     }.getOrDefault(pkg)

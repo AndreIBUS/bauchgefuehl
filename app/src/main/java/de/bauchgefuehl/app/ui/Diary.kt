@@ -177,7 +177,7 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
         val fatGoal = goal?.let { de.bauchgefuehl.app.logic.Energy.fatGoal(it) }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Fett", fontWeight = FontWeight.SemiBold, modifier = Modifier.width(48.dp))
-            LinearProgressIndicator(progress = { fatGoal?.let { (fat / it).toFloat().coerceIn(0f, 1f) } ?: 0f },
+            LinearProgressIndicator(progress = { fatGoal?.let { (fat / it).toFloat().coerceIn(0f, 1f) }?.takeIf { it >= 0.01f } ?: 0f }, gapSize = 0.dp,
                 modifier = Modifier.weight(1f).height(8.dp), color = Apricot, trackColor = LocalExtra.current.soft, drawStopIndicator = {})
             Text(" %.0f".format(DE, fat) + (fatGoal?.let { " / $it g" } ?: " g"), fontSize = 14.sp)
         }
@@ -218,7 +218,7 @@ private fun KcalArc(progress: Float) {
         val sz = androidx.compose.ui.geometry.Size(d, d)
         val st = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         drawArc(track, 150f, 240f, false, tl, sz, style = st)
-        if (progress > 0f) drawArc(if (progress > 1f) over else Apricot, 150f, 240f * progress.coerceAtMost(1f), false, tl, sz, style = st)
+        if (progress >= 0.01f) drawArc(if (progress > 1f) over else Apricot, 150f, 240f * progress.coerceAtMost(1f), false, tl, sz, style = st)
     }
 }
 

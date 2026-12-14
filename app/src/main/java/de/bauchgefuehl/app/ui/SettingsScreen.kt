@@ -84,6 +84,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
                         OutlinedButton(onClick = { hcLauncher.launch(Health.PERMISSIONS) }) { Text("Freigaben") }
                     }
                     SleepCheck(granted)
+                    RawCheck()
                 }
             }
         }
@@ -164,6 +165,23 @@ private fun OpenStore(ctx: android.content.Context) {
     TextButton(onClick = {
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }) { Text("Im Play Store öffnen") }
+}
+
+@Composable
+private fun RawCheck() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var text by remember { mutableStateOf<String?>(null) }
+    TextButton(onClick = { scope.launch { text = runCatching { Health.rawToday(ctx) }.getOrElse { "Fehler: ${it.message}" } } }) { Text("Schritte & Kalorien prüfen (Rohdaten heute)") }
+    text?.let { t ->
+        AlertDialog(onDismissRequest = { text = null }, title = { Text("Rohdaten aus Health Connect") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(t, fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) } },
+            confirmButton = { TextButton(onClick = {
+                (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Rohdaten", t))
+                Toast.makeText(ctx, "Kopiert", Toast.LENGTH_SHORT).show()
+            }) { Text("Kopieren") } },
+            dismissButton = { TextButton(onClick = { text = null }) { Text("Schließen") } })
+    }
 }
 
 @Composable
