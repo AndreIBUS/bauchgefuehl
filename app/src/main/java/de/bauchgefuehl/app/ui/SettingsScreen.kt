@@ -68,6 +68,17 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Header("Einstellungen", "Daten, Erinnerungen, Darstellung")
 
+        var help by remember { mutableStateOf(false) }
+        SectionCard("Hilfe") {
+            Muted("Anleitung zu allen Funktionen – Schritt für Schritt, mit Bildern.")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                Button(onClick = { help = true }) { Text("Anleitung öffnen") }
+                OutlinedButton(onClick = { (ctx as? android.app.Activity)?.let { Help.print(it) } }) { Text("Drucken / als PDF") }
+            }
+            Muted("Beim Drucken als Drucker „Als PDF speichern“ wählen.", Modifier.padding(top = 6.dp))
+        }
+        if (help) HelpDialog { help = false }
+
         SectionCard("Health Connect") {
             when {
                 Health.needsUpdate(ctx) -> { Muted("Health Connect muss aktualisiert werden."); OpenStore(ctx) }

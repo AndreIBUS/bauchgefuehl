@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bauchgefühl – Anleitung</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Roboto", "Segoe UI", system-ui, sans-serif; color: #000; background: #fff; margin: 0; line-height: 1.5; font-size: 16px; }
+  header { padding: 24px 20px 10px; border-bottom: 2px solid #000; max-width: 760px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 28px; }
+  header p { margin: 6px 0 0; }
+  main { padding: 4px 20px 40px; max-width: 760px; margin: 0 auto; }
+  h2 { font-size: 21px; margin: 28px 0 8px; padding-top: 8px; border-top: 1px solid #000; }
+  h3 { font-size: 17px; margin: 16px 0 4px; }
+  p, li { margin: 4px 0; }
+  ul, ol { padding-left: 22px; margin: 6px 0; }
+  a { color: #000; }
+  .toc { border: 1px solid #000; padding: 10px 16px; margin-top: 18px; }
+  .toc a { text-decoration: none; }
+  .toc ol { margin: 4px 0; columns: 2; column-gap: 24px; }
+  .tip, .warn { border: 1px solid #000; padding: 8px 12px; margin: 10px 0; }
+  .warn { border-width: 2px; }
+  .warn::before { content: "Wichtig: "; font-weight: 700; }
+  .tip::before { content: "Tipp: "; font-weight: 700; }
+  .shot { display: flex; gap: 14px; align-items: flex-start; margin: 10px 0; }
+  .shot img { width: 42%; max-width: 230px; border: 1px solid #000; flex: none; }
+  .shot div { flex: 1; }
+  b { font-weight: 700; }
+  .k { display: inline-block; border: 1px solid #000; border-radius: 4px; padding: 0 5px; font-size: 14px; white-space: nowrap; }
+  footer { font-size: 13px; margin-top: 30px; border-top: 1px solid #000; padding-top: 8px; }
+  @media (max-width: 520px) { .shot { flex-direction: column; } .shot img { width: 70%; } .toc ol { columns: 1; } }
+  @media print {
+    body { font-size: 11pt; }
+    header, main { padding-left: 0; padding-right: 0; max-width: none; }
+    h2, h3 { break-after: avoid; } .shot, .tip, .warn { break-inside: avoid; }
+    .shot img { width: 45mm; max-width: 45mm; }
+    .toc ol { columns: 2; }
+    a { text-decoration: none; }
+    @page { margin: 16mm 14mm; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bauchgefühl – Anleitung</h1>
+  <p>Verdauungstagebuch für Reizdarm: Essen, Stuhlgang, Befinden, Medikamente – und was zusammenhängt.</p>
+</header>
+<main>
+
+<nav class="toc"><b>Inhalt</b>
+<ol>
+  <li><a href="#start">Erste Schritte</a></li>
+  <li><a href="#tagebuch">Das Tagebuch</a></li>
+  <li><a href="#mahlzeit">Mahlzeit eintragen</a></li>
+  <li><a href="#gerichte">Eigene Gerichte</a></li>
+  <li><a href="#enzym">Enzym (z. B. Pangrol)</a></li>
+  <li><a href="#getraenke">Getränke</a></li>
+  <li><a href="#stuhl">Stuhlgang</a></li>
+  <li><a href="#befinden">Befinden</a></li>
+  <li><a href="#medikament">Medikamente &amp; PZN</a></li>
+  <li><a href="#auswertung">Auswertung &amp; Arztbericht</a></li>
+  <li><a href="#health">Health Connect</a></li>
+  <li><a href="#ki">KI-Erkennung</a></li>
+  <li><a href="#einstellungen">Einstellungen</a></li>
+  <li><a href="#daten">Daten &amp; Sicherheit</a></li>
+  <li><a href="#fragen">Häufige Fragen</a></li>
+</ol></nav>
+
+<h2 id="start">1. Erste Schritte</h2>
+<ol>
+  <li><b>Profil ausfüllen</b> (unten <span class="k">Profil</span>): Geschlecht, Geburtsjahr, Größe, Reizdarm-Typ, Vorerkrankungen, regelmäßige Medikamente. Daraus berechnet die App dein Kalorienziel und ordnet die Auswertung ein.</li>
+  <li><b>Enzym eintragen</b>, falls du eines nimmst (z. B. „Pangrol 40000“, Einheiten pro Kapsel und den ärztlich festgelegten Faktor pro g Fett).</li>
+  <li><b>Health Connect verbinden</b> (<span class="k">Einstellungen → Health Connect → Verbinden</span>): Schritte, Schlaf, Gewicht, Puls und verbrauchte Kalorien kommen dann automatisch.</li>
+  <li><b>Automatische Sicherung</b> einschalten (<span class="k">Einstellungen → Automatische Sicherung</span>), z. B. in Google Drive.</li>
+  <li>Dann einfach loslegen: Mahlzeiten, Stuhlgang und Befinden eintragen. Aussagekräftig wird die Auswertung nach etwa 2–3 Wochen.</li>
+</ol>
+
+<h2 id="tagebuch">2. Das Tagebuch</h2>
+<div class="shot"><img src="tagebuch.jpg" alt="Tagebuch"><div>
+  <p>Oben die vier Schnellknöpfe: <b>Mahlzeit, Stuhlgang, Befinden, Medikament</b>. Mit den Pfeilen neben „Heute“ blätterst du durch die Tage – auch Nachtragen für gestern geht so.</p>
+  <p><b>Kalorien-Bogen:</b> „Übrig heute“ = Ziel + Bewegung − Gegessen. Links steht, was du gegessen hast, rechts die Bewegung aus Health Connect.</p>
+  <p><b>Balken:</b> Kohlenhydrate (mit Zucker), Eiweiß und Fett im Vergleich zum Tagesziel. Darunter Koffein, Alkohol, Süßstoffe und die empfohlenen Enzym-Kapseln.</p>
+</div></div>
+<div class="shot"><img src="verlauf.jpg" alt="Mahlzeiten und Verlauf"><div>
+  <p><b>Mahlzeiten:</b> Frühstück, Mittag, Abend und Snack mit kcal – oder der empfohlenen Menge, solange noch nichts eingetragen ist. Das <span class="k">+</span> öffnet direkt die passende Mahlzeit.</p>
+  <p><b>Getränke:</b> Gläser antippen (siehe Kapitel 6).</p>
+  <p><b>Verlauf:</b> alle Einträge des Tages nach Uhrzeit. Antippen zum Ändern oder Löschen.</p>
+</div></div>
+
+<h2 id="mahlzeit">3. Mahlzeit eintragen</h2>
+<div class="shot"><img src="suche.jpg" alt="Suche"><div>
+  <ol>
+    <li>Oben die <b>Art</b> wählen (Frühstück, Mittag, Abend, Snack, Getränk) und bei Bedarf Tag und Uhrzeit.</li>
+    <li>Im <b>Suchfeld</b> tippen – die Suche startet von allein. Treffer kommen in dieser Reihenfolge: <i>Meine Gerichte</i>, eingebaute Lebensmittel, <i>Online</i> (Open Food Facts). Marke und Laden helfen: „cola lidl“ findet die Freeway Cola.</li>
+    <li>Mit <span class="k">+</span> hinzufügen. Die Menge in Gramm kannst du in der Auswahl ändern.</li>
+  </ol>
+</div></div>
+<h3>Weitere Wege</h3>
+<ul>
+  <li><b>Barcode:</b> Strichcode der Packung scannen – Nährwerte und Zutaten kommen aus Open Food Facts.</li>
+  <li><b>Zutatenliste:</b> Zutatenliste oder Nährwerttabelle fotografieren. Die App liest sie <i>direkt auf dem Handy</i> (kostenlos, ohne Internet) und erkennt Auslöser, kcal, Fett, Kohlenhydrate, Zucker, Eiweiß und Süßstoffe.</li>
+  <li><b>Foto vom Essen</b> und <b>Beschreibung</b> („Pasta Bolognese mit Parmesan“ → „mit KI aufschlüsseln“): siehe Kapitel 12.</li>
+  <li><b>Galerie:</b> ein vorhandenes Foto auswählen (Essen oder Zutatenliste).</li>
+  <li><b>Selbst eintragen:</b> Name eintippen → „selbst eintragen“ → Nährwerte von der Packung eingeben.</li>
+  <li><b>Zuletzt gegessen</b> (aufklappen) – häufige Lebensmittel mit einem Tipp.</li>
+</ul>
+<div class="shot"><img src="mahlzeit.jpg" alt="Auswahl"><div>
+  <h3>Die Auswahl</h3>
+  <p>Jedes Lebensmittel mit Menge. <b>Antippen (✎)</b> öffnet die Nährwerte pro 100 g zum Korrigieren. <span class="k">×</span> entfernt es.</p>
+  <p>Darunter die Summe: kcal, Kohlenhydrate (davon Zucker), Eiweiß, Fett.</p>
+  <p><b>Enthaltene Auslöser</b> (Zwiebel/Knoblauch, Weizen, Laktose …) setzt die App selbst, wenn sie sie erkennt. Du kannst sie ergänzen – sie sind die Grundlage der Auslöser-Auswertung.</p>
+  <p>Optional: <b>Medikament dazu</b>, <b>Befinden dazu</b>, Notiz.</p>
+</div></div>
+<div class="tip">Fehlt bei einem Lebensmittel die Fettangabe, steht „Fett ?“ dabei. Dann ✎ antippen und den Wert ergänzen – wichtig für die Enzym-Dosis.</div>
+
+<h2 id="gerichte">4. Eigene Gerichte und Lebensmittel</h2>
+<ul>
+  <li><b>Gericht aus Zutaten:</b> Zutaten wie gewohnt auswählen (z. B. Fischstäbchen, Kartoffelpüree, Mischgemüse) → <span class="k">Zu Gericht zusammenfassen und speichern …</span> → Namen eingeben. Auf Wunsch erscheint es in der Mahlzeit als ein Eintrag.</li>
+  <li><b>Eigenes Lebensmittel:</b> ein Lebensmittel antippen (✎), Werte prüfen → <span class="k">Als eigenes Lebensmittel speichern</span>.</li>
+  <li>Gespeichertes erscheint in der Suche ganz oben und unter „Meine Gerichte &amp; Lebensmittel“ (aufklappen). Verwalten und löschen im <span class="k">Profil</span>.</li>
+</ul>
+
+<h2 id="enzym">5. Enzym zur Mahlzeit (z. B. Pangrol)</h2>
+<p>Ist im Profil ein Enzym eingetragen, zeigt jede Mahlzeit eine Karte mit der <b>empfohlenen Kapselzahl</b>: Fett der Mahlzeit × Einheiten pro g Fett ÷ Einheiten pro Kapsel, aufgerundet ab einer Viertel Kapsel.</p>
+<ul>
+  <li>Mit <span class="k">−</span> / <span class="k">+</span> trägst du ein, wie viele du <b>tatsächlich genommen</b> hast, oder tippst „Wie empfohlen genommen“.</li>
+  <li>Im Tagebuch steht bei der Mahlzeit z. B. „1 genommen ✓“ oder „2 genommen (1 empfohlen)“.</li>
+  <li>Die Auswertung vergleicht Beschwerden bei passender und zu niedriger Dosis.</li>
+</ul>
+<div class="warn">Die Dosis legt deine Ärztin oder dein Arzt fest. Die App rechnet nur mit dem Faktor aus deinem Profil.</div>
+
+<h2 id="getraenke">6. Getränke</h2>
+<ul>
+  <li><b>Wasser:</b> in der Karte „Getränke“ das nächste Glas (mit +) antippen füllt es, das letzte volle Glas antippen leert es. Oder <span class="k">+ Glas Wasser</span> / <span class="k">−</span>.</li>
+  <li><b>Andere Getränke</b> (Kaffee, Tee, Saft, Cola …): <span class="k">Anderes Getränk</span> oder Mahlzeit-Art „Getränk“. Sie zählen zur Tagesmenge; Koffein, Alkohol (nach Bier, Wein, Spirituosen) und Süßstoffe werden geschätzt.</li>
+  <li>Bei Getränken kannst du <b>„Gekühlt“</b> und <b>„Mit Eiswürfeln“</b> angeben – beides wird wie ein Auslöser ausgewertet.</li>
+  <li>Trinkziel und Glasgröße: <span class="k">Einstellungen → Getränke</span>.</li>
+</ul>
+
+<h2 id="stuhl">7. Stuhlgang</h2>
+<ul>
+  <li><b>Bristol-Skala</b> (Typ 1–7): 1–2 hart/verstopft, 3–5 normal, 6–7 breiig/flüssig.</li>
+  <li><b>Dringlichkeit, Bauchschmerz, Blähungen</b> von 0 bis 10; <b>Auffälligkeiten</b> wie Schleim, Krämpfe, unvollständige Entleerung.</li>
+  <li><b>Ohne Erfolg:</b> für Toilettengänge nur mit Drang, z. B. vorsorglich vor dem Losgehen.</li>
+  <li><b>Bis wieder Ruhe im Bauch ist:</b> <span class="k">Stoppuhr starten</span>, Eintrag speichern – die Uhr läuft weiter, auch wenn du die App schließt. Ist der Bauch ruhig, im Tagebuch oben <span class="k">Jetzt ist Ruhe</span> tippen. Weitere Gänge in der Zeit zählen mit. Die Minuten kannst du auch nachträglich eintragen.</li>
+</ul>
+<div class="warn">Blut im Stuhl, ungewollter Gewichtsverlust, nächtliche Durchfälle oder Fieber bitte immer ärztlich abklären lassen.</div>
+
+<h2 id="befinden">8. Befinden</h2>
+<ul>
+  <li><b>Stress</b> und <b>Stimmung</b> (1–10), auf Wunsch <b>Schlafqualität</b>.</li>
+  <li><b>Steht etwas an?</b> Termin, Arbeit, Unterwegs, Reise, Fahrt, Veranstaltung – und wie groß die <b>Sorge</b> ist, ob und wo du zur Toilette kannst. Die Auswertung zeigt, ob der Bauch vor solchen Anlässen häufiger unruhig wird.</li>
+  <li><b>Erinnerung:</b> <span class="k">Einstellungen → Erinnerung ans Befinden</span> – zu festen Zeiten eine Benachrichtigung, in der du direkt „Entspannt“, „Mittel“ oder „Gestresst“ antippen kannst.</li>
+</ul>
+
+<h2 id="medikament">9. Medikamente und PZN</h2>
+<ul>
+  <li>Name, Dosis und Einnahme (bei Bedarf, regelmäßig, zur Mahlzeit). Häufige Mittel werden vorgeschlagen; zu einigen zeigt die App Hinweise zur Wirkung auf die Verdauung.</li>
+  <li><b>PZN:</b> eintippen oder <span class="k">Scannen</span> (quadratischer Code auf der Packung oder Strichcode mit „PZN“). Die Prüfziffer wird kontrolliert. Bekannte PZN füllen Name und Dosis aus.</li>
+  <li><span class="k">Wirkstoff nachschlagen</span> und <span class="k">Beipackzettel</span> öffnen eine Websuche zur PZN.</li>
+</ul>
+
+<h2 id="auswertung">10. Auswertung und Arztbericht</h2>
+<div class="shot"><img src="auswertung.jpg" alt="Auswertung"><div>
+  <ul>
+    <li><b>Mögliche Auslöser:</b> wie oft nach Mahlzeiten mit einem Auslöser (6–48 Std. später) Beschwerden kamen – im Vergleich zu Mahlzeiten ohne.</li>
+    <li><b>Enzym-Abgleich</b>, <b>Stress, Schlaf, Bewegung</b>, <b>Unterwegs und Toilettensorge</b>, <b>Bristol-Verteilung</b>, Getränke und Zeit bis zur Ruhe.</li>
+    <li><b>Ärztliche Einordnung:</b> Warnzeichen und Hinweise nach Leitlinie.</li>
+  </ul>
+</div></div>
+<div class="tip">Zusammenhänge sind Hinweise, keine Beweise. Je mehr Tage eingetragen sind, desto verlässlicher.</div>
+<ul>
+  <li><b>Arztbericht teilen</b> (<span class="k">Einstellungen → Export und Backup</span>): Zusammenfassung als Text, z. B. per Mail oder Messenger.</li>
+  <li><b>CSV exportieren:</b> alle Einträge als Tabelle für Excel oder Google Tabellen.</li>
+</ul>
+
+<h2 id="health">11. Health Connect</h2>
+<ul>
+  <li>Liest – nur lesend – Schritte, Schlaf, Ruhepuls, HRV, Gewicht und verbrauchte Kalorien aus Apps wie Mi Fitness, Samsung Health, Fitbit oder Google Fit.</li>
+  <li>Abgleich bei jedem Öffnen der App. <span class="k">Freigaben</span> zeigt, was erlaubt ist.</li>
+  <li><b>Schlaf prüfen</b> zeigt die letzten Nächte und aus welcher App sie stammen.</li>
+  <li><b>Schritte &amp; Kalorien prüfen</b> zeigt die heutigen Rohdaten je App – hilfreich, wenn Werte unplausibel wirken.</li>
+</ul>
+
+<h2 id="ki">12. KI-Erkennung (optional)</h2>
+<p>Für <b>Foto vom Essen</b> und <b>Beschreibung</b> nutzt die App Claude. Zwei Wege:</p>
+<ul>
+  <li><b>Kostenlos mit der Claude-App</b> (claude.ai-Konto): Die App schickt Foto oder Text mit fertiger Anweisung an die Claude-App. Dort bei der Antwort auf <i>Kopieren</i> tippen und zurück zu Bauchgefühl – die Werte werden übernommen.</li>
+  <li><b>Eigener API-Schlüssel</b> (<span class="k">Einstellungen → KI-Funktionen</span>, Schritt-für-Schritt-Anleitung): bequemer, alles in der App, kostet wenige Cent pro Foto.</li>
+</ul>
+<p>Die KI schätzt – Mengen bitte prüfen. Ohne KI geht alles andere weiterhin.</p>
+
+<h2 id="einstellungen">13. Einstellungen</h2>
+<ul>
+  <li><b>App-Sperre:</b> Entsperren mit Fingerabdruck, Gesicht oder Displaysperre; wieder sperren nach sofort/1/5/15 Minuten.</li>
+  <li><b>Kalorienziel:</b> automatisch (Grundumsatz aus Profil und Gewicht × 1,2, plus Bewegung) oder fester Wert.</li>
+  <li><b>Getränke:</b> Trinkziel und Glasgröße. <b>Darstellung:</b> hell, dunkel, automatisch.</li>
+  <li><b>Automatische Sicherung:</b> täglich in eine Datei deiner Wahl (z. B. Google Drive).</li>
+  <li><b>Backup speichern / einlesen</b>, <b>CSV</b>, <b>Arztbericht</b>.</li>
+  <li><b>Updates:</b> Die App prüft bei jedem Öffnen und bietet neue Versionen zur Installation an.</li>
+</ul>
+
+<h2 id="daten">14. Daten und Sicherheit</h2>
+<ul>
+  <li>Alle Einträge bleiben <b>auf deinem Handy</b>, im geschützten App-Bereich. Der Speicher ist durch Android verschlüsselt und an deine Displaysperre gebunden.</li>
+  <li>Ins Internet gehen nur: Suchbegriffe und Barcodes an Open Food Facts, Fotos/Text an Claude, wenn du die KI nutzt, und die Update-Prüfung.</li>
+  <li>Die Sicherungsdatei in Google Drive ist <b>nicht verschlüsselt</b> – sie ist so geschützt wie dein Google-Konto.</li>
+  <li>Updates behalten alle Daten. Bei einem neuen Handy: App installieren → <span class="k">Backup einlesen</span>.</li>
+</ul>
+
+<h2 id="fragen">15. Häufige Fragen</h2>
+<h3>Die Lebensmittelsuche findet nichts.</h3>
+<p>Für die Online-Suche braucht es Internet und mindestens 3 Buchstaben. Probiere Marke oder Laden dazu („skyr lidl“) oder scanne den Barcode. Fehlt ein Produkt, fotografiere die Zutatenliste oder trage es selbst ein.</p>
+<h3>Bei einem Lebensmittel stehen 0 kcal oder „Fett ?“.</h3>
+<p>Lebensmittel antippen (✎) und die Werte von der Packung eintragen. Als eigenes Lebensmittel gespeichert, sind sie beim nächsten Mal richtig.</p>
+<h3>Verbrauchte Kalorien oder Schritte fehlen.</h3>
+<p><span class="k">Einstellungen → Health Connect → Freigaben</span>: Kalorien und Schritte erlauben. Prüfe auch, ob deine Fitness-App in Health Connect schreiben darf.</p>
+<h3>Werte aus der Uhr wirken zu hoch.</h3>
+<p><span class="k">Schritte &amp; Kalorien prüfen</span> zeigt, welche App was schreibt. Manche Apps korrigieren ihre Werte erst später.</p>
+<h3>Die Benachrichtigung zum Befinden kommt nicht.</h3>
+<p>Benachrichtigungen für Bauchgefühl in den Android-Einstellungen erlauben und Akku-Optimierung für die App ausschalten.</p>
+<h3>Wie bekomme ich diese Anleitung als PDF?</h3>
+<p>In der App: <span class="k">Einstellungen → Hilfe → Drucken / als PDF speichern</span> und als Drucker „Als PDF speichern“ wählen.</p>
+
+<footer>Bauchgefühl ist ein Tagebuch und ersetzt keine ärztliche Beratung. Nährwerte aus Open Food Facts (ODbL) und deutschen Richtwerten.</footer>
+</main>
+</body>
+</html>
