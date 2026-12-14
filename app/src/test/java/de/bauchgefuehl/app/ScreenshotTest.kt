@@ -27,14 +27,15 @@ class ScreenshotTest {
     private fun seed(repo: Repo) = runBlocking {
         val H = 3_600_000L
         val today = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        repo.saveDish(de.bauchgefuehl.app.data.Dish(name = "Fischstäbchen mit Kartoffelpüree", items = listOf(Item("Fischstäbchen", 200.0, 150.0, 10.0, 18.0, 1.0, 12.0), Item("Kartoffelpüree", 80.0, 250.0, 3.0, 12.0, 1.0, 2.0))))
         repo.saveProfile(Profile(sex = "w", born = 1982, height = 168, sub = "M", since = 2018, dx = listOf("rds"), meds = "L-Thyroxin 50",
             enzName = "Pangrol 40000", enzUnits = 40000, enzPerG = 2000))
         for (d in 20 downTo 0) {
             val b = today - d * 24 * H
             val onion = d % 3 == 0
-            val m = Meal(ts = b + 12 * H + 45 * 60000, meal = "Mittagessen", items = listOf(Item(if (onion) "Spaghetti Bolognese" else "Reis mit Hähnchen", 150.0, 400.0, if (onion) 5.0 else 3.0)),
+            val m = Meal(ts = b + 12 * H + 45 * 60000, meal = "Mittagessen", items = listOf(Item(if (onion) "Spaghetti Bolognese" else "Reis mit Hähnchen", 150.0, 400.0, if (onion) 5.0 else 3.0, 18.0, 3.0, 8.0)),
                 tags = if (onion) listOf("weizen", "fruktan") else emptyList())
-            repo.save(Meal(ts = b + 8 * H, meal = "Frühstück", items = listOf(Item("Haferflocken", 370.0, 50.0, 7.0), Item("Hafermilch", 45.0, 200.0, 1.5)), tags = listOf("kaffee")))
+            repo.save(Meal(ts = b + 8 * H, meal = "Frühstück", items = listOf(Item("Haferflocken", 370.0, 50.0, 7.0, 59.0, 1.0, 13.5), Item("Hafermilch", 45.0, 200.0, 1.5, 6.5, 4.0, 1.0)), tags = listOf("kaffee")))
             repo.save(m)
             val caps = if (d % 4 == 0) 0 else 1
             repo.save(Med(ts = m.ts, name = "Pangrol 40000", dose = "$caps × 40.000", kind = "zur Mahlzeit", mealId = m.id, units = caps * 40000L, recUnits = 40000))
@@ -57,6 +58,8 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/1-tagebuch.png")
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("+ Glas Wasser")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/1b-getraenke.png")
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Verlauf")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/1c-verlauf.png")
         rule.onNodeWithText("Auswertung").performClick(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/2-auswertung.png")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Pangrol 40000: Dosis-Abgleich")); rule.waitForIdle()
@@ -65,8 +68,14 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/5-einstellungen.png")
         rule.onNodeWithText("Tagebuch").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Mahlzeit").performClick(); rule.waitForIdle()
-        rule.onAllNodes(hasSetTextAction())[0].performTextInput("Pizza"); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/4a-mahlzeit-leer.png")
+        rule.onAllNodes(hasSetTextAction())[0].performTextInput("Fisch"); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/4b-suche.png")
+        rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("Pizza"); rule.waitForIdle()
         rule.onNodeWithText("Pizza Margherita").performClick(); rule.waitForIdle()
+        rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("Fisch"); rule.waitForIdle()
+        rule.onNodeWithText("Fischstäbchen mit Kartoffelpüree").performClick(); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/4c-auswahl.png")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Pangrol 40000")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/4-mahlzeit.png")
         rule.onNodeWithText("Abbrechen").performClick(); rule.waitForIdle()

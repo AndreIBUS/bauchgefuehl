@@ -70,7 +70,8 @@ fun SectionCard(title: String? = null, modifier: Modifier = Modifier, content: @
 fun Label(t: String) = Text(t, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
 
 @Composable
-fun Muted(t: String, modifier: Modifier = Modifier) = Text(t, color = LocalExtra.current.muted, fontSize = 14.sp, modifier = modifier)
+fun Muted(t: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
+    Text(t, color = LocalExtra.current.muted, fontSize = 14.sp, modifier = modifier, maxLines = maxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable

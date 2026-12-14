@@ -9,7 +9,8 @@ import kotlinx.coroutines.tasks.await
 
 /** Liest Verpackungen kostenlos direkt auf dem Gerät (ohne KI, ohne Internet nach dem ersten Laden des Modells). */
 object LabelReader {
-    data class Label(val text: String, val tags: List<String>, val kcal100: Double?, val fat100: Double?, val ingredients: String?)
+    data class Label(val text: String, val tags: List<String>, val kcal100: Double?, val fat100: Double?, val ingredients: String?,
+                     val carb100: Double? = null, val sugar100: Double? = null, val protein100: Double? = null)
 
     suspend fun read(c: Context, uri: Uri): Label {
         val text = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(InputImage.fromFilePath(c, uri)).await().text
@@ -23,6 +24,8 @@ object LabelReader {
         val ingr = Regex("(?i)zutaten\\s*:?\\s*(.{10,600}?)(?:\\.\\s|kann spuren|nährwert|durchschnittlich|mindestens haltbar|$)").find(t)?.groupValues?.get(1)?.trim()
         val kcal = Regex("(?i)(\\d{1,4}(?:[,.]\\d)?)\\s*kcal").find(t)?.groupValues?.get(1)?.let(::num)?.takeIf { it in 0.0..950.0 }
         val fat = Regex("(?i)\\bfett\\s*:?\\s*(<\\s*)?(\\d{1,3}(?:[,.]\\d{1,2})?)\\s*g").find(t)?.groupValues?.get(2)?.let(::num)?.takeIf { it in 0.0..100.0 }
-        return Label(raw, K.tagsFromText(ingr ?: t), kcal, fat, ingr)
+        fun g(label: String) = Regex("(?i)$label\\s*:?\\s*(<\\s*)?(\\d{1,3}(?:[,.]\\d{1,2})?)\\s*g").find(t)?.groupValues?.get(2)?.let(::num)?.takeIf { it in 0.0..100.0 }
+        return Label(raw, K.tagsFromText(ingr ?: t), kcal, fat, ingr,
+            g("kohlenhydrate"), g("(?:davon\\s+)?zucker"), g("(?:eiwei(?:ß|ss)|protein)"))
     }
 }

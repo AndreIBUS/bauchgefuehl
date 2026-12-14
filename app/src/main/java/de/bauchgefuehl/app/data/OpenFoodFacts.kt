@@ -10,10 +10,13 @@ import java.net.URLEncoder
 /** Open Food Facts: freie Lebensmitteldatenbank (ODbL). */
 object OpenFoodFacts {
     data class Product(val code: String, val name: String, val brand: String, val kcal100: Double, val portion: Double, val fat100: Double?,
-                       val ingredients: String, val tags: List<String>)
+                       val ingredients: String, val tags: List<String>, val carb100: Double? = null, val sugar100: Double? = null,
+                       val protein100: Double? = null, val store: String = "") {
+        fun item(g: Double = portion) = Item(name, kcal100, g, fat100, carb100, sugar100, protein100)
+    }
 
     private val UA = "Bauchgefuehl-Android/${de.bauchgefuehl.app.BuildConfig.VERSION_NAME} (open source IBS diary)"
-    private const val FIELDS = "code,product_name,product_name_de,brands,nutriments,ingredients_text_de,ingredients_text,serving_quantity,allergens_tags"
+    private const val FIELDS = "code,product_name,product_name_de,brands,nutriments,ingredients_text_de,ingredients_text,serving_quantity,allergens_tags,stores"
 
     private fun get(url: String): JSONObject {
         val c = URL(url).openConnection() as HttpURLConnection
@@ -29,13 +32,16 @@ object OpenFoodFacts {
         val name = p.optString("product_name_de").ifBlank { p.optString("product_name") }.ifBlank { return null }
         val n = p.optJSONObject("nutriments")
         val kcal = n?.optDouble("energy-kcal_100g")?.takeIf { !it.isNaN() } ?: n?.optDouble("energy_100g")?.takeIf { !it.isNaN() }?.div(4.184) ?: 0.0
-        val fat = n?.optDouble("fat_100g")?.takeIf { !it.isNaN() }
+        fun nv(k: String) = n?.optDouble(k)?.takeIf { !it.isNaN() && it >= 0 }
+        val fat = nv("fat_100g")
         val ing = p.optString("ingredients_text_de").ifBlank { p.optString("ingredients_text") }
         val allergens = p.optJSONArray("allergens_tags")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
         val tags = (K.tagsFromText(ing) + if ("en:gluten" in allergens) listOf("weizen") else emptyList()).distinct()
         val portion = p.optDouble("serving_quantity").takeIf { !it.isNaN() && it > 0 } ?: 100.0
         val brands = when (val b = p.opt("brands")) { is String -> b; is org.json.JSONArray -> b.optString(0); else -> "" }
-        return Product(code ?: p.optString("code"), name, brands.split(",").first().trim(), kcal, portion, fat, ing, tags)
+        val stores = when (val b = p.opt("stores")) { is String -> b; is org.json.JSONArray -> b.optString(0); else -> "" }
+        return Product(code ?: p.optString("code"), name, brands.split(",").first().trim(), kcal, portion, fat, ing, tags,
+            nv("carbohydrates_100g"), nv("sugars_100g"), nv("proteins_100g"), stores.split(",").first().trim())
     }
 
     suspend fun byBarcode(code: String): Product? = withContext(Dispatchers.IO) {
@@ -43,7 +49,19 @@ object OpenFoodFacts {
         if (j.optInt("status") != 1) null else j.optJSONObject("product")?.let { parse(it, code) }
     }
 
-    suspend fun search(q: String): List<Product> = withContext(Dispatchers.IO) {
+    /** Sortiert: alle Suchwörter in Name/Marke/Laden zuerst, Name-Treffer vor Marken-Treffern; Dubletten raus. */
+    fun rank(q: String, l: List<Product>): List<Product> {
+        val words = q.lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
+        fun score(p: Product): Int {
+            val name = p.name.lowercase(); val all = "$name ${p.brand} ${p.store}".lowercase()
+            return words.count { it in all } * 10 + words.count { it in name } * 3 + (if (p.kcal100 > 0) 1 else 0) + (if (p.fat100 != null) 1 else 0)
+        }
+        return l.distinctBy { "${it.name.lowercase()}|${it.brand.lowercase()}|${it.kcal100.toInt()}" }.sortedByDescending(::score)
+    }
+
+    suspend fun search(q: String): List<Product> = rank(q, searchRaw(q))
+
+    private suspend fun searchRaw(q: String): List<Product> = withContext(Dispatchers.IO) {
         val enc = URLEncoder.encode(q, "UTF-8")
         runCatching {
             val j = get("https://world.openfoodfacts.org/cgi/search.pl?search_terms=$enc&search_simple=1&json=1&page_size=25&lc=de&cc=de&fields=$FIELDS")

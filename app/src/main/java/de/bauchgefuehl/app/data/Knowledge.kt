@@ -6,10 +6,47 @@ object K {
         "fruktan" to "Zwiebel/Knoblauch", "weizen" to "Weizen/Roggen", "laktose" to "Laktose", "fruktose" to "Fruktose",
         "polyole" to "Zuckeralkohole", "gos" to "Hülsenfrüchte", "fett" to "Sehr fettig", "scharf" to "Scharf",
         "kaffee" to "Kaffee", "alkohol" to "Alkohol", "kohlensaeure" to "Kohlensäure", "suessstoff" to "Süßstoff", "ballast" to "Viel Ballaststoffe",
+        "kalt" to "Gekühlt", "eis" to "Mit Eiswürfeln",
     )
+    /** Nur bei Getränken angeboten. */
+    val DRINK_TAGS = setOf("kalt", "eis")
 
-    data class Food(val name: String, val kcal100: Double, val portion: Double, val fat100: Double, val tags: List<String>)
-    private fun f(n: String, k: Int, p: Int, vararg t: String) = Food(n, k.toDouble(), p.toDouble(), FAT[n] ?: 0.0, t.toList())
+    data class Food(val name: String, val kcal100: Double, val portion: Double, val fat100: Double, val tags: List<String>,
+                    val carb100: Double? = null, val sugar100: Double? = null, val protein100: Double? = null) {
+        fun item(g: Double = portion) = Item(name, kcal100, g, fat100, carb100, sugar100, protein100)
+    }
+    private fun f(n: String, k: Int, p: Int, vararg t: String) = MACROS[n].let { m -> Food(n, k.toDouble(), p.toDouble(), FAT[n] ?: 0.0, t.toList(), m?.get(0), m?.get(1), m?.get(2)) }
+
+    /** Kohlenhydrate, davon Zucker, Eiweiß in g pro 100 g (Richtwerte nach deutschen Nährwerttabellen). */
+    private val MACROS: Map<String, List<Double>> = mapOf(
+        "Haferflocken" to listOf(59.0, 1.0, 13.5), "Vollkornbrot" to listOf(39.0, 3.0, 7.5), "Weizenbrötchen" to listOf(50.0, 3.0, 9.0), "Dinkelbrot" to listOf(44.0, 3.0, 8.5),
+        "Glutenfreies Brot" to listOf(45.0, 4.0, 3.0), "Toastbrot" to listOf(48.0, 5.0, 8.0), "Croissant" to listOf(45.0, 10.0, 8.0), "Müsli mit Trockenobst" to listOf(62.0, 22.0, 9.0),
+        "Cornflakes" to listOf(84.0, 8.0, 7.5), "Reis gekocht" to listOf(28.0, 0.1, 2.7), "Nudeln gekocht" to listOf(30.0, 0.6, 5.5), "Kartoffeln gekocht" to listOf(15.0, 0.8, 2.0),
+        "Pommes frites" to listOf(36.0, 0.3, 3.4), "Quinoa gekocht" to listOf(21.0, 0.9, 4.4), "Butter" to listOf(0.6, 0.6, 0.7), "Milch 1,5 %" to listOf(4.8, 4.8, 3.4),
+        "Laktosefreie Milch" to listOf(4.8, 4.8, 3.4), "Hafermilch" to listOf(6.5, 4.0, 1.0), "Joghurt natur" to listOf(4.5, 4.5, 4.0), "Skyr" to listOf(4.0, 4.0, 11.0),
+        "Quark mager" to listOf(4.0, 4.0, 12.0), "Gouda" to listOf(0.0, 0.0, 25.0), "Frischkäse" to listOf(3.5, 3.5, 6.0), "Mozzarella" to listOf(1.0, 1.0, 18.0),
+        "Sahne" to listOf(3.2, 3.2, 2.4), "Ei" to listOf(0.7, 0.7, 12.5), "Hähnchenbrust" to listOf(0.0, 0.0, 23.0), "Rinderhack" to listOf(0.0, 0.0, 18.0),
+        "Lachs" to listOf(0.0, 0.0, 20.0), "Thunfisch Dose" to listOf(0.0, 0.0, 26.0), "Tofu" to listOf(1.5, 0.5, 14.0), "Salami" to listOf(1.0, 1.0, 20.0),
+        "Kochschinken" to listOf(1.0, 1.0, 19.0), "Bratwurst" to listOf(1.0, 0.5, 13.0), "Apfel" to listOf(12.0, 10.0, 0.3), "Birne" to listOf(12.0, 10.0, 0.4),
+        "Banane (reif)" to listOf(21.0, 17.0, 1.1), "Orange" to listOf(9.0, 8.5, 1.0), "Erdbeeren" to listOf(5.5, 5.0, 0.8), "Heidelbeeren" to listOf(7.5, 7.4, 0.6),
+        "Weintrauben" to listOf(16.0, 16.0, 0.7), "Mango" to listOf(13.0, 13.0, 0.6), "Wassermelone" to listOf(8.0, 8.0, 0.6), "Kiwi" to listOf(10.0, 9.0, 1.0),
+        "Trockenpflaumen" to listOf(48.0, 38.0, 2.3), "Zwiebel" to listOf(5.0, 4.0, 1.2), "Knoblauch" to listOf(29.0, 1.0, 6.0), "Lauch" to listOf(3.5, 3.0, 2.2),
+        "Brokkoli" to listOf(2.7, 1.7, 3.8), "Blumenkohl" to listOf(2.3, 2.0, 2.5), "Pilze" to listOf(0.6, 0.2, 3.0), "Karotte" to listOf(7.0, 6.0, 1.0),
+        "Zucchini" to listOf(2.0, 2.0, 1.6), "Gurke" to listOf(1.8, 1.7, 0.6), "Tomate" to listOf(2.6, 2.6, 1.0), "Paprika" to listOf(5.0, 5.0, 1.0),
+        "Spinat" to listOf(0.6, 0.4, 2.7), "Kopfsalat" to listOf(1.1, 1.0, 1.2), "Rosenkohl" to listOf(3.3, 2.2, 4.5), "Weißkohl" to listOf(4.2, 3.9, 1.4),
+        "Kichererbsen" to listOf(22.0, 1.0, 8.0), "Linsen gekocht" to listOf(17.0, 1.0, 9.0), "Kidneybohnen" to listOf(17.0, 0.5, 8.4), "Hummus" to listOf(14.0, 0.5, 7.0),
+        "Pizza Margherita" to listOf(30.0, 3.0, 10.0), "Döner" to listOf(20.0, 3.0, 12.0), "Burger" to listOf(26.0, 5.0, 13.0), "Spaghetti Bolognese" to listOf(18.0, 3.0, 7.0),
+        "Currywurst" to listOf(10.0, 8.0, 9.0), "Sushi" to listOf(28.0, 6.0, 5.0), "Tomatensuppe" to listOf(7.0, 5.0, 1.2), "Linsensuppe" to listOf(11.0, 2.0, 5.0),
+        "Chili con Carne" to listOf(9.0, 2.5, 8.0), "Asia-Nudeln (Wok)" to listOf(22.0, 4.0, 6.0), "Kartoffelsalat" to listOf(14.0, 2.0, 2.0), "Rührei" to listOf(1.5, 1.5, 11.0),
+        "Erdnussbutter" to listOf(13.0, 7.0, 25.0), "Walnüsse" to listOf(11.0, 3.0, 15.0), "Cashews" to listOf(30.0, 6.0, 18.0), "Mandeln" to listOf(5.0, 4.0, 24.0),
+        "Schokolade Vollmilch" to listOf(56.0, 54.0, 7.0), "Zartbitterschokolade" to listOf(33.0, 28.0, 8.0), "Gummibärchen" to listOf(77.0, 46.0, 6.9),
+        "Kuchen" to listOf(48.0, 28.0, 5.0), "Eis" to listOf(24.0, 21.0, 3.5), "Honig" to listOf(80.0, 80.0, 0.4), "Kaugummi zuckerfrei" to listOf(65.0, 0.0, 0.0),
+        "Chips" to listOf(50.0, 1.0, 6.0), "Kaffee" to listOf(0.3, 0.0, 0.2), "Espresso" to listOf(0.3, 0.0, 0.1), "Latte Macchiato" to listOf(4.0, 4.0, 2.6),
+        "Milchkaffee" to listOf(3.6, 3.6, 2.5), "Kakao" to listOf(10.0, 9.0, 3.4), "Cappuccino" to listOf(4.0, 4.0, 2.5), "Schwarzer Tee" to listOf(0.3, 0.0, 0.0),
+        "Pfefferminztee" to listOf(0.2, 0.0, 0.0), "Wasser" to listOf(0.0, 0.0, 0.0), "Mineralwasser sprudelnd" to listOf(0.0, 0.0, 0.0), "Cola" to listOf(10.6, 10.6, 0.0),
+        "Cola zero" to listOf(0.0, 0.0, 0.0), "Apfelsaft" to listOf(11.0, 10.0, 0.1), "Orangensaft" to listOf(9.0, 8.5, 0.7), "Bier" to listOf(3.0, 0.0, 0.5),
+        "Wein" to listOf(2.6, 0.8, 0.1), "Energydrink" to listOf(11.0, 11.0, 0.0),
+    )
 
     private val FAT = mapOf(
         "Haferflocken" to 7.0,
@@ -136,7 +173,7 @@ object K {
         f("Mandeln", 580, 30, "fett"), f("Schokolade Vollmilch", 540, 25, "laktose", "fett"), f("Zartbitterschokolade", 550, 20), f("Gummibärchen", 340, 30),
         f("Kuchen", 380, 100, "weizen", "laktose", "fett"), f("Eis", 200, 100, "laktose", "fett"), f("Honig", 300, 15, "fruktose"), f("Kaugummi zuckerfrei", 200, 2, "polyole", "suessstoff"),
         f("Chips", 530, 50, "fett"), f("Kaffee", 2, 200, "kaffee"), f("Espresso", 2, 30, "kaffee"), f("Latte Macchiato", 45, 300, "kaffee", "laktose"), f("Milchkaffee", 40, 250, "kaffee", "laktose"),
-        f("Kakao", 70, 250, "laktose"), f("Hafermilch", 46, 200), f("Cappuccino", 40, 200, "kaffee", "laktose"), f("Schwarzer Tee", 1, 250), f("Pfefferminztee", 1, 250),
+        f("Kakao", 70, 250, "laktose"), f("Cappuccino", 40, 200, "kaffee", "laktose"), f("Schwarzer Tee", 1, 250), f("Pfefferminztee", 1, 250),
         f("Wasser", 0, 300), f("Mineralwasser sprudelnd", 0, 300, "kohlensaeure"), f("Cola", 42, 330, "kohlensaeure", "kaffee"), f("Cola zero", 0, 330, "kohlensaeure", "suessstoff", "kaffee"),
         f("Apfelsaft", 46, 250, "fruktose", "polyole"), f("Orangensaft", 45, 250), f("Bier", 43, 500, "alkohol", "kohlensaeure", "weizen"), f("Wein", 80, 200, "alkohol"), f("Energydrink", 45, 250, "kaffee", "kohlensaeure"),
     )

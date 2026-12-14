@@ -4,9 +4,34 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-data class Item(val name: String, val kcal100: Double, val g: Double, val fat100: Double? = null) {
+data class Item(val name: String, val kcal100: Double, val g: Double, val fat100: Double? = null,
+                val carb100: Double? = null, val sugar100: Double? = null, val protein100: Double? = null) {
     val kcal get() = kcal100 * g / 100
     val fat get() = fat100?.let { it * g / 100 }
+    val carb get() = carb100?.let { it * g / 100 }
+    val sugar get() = sugar100?.let { it * g / 100 }
+    val protein get() = protein100?.let { it * g / 100 }
+}
+
+/** Summe eines Nährwerts; null, wenn er bei keinem Lebensmittel bekannt ist. */
+fun List<Item>.sumOrNull(f: (Item) -> Double?): Double? = mapNotNull(f).takeIf { it.isNotEmpty() }?.sum()
+
+/** Nährwerte einer Mahlzeit oder eines Tages. */
+data class Macros(val kcal: Double, val carb: Double?, val sugar: Double?, val protein: Double?, val fat: Double?) {
+    companion object {
+        fun of(items: List<Item>) = Macros(items.sumOf { it.kcal }, items.sumOrNull { it.carb }, items.sumOrNull { it.sugar }, items.sumOrNull { it.protein }, items.sumOrNull { it.fat })
+    }
+}
+
+/** Eigenes Lebensmittel oder Gericht aus Zutaten, im Profil gespeichert. */
+data class Dish(val id: String = newId(), val name: String, val items: List<Item>, val tags: List<String> = emptyList(), val ts: Long = System.currentTimeMillis()) {
+    val grams get() = items.sumOf { it.g }
+    /** Als ein Lebensmittel mit Werten pro 100 g und der ganzen Menge als Portion. */
+    fun asItem(): Item {
+        val g = grams.takeIf { it > 0 } ?: 100.0
+        fun per100(f: (Item) -> Double?) = items.sumOrNull(f)?.let { it / g * 100 }
+        return Item(name, items.sumOf { it.kcal } / g * 100, g, per100 { it.fat }, per100 { it.carb }, per100 { it.sugar }, per100 { it.protein })
+    }
 }
 
 sealed class Entry {
@@ -28,6 +53,7 @@ data class Meal(
     val fat: Double? get() = fatManual ?: if (items.any { it.fat100 != null }) items.sumOf { it.fat ?: 0.0 } else null
     /** Lebensmittel ohne Fettangabe (fehlen in der Summe). */
     val fatUnknown: List<String> get() = if (fatManual != null) emptyList() else items.filter { it.fat100 == null }.map { it.name }
+    val macros get() = Macros.of(items).let { if (fatManual != null) it.copy(fat = fatManual) else it }
 }
 
 data class Stool(
@@ -94,12 +120,24 @@ object Codec {
     private fun JSONObject.s(k: String) = if (has(k) && !isNull(k)) optString(k) else ""
     private fun arr(l: List<String>) = JSONArray(l)
 
+    fun item(it: JSONObject) = Item(it.s("name"), it.optDouble("kcal100", 0.0), it.optDouble("g", 0.0), it.dOrNull("fat100"),
+        it.dOrNull("carb100"), it.dOrNull("sugar100"), it.dOrNull("protein100"))
+    fun itemJson(it: Item): JSONObject = JSONObject().put("name", it.name).put("kcal100", it.kcal100).put("g", it.g).put("fat100", it.fat100 ?: JSONObject.NULL).apply {
+        it.carb100?.let { v -> put("carb100", v) }; it.sugar100?.let { v -> put("sugar100", v) }; it.protein100?.let { v -> put("protein100", v) }
+    }
+
+    fun parseDish(o: JSONObject): Dish? = runCatching {
+        Dish(o.getString("id"), o.s("name"), (o.optJSONArray("items") ?: JSONArray()).let { a -> (0 until a.length()).map { item(a.getJSONObject(it)) } }, o.strs("tags"), o.optLong("ts"))
+    }.getOrNull()
+    fun dishJson(d: Dish): JSONObject = JSONObject().put("id", d.id).put("type", "dish").put("ts", d.ts).put("name", d.name)
+        .put("items", JSONArray(d.items.map(::itemJson))).put("tags", arr(d.tags))
+
     fun parse(o: JSONObject): Entry? = runCatching {
         val id = o.getString("id"); val ts = o.getLong("ts")
         when (o.optString("type")) {
             "meal" -> Meal(id, ts, o.s("meal"),
                 (o.optJSONArray("items") ?: JSONArray()).let { a ->
-                    (0 until a.length()).map { a.getJSONObject(it) }.map { Item(it.s("name"), it.optDouble("kcal100", 0.0), it.optDouble("g", 0.0), it.dOrNull("fat100")) }
+                    (0 until a.length()).map { a.getJSONObject(it) }.map(::item)
                 }, o.strs("tags"), o.s("ean"), o.s("note"), o.dOrNull("fatManual"))
             "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration") ?: o.iOrNull("calm"))
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
@@ -114,7 +152,7 @@ object Codec {
         when (e) {
             is Meal -> {
                 put("meal", e.meal); put("kcal", Math.round(e.kcal)); put("tags", arr(e.tags)); put("ean", e.ean); put("note", e.note)
-                put("items", JSONArray(e.items.map { JSONObject().put("name", it.name).put("kcal100", it.kcal100).put("g", it.g).put("fat100", it.fat100 ?: JSONObject.NULL) }))
+                put("items", JSONArray(e.items.map(::itemJson)))
                 put("fatManual", e.fatManual ?: JSONObject.NULL); put("fat", e.fat ?: JSONObject.NULL)
             }
             is Stool -> { put("bristol", e.bristol); put("urgency", e.urgency); put("pain", e.pain); put("bloating", e.bloating); put("flags", arr(e.flags)); put("note", e.note)

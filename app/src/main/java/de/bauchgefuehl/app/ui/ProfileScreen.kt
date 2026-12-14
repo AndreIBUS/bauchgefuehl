@@ -11,7 +11,7 @@ import de.bauchgefuehl.app.data.K
 import de.bauchgefuehl.app.data.Profile
 
 @Composable
-fun ProfileScreen(p: Profile, onSave: (Profile) -> Unit) {
+fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onDeleteDish: (String) -> Unit = {}, onSave: (Profile) -> Unit) {
     var sex by remember(p) { mutableStateOf(p.sex) }
     var born by remember(p) { mutableStateOf(p.born?.toString() ?: "") }
     var height by remember(p) { mutableStateOf(p.height?.toString() ?: "") }
@@ -61,6 +61,25 @@ fun ProfileScreen(p: Profile, onSave: (Profile) -> Unit) {
             }
             if (enzUnits.isEmpty()) Regex("(\\d{4,6})").find(enzName)?.let { m -> TextButton(onClick = { enzUnits = m.value }) { Text("${m.value} Einheiten pro Kapsel übernehmen") } }
             Muted("Den Faktor pro Gramm Fett legt deine Ärztin oder dein Arzt fest (häufig 1.000–2.000). Leer lassen, wenn du ihn nicht kennst.", Modifier.padding(top = 6.dp))
+        }
+        SectionCard("Meine Gerichte & Lebensmittel") {
+            if (dishes.isEmpty()) Muted("Noch keine gespeichert. Beim Eintragen einer Mahlzeit: Zutaten auswählen und „Zu Gericht zusammenfassen und speichern“ antippen – oder bei einem Lebensmittel ✎ → „Als eigenes Lebensmittel speichern“.")
+            var ask by remember { mutableStateOf<de.bauchgefuehl.app.data.Dish?>(null) }
+            dishes.forEach { d ->
+                val it = d.asItem()
+                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(d.name, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Muted("${it.g.toInt()} g · ${it.kcal.toInt()} kcal" + (it.fat?.let { f -> " · F ${f.toInt()} g" } ?: "") +
+                            if (d.items.size > 1) " · " + d.items.joinToString(", ") { i -> i.name } else "", maxLines = 2)
+                    }
+                    TextButton(onClick = { ask = d }) { Text("Löschen") }
+                }
+            }
+            ask?.let { d -> AlertDialog(onDismissRequest = { ask = null }, title = { Text("„${d.name}“ löschen?") },
+                text = { Text("Bereits eingetragene Mahlzeiten bleiben unverändert.") },
+                confirmButton = { TextButton(onClick = { onDeleteDish(d.id); ask = null }) { Text("Löschen") } },
+                dismissButton = { TextButton(onClick = { ask = null }) { Text("Abbrechen") } }) }
         }
         Button(onClick = {
             onSave(Profile(sex, born.toIntOrNull(), height.toIntOrNull(), sub, since.toIntOrNull(), dx.toList(), dxo.trim(), done.toList(), fam.toList(), sym.toList(),

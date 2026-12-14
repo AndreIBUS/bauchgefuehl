@@ -103,3 +103,47 @@ class WaterTest {
         assertEquals(500.0, de.bauchgefuehl.app.logic.Intake.day(listOf(b)).drinksMl, 0.01)
     }
 }
+
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+class DishMacroTest {
+    @Test fun dishCombinesPer100() {
+        val d = de.bauchgefuehl.app.data.Dish(name = "Fischstäbchen mit Püree", items = listOf(
+            Item("Fischstäbchen", 200.0, 150.0, 10.0, 18.0, 1.0, 12.0),
+            Item("Kartoffelpüree", 80.0, 250.0, 3.0, 12.0, 1.0, 2.0)))
+        val it = d.asItem()
+        assertEquals(400.0, it.g, 0.01)
+        assertEquals(500.0, it.kcal, 0.01)                // 300 + 200
+        assertEquals(22.5, it.fat!!, 0.01)               // 15 + 7.5
+        assertEquals(57.0, it.carb!!, 0.01)              // 27 + 30
+        assertEquals(23.0, it.protein!!, 0.01)           // 18 + 5
+        val j = de.bauchgefuehl.app.data.Codec.dishJson(d)
+        val back = de.bauchgefuehl.app.data.Codec.parseDish(org.json.JSONObject(j.toString()))!!
+        assertEquals(d.items, back.items); assertEquals(d.name, back.name)
+    }
+
+    @Test fun mealJsonKeepsMacrosAndOldBackupsStillLoad() {
+        val m = Meal(ts = 1L, meal = "Frühstück", items = listOf(Item("Toast", 265.0, 60.0, 4.0, 48.0, 5.0, 8.0)), tags = emptyList())
+        val back = de.bauchgefuehl.app.data.Codec.parse(org.json.JSONObject(de.bauchgefuehl.app.data.Codec.toJson(m).toString())) as Meal
+        assertEquals(m.items, back.items)
+        assertEquals(28.8, back.macros.carb!!, 0.01)
+        val old = de.bauchgefuehl.app.data.Codec.parse(org.json.JSONObject("""{"id":"a","type":"meal","ts":1,"meal":"Snack","items":[{"name":"Apfel","kcal100":52,"g":150,"fat100":null}],"tags":[]}""")) as Meal
+        assertEquals(null, old.macros.carb); assertEquals(78.0, old.kcal, 0.01)
+    }
+
+    @Test fun searchRanksAllWordsFirst() {
+        fun p(n: String, b: String, s: String = "") = de.bauchgefuehl.app.data.OpenFoodFacts.Product("1", n, b, 40.0, 330.0, 0.0, "", emptyList(), store = s)
+        val r = de.bauchgefuehl.app.data.OpenFoodFacts.rank("cola lidl", listOf(p("Cola", "Coca-Cola"), p("Cola", "Freeway", "Lidl"), p("Cola", "Freeway", "Lidl")))
+        assertEquals("Freeway", r.first().brand); assertEquals(2, r.size)
+    }
+
+    @Test fun labelReadsMacros() {
+        val l = de.bauchgefuehl.app.data.LabelReader.parse("Nährwerte pro 100 g Energie 1550 kJ / 370 kcal Fett 7,0 g davon gesättigte Fettsäuren 1,3 g Kohlenhydrate 59 g davon Zucker 1,2 g Eiweiß 13,5 g Salz 0,01 g")
+        assertEquals(370.0, l.kcal100!!, 0.01); assertEquals(7.0, l.fat100!!, 0.01)
+        assertEquals(59.0, l.carb100!!, 0.01); assertEquals(1.2, l.sugar100!!, 0.01); assertEquals(13.5, l.protein100!!, 0.01)
+    }
+
+    @Test fun foodsHaveMacros() {
+        assertTrue(de.bauchgefuehl.app.data.K.FOODS.all { it.carb100 != null && it.protein100 != null })
+        assertTrue("kalt" in de.bauchgefuehl.app.data.K.TAGS && "eis" in de.bauchgefuehl.app.data.K.TAGS)
+    }
+}

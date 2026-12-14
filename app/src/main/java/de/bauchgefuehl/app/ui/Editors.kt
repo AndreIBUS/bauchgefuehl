@@ -14,6 +14,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,12 +46,12 @@ private fun Double.g() = if (this >= 10) "${roundToInt()}" else "%.1f".format(Lo
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Repo, onDone: () -> Unit) {
+fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Repo, dishes: List<Dish> = emptyList(), preset: String? = null, presetTs: Long? = null, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val time = remember { TimeState(existing?.ts) }
+    val time = remember { TimeState(existing?.ts ?: presetTs) }
     val h = LocalTime.now().hour
-    var meal by remember { mutableStateOf(existing?.meal ?: when { h < 10 -> "Frühstück"; h < 15 -> "Mittagessen"; h < 21 -> "Abendessen"; else -> "Snack" }) }
+    var meal by remember { mutableStateOf(existing?.meal ?: preset ?: when { h < 10 -> "Frühstück"; h < 15 -> "Mittagessen"; h < 21 -> "Abendessen"; else -> "Snack" }) }
     val items = remember { mutableStateListOf<Item>().apply { addAll(existing?.items ?: emptyList()) } }
     var tags by remember { mutableStateOf(existing?.tags?.toSet() ?: emptySet()) }
     var ean by remember { mutableStateOf(existing?.ean ?: "") }
@@ -68,14 +74,14 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     var mood by remember { mutableIntStateOf(6) }
     var bloat by remember { mutableIntStateOf(2) }
 
-    fun addItem(name: String, kcal100: Double, g: Double, fat100: Double?, t: List<String>) { items += Item(name, kcal100, g, fat100); tags = tags + t; q = ""; online = emptyList() }
+    fun addItem(it: Item, t: List<String>) { items += it; tags = tags + t; q = ""; online = emptyList(); info = null }
 
     // KI-Erkennung (Foto, Verpackung, Text)
     val aiOn = remember { ClaudeAi.enabled(ctx) }
     var aiHidden by remember { mutableStateOf<List<String>>(emptyList()) }
     var packageMode by remember { mutableStateOf(false) }
     fun applyAi(r: ClaudeAi.AiMeal) {
-        r.items.forEach { items += Item(it.name, it.kcal100, it.g, it.fat100) }
+        r.items.forEach { items += it.item() }
         tags = tags + r.tags; aiHidden = r.hidden; q = ""; online = emptyList()
         info = listOfNotNull(if (r.items.isEmpty()) "Nichts erkannt." else "Von Claude geschätzt – bitte Mengen prüfen.", r.hint.takeIf { it.isNotBlank() }).joinToString(" ")
     }
@@ -102,7 +108,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         busy = true; info = "Verpackung wird gelesen …"
         runCatching { LabelReader.read(ctx, uri) }.onSuccess { l ->
             tags = tags + l.tags
-            if (l.kcal100 != null || l.fat100 != null) items += Item(q.trim().ifBlank { "Produkt (Foto)" }, l.kcal100 ?: 0.0, 100.0, l.fat100)
+            if (l.kcal100 != null || l.fat100 != null) items += Item(q.trim().ifBlank { "Produkt (Foto)" }, l.kcal100 ?: 0.0, 100.0, l.fat100, l.carb100, l.sugar100, l.protein100)
             info = when {
                 l.text.isBlank() -> "Keine Schrift erkannt. Näher ran und scharf stellen."
                 else -> listOfNotNull(
@@ -139,8 +145,33 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     val fatCalc: Double? = if (items.any { it.fat100 != null }) items.sumOf { it.fat ?: 0.0 } else null
     val fatMissing = items.filter { it.fat100 == null }.map { it.name }
     var editIdx by remember { mutableStateOf<Int?>(null) }
+    var saveDish by remember { mutableStateOf(false) }
     val fat = fatManual.toDoubleDe() ?: fatCalc
     val recCaps = fat?.let { profile.capsulesFor(it) }
+
+    // Online-Suche startet beim Tippen (kurz warten, bis die Eingabe ruht)
+    var searching by remember { mutableStateOf(false) }
+    LaunchedEffect(q) {
+        val t = q.trim(); online = emptyList()
+        if (t.length < 3) { searching = false; return@LaunchedEffect }
+        searching = true; kotlinx.coroutines.delay(650)
+        online = runCatching { OpenFoodFacts.search(t) }.getOrElse { info = "Online-Suche nicht erreichbar."; emptyList() }
+        searching = false
+    }
+    fun scanBarcode() {
+        val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E).build()
+        scope.launch {
+            val code = runCatching { GmsBarcodeScanning.getClient(ctx, opts).startScan().await().rawValue }.getOrNull() ?: return@launch
+            ean = code; busy = true; info = null
+            val p = runCatching { OpenFoodFacts.byBarcode(code) }
+            busy = false
+            p.onSuccess { prod ->
+                if (prod == null) info = "Produkt $code nicht in Open Food Facts. Suche nach dem Namen oder fotografiere die Zutatenliste."
+                else { addItem(prod.item(), prod.tags); info = prod.ingredients.takeIf { it.isNotBlank() }?.let { "Zutaten: $it" } }
+            }.onFailure { info = "Keine Verbindung zu Open Food Facts." }
+        }
+    }
+    var galleryMenu by remember { mutableStateOf(false) }
 
     EditorScaffold(if (existing == null) "Mahlzeit" else "Mahlzeit bearbeiten", onDone,
         onDelete = existing?.let { { scope.launch { repo.delete(it.id); linked?.let { l -> repo.delete(l.id) }; onDone() } } },
@@ -148,7 +179,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             if (items.isEmpty() && note.isBlank()) { Toast.makeText(ctx, "Füge mindestens ein Lebensmittel oder eine Notiz hinzu", Toast.LENGTH_SHORT).show(); return@EditorScaffold }
             scope.launch {
                 val ts = time.resolve()
-                val m = Meal(existing?.id ?: newId(), ts, meal, items.toList(), tags.toList(), ean.trim(), note.trim(), fatManual.toDoubleDe())
+                val m = Meal(existing?.id ?: newId(), ts, meal, items.toList(), tags.filter { meal == "Getränk" || it !in K.DRINK_TAGS }, ean.trim(), note.trim(), fatManual.toDoubleDe())
                 repo.save(m)
                 if (profile.enzymeOn && enzCaps != null) {
                     val caps = enzCaps!!
@@ -160,42 +191,26 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 onDone()
             }
         }) {
-        ChipsSingle(K.MEALS, meal) { meal = it }
+        MealTypeRow(meal) { meal = it }
         TimeButton(time)
 
-        Label("Lebensmittel")
-        OutlinedTextField(q, { q = it }, label = { Text("Suchen oder Mahlzeit beschreiben") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        // Suche wie bei Lifesum: ein Feld, Barcode rechts
+        OutlinedTextField(q, { q = it }, placeholder = { Text("Lebensmittel, Gericht oder Marke") }, singleLine = true,
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Default.Close, "Leeren") } },
+            shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            FilledTonalButton(onClick = {
-                val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E).build()
-                scope.launch {
-                    val code = runCatching { GmsBarcodeScanning.getClient(ctx, opts).startScan().await().rawValue }.getOrNull() ?: return@launch
-                    ean = code; busy = true; info = null
-                    val p = runCatching { OpenFoodFacts.byBarcode(code) }
-                    busy = false
-                    p.onSuccess { prod ->
-                        if (prod == null) info = "Produkt $code nicht in Open Food Facts. Trage es über die Suche ein oder ergänze es in der Open-Food-Facts-App."
-                        else { addItem(prod.name, prod.kcal100, prod.portion, prod.fat100, prod.tags); info = prod.ingredients.takeIf { it.isNotBlank() }?.let { "Zutaten: $it" } }
-                    }.onFailure { info = "Keine Verbindung zu Open Food Facts." }
+            ActionTile("barcode", "Barcode", Modifier.weight(1f), !busy) { scanBarcode() }
+            ActionTile("camera", "Foto vom Essen", Modifier.weight(1f), !busy) { if (aiOn || ClaudeShare.installed(ctx)) shoot(false) else noClaude = true }
+            ActionTile("label", if (aiOn) "Verpackung" else "Zutatenliste", Modifier.weight(1f), !busy) { shoot(true) }
+            Box(Modifier.weight(1f)) {
+                ActionTile("gallery", "Galerie", Modifier.fillMaxWidth(), !busy) { galleryMenu = true }
+                DropdownMenu(galleryMenu, { galleryMenu = false }) {
+                    DropdownMenuItem({ Text("Foto vom Essen") }, { galleryMenu = false; packageMode = false; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                    DropdownMenuItem({ Text(if (aiOn) "Verpackung" else "Zutatenliste") }, { galleryMenu = false; packageMode = true; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
                 }
-            }) { Text("Barcode scannen") }
-            FilledTonalButton(enabled = q.length >= 3 && !busy, onClick = {
-                scope.launch { busy = true; info = null; online = runCatching { OpenFoodFacts.search(q) }.getOrElse { info = "Online-Suche nicht erreichbar."; emptyList() }; busy = false
-                    if (online.isEmpty() && info == null) info = "Nichts gefunden." }
-            }) { Text("Online suchen") }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            OutlinedButton(enabled = !busy, onClick = { if (aiOn || ClaudeShare.installed(ctx)) shoot(false) else noClaude = true }) { Text("Foto vom Essen") }
-            OutlinedButton(enabled = !busy, onClick = { shoot(true) }) { Text(if (aiOn) "Verpackung" else "Zutatenliste") }
-        }
-        Row {
-            TextButton(enabled = !busy, onClick = { packageMode = false; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Essen aus Galerie") }
-            TextButton(enabled = !busy, onClick = { packageMode = true; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text(if (aiOn) "Verpackung aus Galerie" else "Zutatenliste aus Galerie") }
-        }
-        if (q.trim().length >= 3) TextButton(enabled = !busy, onClick = {
-            val t = q.trim()
-            if (aiOn) runAi("Beschreibung wird ausgewertet") { ClaudeAi.mealFromText(ctx, t) } else viaClaudeApp { ClaudeShare.sendText(ctx, ClaudeAi.promptText(t)) }
-        }) { Text("„${q.trim().take(30)}“ mit KI auswerten") }
         if (awaitingClaude) Card(Modifier.fillMaxWidth().padding(top = 8.dp), colors = CardDefaults.cardColors(containerColor = LocalExtra.current.soft)) {
             Column(Modifier.padding(12.dp)) {
                 Text("Warte auf Claudes Antwort", fontWeight = FontWeight.SemiBold)
@@ -210,51 +225,85 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             confirmButton = { TextButton(onClick = { noClaude = false; ClaudeShare.openStore(ctx) }) { Text("Claude-App holen") } },
             dismissButton = { TextButton(onClick = { noClaude = false }) { Text("Schließen") } },
             title = { Text("Auswertung mit Claude") },
-            text = { Text("Kostenlos geht es mit der Claude-App und einem claude.ai-Konto: Die App schickt Foto oder Beschreibung mit fertiger Anweisung an Claude, du kopierst die Antwort und kommst zurück.\n\nOhne Konto kostenlos: „Zutatenliste“ fotografieren – die App liest Zutaten, kcal und Fett direkt auf dem Handy.\n\nOptional, am bequemsten: eigener API-Schlüssel in Einstellungen → KI-Funktionen.") })
+            text = { Text("Kostenlos geht es mit der Claude-App und einem claude.ai-Konto: Die App schickt Foto oder Beschreibung mit fertiger Anweisung an Claude, du kopierst die Antwort und kommst zurück.\n\nOhne Konto kostenlos: „Zutatenliste“ fotografieren – die App liest Zutaten und Nährwerte direkt auf dem Handy.\n\nOptional, am bequemsten: eigener API-Schlüssel in Einstellungen → KI-Funktionen.") })
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
-
-        val local = if (q.isBlank()) {
-            entries.filterIsInstance<Meal>().sortedByDescending { it.ts }.flatMap { it.items }.distinctBy { it.name }.take(8)
-                .map { K.Food(it.name, it.kcal100, it.g, it.fat100 ?: K.FOODS.firstOrNull { f -> f.name == it.name }?.fat100 ?: 0.0, K.FOODS.firstOrNull { f -> f.name == it.name }?.tags ?: emptyList()) }
-        } else K.FOODS.filter { it.name.contains(q.trim(), ignoreCase = true) }.take(10)
-        if (local.isNotEmpty() || online.isNotEmpty() || q.isNotBlank()) Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            if (q.isBlank() && local.isNotEmpty()) Muted("Zuletzt gegessen", Modifier.padding(start = 12.dp, top = 8.dp))
-            local.forEach { f -> ResultRow(f.name, "${f.kcal100.roundToInt()} kcal · ${f.fat100.g()} g Fett /100 g") { addItem(f.name, f.kcal100, f.portion, f.fat100, f.tags) } }
-            online.forEach { p -> ResultRow(p.name + if (p.brand.isNotBlank()) " · ${p.brand}" else "", "${p.kcal100.roundToInt()} kcal" + (p.fat100?.let { " · ${it.g()} g Fett" } ?: "") + " /100 g") { addItem(p.name, p.kcal100, p.portion, p.fat100, p.tags); ean = p.code } }
-            if (q.isNotBlank() && local.none { it.name.equals(q.trim(), true) }) ResultRow("„${q.trim()}“ als eigenes Lebensmittel", "Nährwerte danach antippen und ergänzen") { addItem(q.trim(), 0.0, 100.0, null, K.tagsFromText(q)); editIdx = items.size - 1 }
-        }
         info?.let { Muted(it, Modifier.padding(top = 8.dp)) }
 
-        items.forEachIndexed { i, it ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                Column(Modifier.weight(1f).clickable { editIdx = i }) {
-                    Text(it.name, fontWeight = FontWeight.SemiBold)
-                    Muted("${it.kcal.roundToInt()} kcal" + (it.fat?.let { f -> " · ${f.g()} g Fett" } ?: " · Fett unbekannt") + " · ✎")
+        val t = q.trim()
+        if (t.isNotEmpty()) {
+            val myHits = dishes.filter { d -> t.split(' ').filter { it.isNotBlank() }.all { d.name.contains(it, true) } }.take(5)
+            val baseHits = K.FOODS.filter { it.name.contains(t, ignoreCase = true) }.take(6)
+            Card(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                if (myHits.isNotEmpty()) { ListHeader("Meine Gerichte & Lebensmittel"); myHits.forEach { d -> DishRow(d) { addItem(d.asItem(), d.tags) } } }
+                if (baseHits.isNotEmpty()) { ListHeader("Lebensmittel"); baseHits.forEach { f -> ResultRow(f.name, per100(f.item())) { addItem(f.item(), f.tags) } } }
+                ListHeader("Online · Open Food Facts" + if (searching) " …" else "")
+                if (searching) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
+                else if (online.isEmpty() && t.length >= 3) Muted("Nichts gefunden.", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                else if (t.length < 3) Muted("Ab 3 Buchstaben wird online gesucht.", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                online.take(15).forEach { p ->
+                    ResultRow(p.name, listOf(p.brand, p.store).filter { it.isNotBlank() }.distinct().joinToString(" · ").let { if (it.isBlank()) per100(p.item()) else "$it\n${per100(p.item())}" }) {
+                        addItem(p.item(), p.tags); ean = p.code
+                    }
                 }
-                NumField("g", it.g.roundToInt().toString(), { v -> items[i] = it.copy(g = v.toDoubleDe() ?: 0.0) }, Modifier.width(90.dp), decimal = false)
-                IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, "Entfernen") }
+                HorizontalDivider(Modifier.padding(top = 4.dp))
+                if (t.length >= 3) ResultRow("„${t.take(40)}“ mit KI aufschlüsseln", "Für ganze Mahlzeiten, z. B. „Pasta Bolognese mit Parmesan“", icon = false) {
+                    if (aiOn) runAi("Beschreibung wird ausgewertet") { ClaudeAi.mealFromText(ctx, t) } else viaClaudeApp { ClaudeShare.sendText(ctx, ClaudeAi.promptText(t)) }
+                }
+                ResultRow("„${t.take(40)}“ selbst eintragen", "Nährwerte von der Packung eingeben", icon = false) { addItem(Item(t, 0.0, 100.0, null), K.tagsFromText(t)); editIdx = items.size - 1 }
+            }
+        } else {
+            var myOpen by remember { mutableStateOf(false) }
+            var recentOpen by remember { mutableStateOf(false) }
+            val recent = remember(entries) { entries.filterIsInstance<Meal>().filter { it.id != existing?.id && !it.id.startsWith("water-") }.sortedByDescending { it.ts }
+                .flatMap { it.items }.distinctBy { it.name.lowercase() }.take(12) }
+            if (dishes.isNotEmpty()) Collapsible("Meine Gerichte & Lebensmittel", dishes.size, myOpen, { myOpen = it }) {
+                dishes.forEach { d -> DishRow(d) { addItem(d.asItem(), d.tags) } }
+            }
+            if (recent.isNotEmpty()) Collapsible("Zuletzt gegessen", recent.size, recentOpen, { recentOpen = it }) {
+                recent.forEach { r -> ResultRow(r.name, "${r.g.roundToInt()} g · ${r.kcal.roundToInt()} kcal") {
+                    addItem(r, K.FOODS.firstOrNull { f -> f.name == r.name }?.tags ?: K.tagsFromText(r.name)) } }
             }
         }
-        if (items.isNotEmpty()) {
-            Text("Gesamt etwa ${items.sumOf { it.kcal }.roundToInt()} kcal" + (fatCalc?.let { " · ${it.g()} g Fett" } ?: ""), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-            if (fatMissing.isNotEmpty()) Muted("Ohne Fettangabe: ${fatMissing.joinToString(", ")} – antippen zum Ergänzen.")
+
+        // Auswahl
+        if (items.isNotEmpty()) Card(Modifier.fillMaxWidth().padding(top = 14.dp), colors = CardDefaults.cardColors(containerColor = LocalExtra.current.soft, contentColor = MaterialTheme.colorScheme.onSurface)) {
+            Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 6.dp)) {
+                Text(meal, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                items.forEachIndexed { i, it ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                        Column(Modifier.weight(1f).clickable { editIdx = i }) {
+                            Text(it.name, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                            Muted("${it.kcal.roundToInt()} kcal" + (it.fat?.let { f -> " · F ${f.g()} g" } ?: " · Fett ?") + " · ✎")
+                        }
+                        NumField("g", it.g.roundToInt().toString(), { v -> items[i] = it.copy(g = v.toDoubleDe() ?: 0.0) }, Modifier.width(84.dp), decimal = false)
+                        IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, "Entfernen") }
+                    }
+                }
+                HorizontalDivider(Modifier.padding(top = 8.dp, end = 8.dp))
+                MacroSummary(Macros.of(items), Modifier.padding(top = 8.dp, end = 8.dp))
+                if (fatMissing.isNotEmpty()) Muted("Ohne Fettangabe: ${fatMissing.joinToString(", ")} – antippen zum Ergänzen.", Modifier.padding(top = 4.dp))
+                TextButton(onClick = { saveDish = true }) { Text(if (items.size >= 2) "Zu Gericht zusammenfassen und speichern …" else "Als eigenes Lebensmittel speichern …") }
+            }
         }
         editIdx?.let { i -> items.getOrNull(i)?.let { it0 ->
-            var kc by remember(i) { mutableStateOf(if (it0.kcal100 > 0) it0.kcal100.roundToInt().toString() else "") }
-            var ft by remember(i) { mutableStateOf(it0.fat100?.g() ?: "") }
-            AlertDialog(onDismissRequest = { editIdx = null },
-                title = { Text(it0.name) },
-                text = { Column {
-                    Muted("Werte pro 100 g (steht auf der Verpackung). Bei Getränken wie Espresso oder Tee ist Fett etwa 0.")
-                    NumField("kcal pro 100 g", kc, { kc = it }, Modifier.fillMaxWidth().padding(top = 8.dp), decimal = false)
-                    NumField("Fett pro 100 g", ft, { ft = it }, Modifier.fillMaxWidth().padding(top = 8.dp))
-                } },
-                confirmButton = { TextButton(onClick = { items[i] = it0.copy(kcal100 = kc.toDoubleDe() ?: 0.0, fat100 = ft.toDoubleDe()); editIdx = null }) { Text("Übernehmen") } },
-                dismissButton = { TextButton(onClick = { editIdx = null }) { Text("Abbrechen") } })
+            ItemEditDialog(it0, onDismiss = { editIdx = null }, onSave = { items[i] = it; editIdx = null },
+                onSaveAsFood = { it2 -> scope.launch { repo.saveDish(Dish(name = it2.name, items = listOf(it2), tags = K.tagsFromText(it2.name)))
+                    Toast.makeText(ctx, "„${it2.name}“ gespeichert", Toast.LENGTH_SHORT).show() } })
         } }
+        if (saveDish) SaveDishDialog(items.toList(), onDismiss = { saveDish = false }) { name, combine ->
+            val d = Dish(name = name, items = items.toList(), tags = tags.filter { it !in K.DRINK_TAGS })
+            scope.launch { repo.saveDish(d) }
+            if (combine) { items.clear(); items += d.asItem() }
+            saveDish = false
+            Toast.makeText(ctx, "„$name“ unter „Meine Gerichte“ gespeichert", Toast.LENGTH_SHORT).show()
+        }
 
+        if (meal == "Getränk") {
+            Label("Wie getrunken?")
+            ChipsMulti(K.TAGS.filterKeys { it in K.DRINK_TAGS }, tags) { tg -> tags = if (tg in tags) tags - tg else tags + tg }
+        }
         Label("Enthaltene Auslöser")
-        ChipsMulti(K.TAGS, tags) { t -> tags = if (t in tags) tags - t else tags + t }
+        ChipsMulti(K.TAGS.filterKeys { it !in K.DRINK_TAGS }, tags) { tg -> tags = if (tg in tags) tags - tg else tags + tg }
         if (aiHidden.isNotEmpty()) Muted("Vielleicht versteckt enthalten (zum Übernehmen antippen): " + aiHidden.joinToString(", ") { K.TAGS[it] ?: it }, Modifier.padding(top = 6.dp).clickable { tags = tags + aiHidden; aiHidden = emptyList() })
 
         if (profile.enzymeOn) EnzymeCard(profile, fat, fatCalc, fatManual, { fatManual = it }, recCaps, enzCaps) { enzCaps = it }
@@ -274,12 +323,160 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             LabeledSlider("Stimmung", mood, 1..10, { mood = it })
             LabeledSlider("Blähungen / Bauchgefühl", bloat, 0..10, { bloat = it })
         }
-
-        Label("Weitere Angaben")
-        OutlinedTextField(ean, { ean = it.filter(Char::isDigit) }, label = { Text("EAN (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(note, { note = it }, label = { Text("Notiz") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        OutlinedTextField(note, { note = it }, label = { Text("Notiz") }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
+        if (ean.isNotBlank()) Muted("EAN $ean", Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(24.dp))
     }
+}
+
+private val MEAL_SHORT = linkedMapOf("Frühstück" to "Frühstück", "Mittagessen" to "Mittag", "Abendessen" to "Abend", "Snack" to "Snack", "Getränk" to "Getränk")
+
+/** Alle fünf Mahlzeit-Arten in einer Reihe. */
+@Composable
+private fun MealTypeRow(sel: String, onSel: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        MEAL_SHORT.forEach { (k, label) ->
+            val on = k == sel
+            Surface(onClick = { onSel(k) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f).height(40.dp),
+                color = if (on) MaterialTheme.colorScheme.primary else LocalExtra.current.soft) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(label, fontSize = 12.sp, maxLines = 1, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionTile(icon: String, label: String, m: Modifier, enabled: Boolean, onClick: () -> Unit) {
+    Surface(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(14.dp), color = LocalExtra.current.soft, modifier = m.height(66.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, modifier = Modifier.padding(4.dp)) {
+            MiniIcon(icon)
+            Text(label, fontSize = 11.sp, maxLines = 2, lineHeight = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 3.dp))
+        }
+    }
+}
+
+/** Kleine gezeichnete Symbole (Barcode, Kamera, Etikett, Galerie). */
+@Composable
+fun MiniIcon(kind: String, size: androidx.compose.ui.unit.Dp = 22.dp) {
+    val c = MaterialTheme.colorScheme.primary
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val w = this.size.width; val h = this.size.height; val sw = w * 0.08f
+        val st = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        when (kind) {
+            "barcode" -> {
+                listOf(0.12f to 0.06f, 0.24f to 0.03f, 0.34f to 0.07f, 0.48f to 0.03f, 0.58f to 0.06f, 0.72f to 0.03f, 0.82f to 0.06f).forEach { (x, bw) ->
+                    drawRect(c, androidx.compose.ui.geometry.Offset(w * x, h * 0.2f), androidx.compose.ui.geometry.Size(w * bw, h * 0.6f))
+                }
+            }
+            "camera" -> {
+                drawRoundRect(c, androidx.compose.ui.geometry.Offset(w * 0.08f, h * 0.28f), androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.58f), androidx.compose.ui.geometry.CornerRadius(w * 0.1f), style = st)
+                drawCircle(c, w * 0.15f, androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.57f), style = st)
+                drawLine(c, androidx.compose.ui.geometry.Offset(w * 0.35f, h * 0.2f), androidx.compose.ui.geometry.Offset(w * 0.6f, h * 0.2f), sw)
+            }
+            "label" -> {
+                drawRoundRect(c, androidx.compose.ui.geometry.Offset(w * 0.2f, h * 0.1f), androidx.compose.ui.geometry.Size(w * 0.6f, h * 0.8f), androidx.compose.ui.geometry.CornerRadius(w * 0.06f), style = st)
+                listOf(0.32f, 0.47f, 0.62f).forEach { y -> drawLine(c, androidx.compose.ui.geometry.Offset(w * 0.32f, h * y), androidx.compose.ui.geometry.Offset(w * 0.68f, h * y), sw) }
+            }
+            "gallery" -> {
+                drawRoundRect(c, androidx.compose.ui.geometry.Offset(w * 0.1f, h * 0.18f), androidx.compose.ui.geometry.Size(w * 0.8f, h * 0.64f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f), style = st)
+                val path = androidx.compose.ui.graphics.Path().apply { moveTo(w * 0.18f, h * 0.74f); lineTo(w * 0.4f, h * 0.48f); lineTo(w * 0.56f, h * 0.64f); lineTo(w * 0.66f, h * 0.54f); lineTo(w * 0.82f, h * 0.74f) }
+                drawPath(path, c, style = st)
+                drawCircle(c, w * 0.06f, androidx.compose.ui.geometry.Offset(w * 0.68f, h * 0.34f))
+            }
+        }
+    }
+}
+
+private fun per100(i: Item) = listOfNotNull("${i.kcal100.roundToInt()} kcal", i.carb100?.let { "KH ${it.g()}" }, i.protein100?.let { "E ${it.g()}" },
+    i.fat100?.let { "F ${it.g()}" }).joinToString(" · ") + " /100 g"
+
+@Composable
+private fun ListHeader(t: String) { Text(t, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 2.dp)) }
+
+@Composable
+private fun DishRow(d: Dish, onClick: () -> Unit) {
+    val it = d.asItem()
+    ResultRow(d.name, "${it.g.roundToInt()} g · ${it.kcal.roundToInt()} kcal" + (it.fat?.let { f -> " · F ${f.g()} g" } ?: "") +
+        if (d.items.size > 1) " · ${d.items.size} Zutaten" else "", onClick = onClick)
+}
+
+@Composable
+private fun Collapsible(title: String, count: Int, open: Boolean, onToggle: (Boolean) -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { onToggle(!open) }.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Muted("$count")
+            Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, if (open) "Zuklappen" else "Aufklappen")
+        }
+        if (open) Column(content = content)
+    }
+}
+
+/** Kohlenhydrate, Zucker, Eiweiß, Fett nebeneinander. */
+@Composable
+fun MacroSummary(m: Macros, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth()) {
+        MacroCell("kcal", m.kcal.roundToInt().toString(), Modifier.weight(1f))
+        MacroCell("Kohlenhydr.", m.carb?.let { "${it.roundToInt()} g" } ?: "–", Modifier.weight(1.2f), m.sugar?.let { "Zucker ${it.roundToInt()} g" })
+        MacroCell("Eiweiß", m.protein?.let { "${it.roundToInt()} g" } ?: "–", Modifier.weight(1f))
+        MacroCell("Fett", m.fat?.let { "${it.roundToInt()} g" } ?: "–", Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun MacroCell(label: String, v: String, m: Modifier, sub: String? = null) {
+    Column(m) { Text(v, fontWeight = FontWeight.Bold, fontSize = 16.sp); Muted(label); sub?.let { Muted(it) } }
+}
+
+@Composable
+private fun ItemEditDialog(it0: Item, onDismiss: () -> Unit, onSave: (Item) -> Unit, onSaveAsFood: (Item) -> Unit) {
+    var name by remember { mutableStateOf(it0.name) }
+    var kc by remember { mutableStateOf(if (it0.kcal100 > 0) it0.kcal100.roundToInt().toString() else "") }
+    var ft by remember { mutableStateOf(it0.fat100?.g() ?: "") }
+    var kh by remember { mutableStateOf(it0.carb100?.g() ?: "") }
+    var zu by remember { mutableStateOf(it0.sugar100?.g() ?: "") }
+    var ew by remember { mutableStateOf(it0.protein100?.g() ?: "") }
+    fun build() = it0.copy(name = name.trim().ifBlank { it0.name }, kcal100 = kc.toDoubleDe() ?: 0.0, fat100 = ft.toDoubleDe(), carb100 = kh.toDoubleDe(), sugar100 = zu.toDoubleDe(), protein100 = ew.toDoubleDe())
+    AlertDialog(onDismissRequest = onDismiss,
+        title = { Text("Nährwerte pro 100 g") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+            OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                NumField("kcal", kc, { kc = it }, Modifier.weight(1f), decimal = false); NumField("Fett g", ft, { ft = it }, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                NumField("Kohlenhydr. g", kh, { kh = it }, Modifier.weight(1f)); NumField("davon Zucker", zu, { zu = it }, Modifier.weight(1f))
+            }
+            NumField("Eiweiß g", ew, { ew = it }, Modifier.fillMaxWidth().padding(top = 8.dp))
+            Muted("Steht auf der Verpackung in der Nährwerttabelle. Bei Kaffee, Tee oder Wasser ist fast alles 0.", Modifier.padding(top = 6.dp))
+            TextButton(onClick = { onSaveAsFood(build()) }) { Text("Als eigenes Lebensmittel speichern") }
+        } },
+        confirmButton = { TextButton(onClick = { onSave(build()) }) { Text("Übernehmen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } })
+}
+
+@Composable
+private fun SaveDishDialog(items: List<Item>, onDismiss: () -> Unit, onSave: (String, Boolean) -> Unit) {
+    val multi = items.size >= 2
+    var name by remember { mutableStateOf(if (multi) "" else items.first().name) }
+    var combine by remember { mutableStateOf(multi) }
+    AlertDialog(onDismissRequest = onDismiss,
+        title = { Text(if (multi) "Als Gericht speichern" else "Eigenes Lebensmittel") },
+        text = { Column {
+            OutlinedTextField(name, { name = it }, label = { Text(if (multi) "Name, z. B. Fischstäbchen mit Püree" else "Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            val m = Macros.of(items)
+            Muted("${items.sumOf { it.g }.roundToInt()} g · ${m.kcal.roundToInt()} kcal" + (m.fat?.let { " · F ${it.roundToInt()} g" } ?: "") +
+                if (multi) " · " + items.joinToString(", ") { it.name } else "", Modifier.padding(top = 6.dp))
+            if (multi) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp).clickable { combine = !combine }) {
+                Checkbox(combine, { combine = it }); Text("In dieser Mahlzeit als ein Eintrag anzeigen")
+            }
+            Muted("Findest du danach in der Suche und unter „Meine Gerichte“. Verwalten im Profil.", Modifier.padding(top = 4.dp))
+        } },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim(), combine) }) { Text("Speichern") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } })
 }
 
 @Composable
@@ -317,9 +514,12 @@ private fun Section(title: String, open: Boolean, onToggle: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun ResultRow(title: String, sub: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Text(title); Muted(sub)
+private fun ResultRow(title: String, sub: String, icon: Boolean = true, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 12.dp, end = 8.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.Medium, maxLines = 2); Muted(sub) }
+        if (icon) Surface(shape = androidx.compose.foundation.shape.CircleShape, color = LocalExtra.current.soft, modifier = Modifier.size(32.dp)) {
+            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, "Hinzufügen", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
+        }
     }
 }
 

@@ -25,7 +25,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 sealed interface Edit {
-    data class M(val e: Meal?) : Edit
+    data class M(val e: Meal?, val preset: String? = null, val ts: Long? = null) : Edit
     data class S(val e: Stool?) : Edit
     data class O(val e: Mood?) : Edit
     data class D(val e: Med?) : Edit
@@ -81,15 +81,19 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
             }
         }
         val meals = list.filterIsInstance<Meal>()
-        item { DaySummary(meals, entries, hd, profile, day == today,
+        item { DaySummary(meals.filter { !it.id.startsWith("water-") }, entries, hd, profile, day == today,
             de.bauchgefuehl.app.logic.Energy.baseGoal(profile, de.bauchgefuehl.app.logic.Energy.latestWeight(days), kcalGoal)) }
-        item { WaterCard(meals, Water.ml(entries, day), waterGoal, glassMl, { onWater(day, it) }) {
-            onEdit(Edit.M(Meal(ts = if (day == today) System.currentTimeMillis() else day.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), meal = "Getränk", items = emptyList(), tags = emptyList())))
-        } }
-        if (list.isEmpty()) item {
-            Muted("Noch nichts eingetragen. Fang mit der nächsten Mahlzeit an.", Modifier.padding(24.dp))
+        val presetTs = if (day == today) null else day.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val goal = de.bauchgefuehl.app.logic.Energy.baseGoal(profile, de.bauchgefuehl.app.logic.Energy.latestWeight(days), kcalGoal)
+        item { MealsCard(meals, goal) { onEdit(Edit.M(null, it, presetTs)) } }
+        item { WaterCard(meals, Water.ml(entries, day), waterGoal, glassMl, { onWater(day, it) }) { onEdit(Edit.M(null, "Getränk", presetTs)) } }
+        // Enzym-Einnahmen zur Mahlzeit stehen schon bei der Mahlzeit
+        val timeline = list.filter { it !is Med || it.mealId == null || meals.none { m -> m.id == it.mealId } }
+        item { Text("Verlauf", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)) }
+        if (timeline.isEmpty()) item {
+            Muted("Noch nichts eingetragen. Fang mit der nächsten Mahlzeit an.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
-        items(list, key = { it.id }) { e -> EntryRowView(e, entries, profile) { onEdit(it) } }
+        items(timeline, key = { it.id }) { e -> EntryRowView(e, entries, profile) { onEdit(it) } }
     }
 }
 
@@ -114,11 +118,14 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                     Text(e.items.joinToString(", ") { it.name }.ifEmpty { e.note }, fontSize = 14.sp)
                     val fat = e.fat
                     val taken = all.filterIsInstance<Med>().firstOrNull { it.mealId == e.id }?.units
-                    val line = listOfNotNull(
-                        fat?.let { "%.0f g Fett".format(DE, it) + if (e.fatUnknown.isNotEmpty()) " (ohne ${e.fatUnknown.joinToString(", ")})" else "" },
-                        if (profile.enzymeOn && fat != null && fat >= 1) "${profile.enzName}: ${profile.capsulesFor(fat)} empfohlen" +
-                            (taken?.let { " · ${(it / profile.enzUnits!!)} genommen" } ?: " · nicht eingetragen") else null)
+                    val mac = e.macros
+                    val line = listOfNotNull(mac.carb?.let { "KH ${it.roundToInt()} g" + (mac.sugar?.takeIf { s -> s >= 1 }?.let { s -> " (Zucker ${s.roundToInt()})" } ?: "") },
+                        mac.protein?.let { "E ${it.roundToInt()} g" }, fat?.let { "F ${it.roundToInt()} g" + if (e.fatUnknown.isNotEmpty()) "*" else "" })
                     if (line.isNotEmpty()) Muted(line.joinToString(" · "))
+                    if (profile.enzymeOn && fat != null && fat >= 1) {
+                        val rec = profile.capsulesFor(fat); val tk = taken?.let { (it / profile.enzUnits!!).toInt() }
+                        Muted("${profile.enzName}: " + when { tk == null -> "$rec empfohlen · nicht eingetragen"; tk == rec -> "$tk genommen ✓"; else -> "$tk genommen ($rec empfohlen)" })
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { e.tags.forEach { Pill(K.TAGS[it] ?: it, hot = true) } }
                 }
                 is Stool -> {
@@ -174,12 +181,12 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
             }
             SideStat("Bewegung", if (hd?.kcalActive != null) "+${active.roundToInt()}" else "–", Modifier.weight(1f))
         }
-        val fatGoal = goal?.let { de.bauchgefuehl.app.logic.Energy.fatGoal(it) }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Fett", fontWeight = FontWeight.SemiBold, modifier = Modifier.width(48.dp))
-            LinearProgressIndicator(progress = { fatGoal?.let { (fat / it).toFloat().coerceIn(0f, 1f) }?.takeIf { it >= 0.01f } ?: 0f }, gapSize = 0.dp,
-                modifier = Modifier.weight(1f).height(8.dp), color = Apricot, trackColor = LocalExtra.current.soft, drawStopIndicator = {})
-            Text(" %.0f".format(DE, fat) + (fatGoal?.let { " / $it g" } ?: " g"), fontSize = 14.sp)
+        val mac = Macros.of(meals.flatMap { it.items }).copy(fat = fat)
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MacroBar("Kohlenhydrate", mac.carb ?: 0.0, goal?.let { (it * 0.5 / 4).roundToInt() }, Color(0xFF8E9BE0), Modifier.weight(1f),
+                mac.sugar?.takeIf { it >= 1 }?.let { "Zucker ${it.roundToInt()} g" })
+            MacroBar("Eiweiß", mac.protein ?: 0.0, goal?.let { (it * 0.2 / 4).roundToInt() }, Color(0xFFE48FA6), Modifier.weight(1f))
+            MacroBar("Fett", fat, goal?.let { de.bauchgefuehl.app.logic.Energy.fatGoal(it) }, Apricot, Modifier.weight(1f))
         }
         val it = de.bauchgefuehl.app.logic.Intake.day(meals)
         val extra = listOfNotNull(
@@ -197,6 +204,17 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
         if (!isToday) hd?.kcalTotal?.let { Muted("Gesamtverbrauch laut Health Connect: %,d kcal".format(DE, it.roundToInt()), Modifier.padding(top = 2.dp)) }
         if (goal == null) Muted("Für ein Kalorienziel Geschlecht, Geburtsjahr und Größe im Profil eintragen (Gewicht kommt aus Health Connect) – oder ein Ziel in den Einstellungen festlegen.", Modifier.padding(top = 6.dp))
         if (hd?.kcalActive == null) Muted("Bewegung kommt aus Health Connect – in den Einstellungen unter „Freigaben“ Kalorien erlauben.", Modifier.padding(top = 4.dp))
+    }
+}
+
+@Composable
+private fun MacroBar(label: String, v: Double, goal: Int?, color: Color, m: Modifier, sub: String? = null) {
+    Column(m) {
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        LinearProgressIndicator(progress = { goal?.let { (v / it).toFloat().coerceIn(0f, 1f) }?.takeIf { it >= 0.01f } ?: 0f }, gapSize = 0.dp,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).height(6.dp), color = color, trackColor = LocalExtra.current.soft, drawStopIndicator = {})
+        Text("${v.roundToInt()}" + (goal?.let { " / $it g" } ?: " g"), fontSize = 13.sp)
+        sub?.let { Muted(it) }
     }
 }
 
@@ -306,6 +324,30 @@ private fun WaterGlass(fill: Float, next: Boolean, onClick: (() -> Unit)?) {
             val c = androidx.compose.ui.geometry.Offset(w / 2, h * 0.55f); val r = w * 0.16f
             drawLine(WaterBlue, c.copy(x = c.x - r), c.copy(x = c.x + r), 2.dp.toPx())
             drawLine(WaterBlue, c.copy(y = c.y - r), c.copy(y = c.y + r), 2.dp.toPx())
+        }
+    }
+}
+
+private val MEAL_SPLIT = linkedMapOf("Frühstück" to (0.20 to 0.30), "Mittagessen" to (0.30 to 0.40), "Abendessen" to (0.30 to 0.40), "Snack" to (0.05 to 0.10))
+
+/** Mahlzeiten des Tages wie bei Lifesum: je Art kcal, Empfehlung und Plus. */
+@Composable
+private fun MealsCard(meals: List<Meal>, goal: Int?, onAdd: (String) -> Unit) {
+    SectionCard("Mahlzeiten") {
+        MEAL_SPLIT.forEach { (k, r) ->
+            val ms = meals.filter { it.meal == k }
+            val mac = Macros.of(ms.flatMap { it.items })
+            Row(Modifier.fillMaxWidth().clickable { onAdd(k) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                QuickIcon("meal", Modifier.size(34.dp))
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(k + if (ms.isNotEmpty()) " · ${mac.kcal.roundToInt()} kcal" else "", fontWeight = FontWeight.SemiBold)
+                    Muted(if (ms.isNotEmpty()) ms.flatMap { it.items }.joinToString(", ") { it.name }.take(60)
+                          else goal?.let { "Empfohlen ${(it * r.first / 10).roundToInt() * 10}–${(it * r.second / 10).roundToInt() * 10} kcal" } ?: "Noch nichts eingetragen", maxLines = 1)
+                }
+                Surface(shape = androidx.compose.foundation.shape.CircleShape, color = LocalExtra.current.soft, modifier = Modifier.size(36.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Text("+", fontSize = 22.sp, color = MaterialTheme.colorScheme.primary) }
+                }
+            }
         }
     }
 }

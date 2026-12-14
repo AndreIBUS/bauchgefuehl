@@ -202,6 +202,14 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         sb.appendLine("Bristol-Verteilung: " + dist.mapIndexed { i, n -> "Typ ${i + 1}: $n" }.joinToString(", "))
         sb.appendLine("Auffällig (Bristol 1–2/6–7 oder Schmerz ≥5): ${pct(badShare)}")
         stools.count { "blut" in it.flags }.takeIf { it > 0 }?.let { sb.appendLine("Blut im Stuhl notiert: $it-mal") }
+        run {
+            val mDays = meals.filter { !it.id.startsWith("water-") && it.items.isNotEmpty() }.groupBy { it.ts.localDate() }
+            if (mDays.size >= 3) {
+                val ms = mDays.values.map { Macros.of(it.flatMap { m -> m.items }) }
+                fun avg(f: (Macros) -> Double?) = ms.mapNotNull(f).takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+                sb.appendLine("Im Schnitt pro Tag gegessen: ${avg { it.kcal }} kcal, Kohlenhydrate ${avg { it.carb } ?: "–"} g (Zucker ${avg { it.sugar } ?: "–"} g), Eiweiß ${avg { it.protein } ?: "–"} g, Fett ${avg { it.fat } ?: "–"} g")
+            }
+        }
         avgDrinks?.let { sb.appendLine("Getrunken im Schnitt: ${(it / 1000).de()} l pro Tag (${drinksByDay.size} Tage erfasst)") }
         drinksBeforeHard?.let { (h, o) -> sb.appendLine("Vor/an Tagen mit hartem Stuhl (Typ 1–2): ${(h / 1000).de()} l, sonst ${(o / 1000).de()} l") }
         avgDuration?.let { sb.appendLine("Bis wieder Ruhe im Bauch: im Schnitt ${it.roundToInt()} Min.") }

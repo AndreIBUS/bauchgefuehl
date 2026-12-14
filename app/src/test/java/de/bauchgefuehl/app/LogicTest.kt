@@ -82,6 +82,6 @@ class LogicTest {
         assertTrue("fruktan" in K.tagsFromText("Tomaten, Zwiebeln, Knoblauchpulver"))
         assertTrue("laktose" in K.tagsFromText("Magermilchpulver, Zucker"))
         assertFalse("gos" in K.tagsFromText("Emulgator: Sojalecithin"))
-        assertEquals(106, K.FOODS.size); assertTrue(K.FOODS.first { it.name == "Butter" }.fat100 > 80)
+        assertEquals(105, K.FOODS.size); assertTrue(K.FOODS.first { it.name == "Butter" }.fat100 > 80)
     }
 }

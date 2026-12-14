@@ -25,7 +25,10 @@ import java.io.ByteArrayOutputStream
 object ClaudeAi {
     private const val MODEL = "claude-opus-5-5"
 
-    data class AiItem(val name: String, val g: Double, val kcal100: Double, val fat100: Double?)
+    data class AiItem(val name: String, val g: Double, val kcal100: Double, val fat100: Double?,
+                      val carb100: Double? = null, val sugar100: Double? = null, val protein100: Double? = null) {
+        fun item() = de.bauchgefuehl.app.data.Item(name, kcal100, g, fat100, carb100, sugar100, protein100)
+    }
     data class AiMeal(val items: List<AiItem>, val tags: List<String>, val hidden: List<String>, val hint: String)
 
     class AiError(msg: String) : Exception(msg)
@@ -66,11 +69,11 @@ object ClaudeAi {
 
     internal val FORMAT = """
 Antworte NUR mit einem JSON-Objekt in diesem Format, ohne weiteren Text:
-{"komponenten":[{"name":"deutscher Name","gramm":Zahl,"kcal100":Zahl,"fett100":Zahl}],"ausloeser":["…"],"vielleicht_versteckt":["…"],"hinweis":"ein kurzer Satz auf Deutsch"}
+{"komponenten":[{"name":"deutscher Name","gramm":Zahl,"kcal100":Zahl,"fett100":Zahl,"kh100":Zahl,"zucker100":Zahl,"eiweiss100":Zahl}],"ausloeser":["…"],"vielleicht_versteckt":["…"],"hinweis":"ein kurzer Satz auf Deutsch"}
 Erlaubte Werte für ausloeser und vielleicht_versteckt: ${K.TAGS.keys.joinToString(", ")}.
 Bedeutung: fruktan=Zwiebel/Knoblauch/Lauch/Inulin, weizen=Weizen/Roggen/Gerste/Dinkel, laktose=Milchprodukte mit Laktose, fruktose=Fruktoseüberschuss (Apfel, Birne, Honig, Agave), polyole=Zuckeralkohole oder Steinobst/Pilze/Blumenkohl, gos=Hülsenfrüchte, fett=sehr fettig/frittiert, scharf, kaffee=Koffein, alkohol, kohlensaeure, suessstoff, ballast=sehr ballaststoffreich.
 "vielleicht_versteckt" = Zutaten, die man nicht sieht, die in so einem Gericht aber üblich sind (z. B. Zwiebel in Soßen).
-Fett ist wichtig, weil danach Verdauungsenzyme dosiert werden: schätze fett100 (g Fett pro 100 g) sorgfältig nach deutschen Richtwerten.""".trimIndent()
+Fett ist wichtig, weil danach Verdauungsenzyme dosiert werden: schätze fett100 (g Fett pro 100 g) sorgfältig nach deutschen Richtwerten. kh100 = Kohlenhydrate, zucker100 = davon Zucker, eiweiss100 = Eiweiß, jeweils g pro 100 g.""".trimIndent()
 
     private suspend fun ask(c: Context, prompt: String, jpeg: ByteArray?, effort: BetaOutputConfig.Effort, maxTokens: Long): String = withContext(Dispatchers.IO) {
         val blocks = mutableListOf<BetaContentBlockParam>()
@@ -104,7 +107,9 @@ Fett ist wichtig, weil danach Verdauungsenzyme dosiert werden: schätze fett100 
         val items = o.optJSONArray("komponenten")?.let { a ->
             (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
                 AiItem(it.optString("name", "Unbekannt").take(60), it.optDouble("gramm", 100.0).coerceAtLeast(0.0),
-                    it.optDouble("kcal100", 0.0).coerceAtLeast(0.0), it.optDouble("fett100").takeIf { f -> !f.isNaN() && f >= 0 })
+                    it.optDouble("kcal100", 0.0).coerceAtLeast(0.0), it.optDouble("fett100").takeIf { f -> !f.isNaN() && f >= 0 },
+                    it.optDouble("kh100").takeIf { f -> !f.isNaN() && f >= 0 }, it.optDouble("zucker100").takeIf { f -> !f.isNaN() && f >= 0 },
+                    it.optDouble("eiweiss100").takeIf { f -> !f.isNaN() && f >= 0 })
             }
         } ?: emptyList()
         val tags = strs("ausloeser")

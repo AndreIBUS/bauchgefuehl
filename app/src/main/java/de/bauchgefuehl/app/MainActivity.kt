@@ -62,6 +62,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
     val entries by repo.entries.collectAsStateWithLifecycle(emptyList())
     val profile by repo.profile.collectAsStateWithLifecycle(Profile())
     val days by repo.days.collectAsStateWithLifecycle(emptyList())
+    val dishes by repo.dishes.collectAsStateWithLifecycle(emptyList())
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var edit by remember { mutableStateOf<Edit?>(null) }
 
@@ -94,7 +95,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
         BackHandler { edit = null }
         val done = { edit = null }
         when (e) {
-            is Edit.M -> MealEditor(e.e, entries, profile, repo, done)
+            is Edit.M -> MealEditor(e.e, entries, profile, repo, dishes, e.preset, e.ts, done)
             is Edit.S -> StoolEditor(e.e, repo, done)
             is Edit.O -> MoodEditor(e.e, profile, repo, done)
             is Edit.D -> MedEditor(e.e, entries, profile, repo, done)
@@ -121,7 +122,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
                     ctx.getSharedPreferences("update", android.content.Context.MODE_PRIVATE).edit().putString("skipped", update?.version).apply(); update = null
                 }) { edit = it }
                 1 -> StatsScreen(analysis)
-                2 -> ProfileScreen(profile) { p -> scope.launch { repo.saveProfile(p); Toast.makeText(ctx, "Profil gespeichert", Toast.LENGTH_SHORT).show() } }
+                2 -> ProfileScreen(profile, dishes, { id -> scope.launch { repo.delete(id) } }) { p -> scope.launch { repo.saveProfile(p); Toast.makeText(ctx, "Profil gespeichert", Toast.LENGTH_SHORT).show() } }
                 else -> SettingsScreen(repo, prefs) { analysis }
             }
         }
