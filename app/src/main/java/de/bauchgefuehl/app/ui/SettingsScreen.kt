@@ -114,6 +114,26 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
             }
         }
 
+        (ctx as? androidx.fragment.app.FragmentActivity)?.let { act -> SectionCard("App-Sperre") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Mit Fingerabdruck, Gesicht oder Code entsperren", fontWeight = FontWeight.SemiBold)
+                    Muted("Wie beim Handy: es gilt die Displaysperre, die du in Android eingerichtet hast.")
+                }
+                Switch(prefs.lockOn, { on ->
+                    if (on && !AppLock.canUse(act)) Toast.makeText(ctx, "Bitte zuerst in den Android-Einstellungen eine Displaysperre (PIN, Muster, Fingerabdruck) einrichten.", Toast.LENGTH_LONG).show()
+                    else AppLock.prompt(act, if (on) "App-Sperre einschalten" else "App-Sperre ausschalten",
+                        onOk = { prefs.changeLock(on = on); AppLock.applyRecents(act, on) })
+                })
+            }
+            if (prefs.lockOn) {
+                Label("Wieder sperren nach")
+                val opts = linkedMapOf(0 to "sofort", 60 to "1 Minute", 300 to "5 Minuten", 900 to "15 Minuten")
+                ChipsSingle(opts.values.toList(), opts[prefs.lockTimeout] ?: "1 Minute") { v -> prefs.changeLock(timeout = opts.entries.first { it.value == v }.key) }
+                Muted("Zeit, die die App im Hintergrund sein darf (z. B. beim Wechsel zur Claude-App). Die Vorschau unter „Zuletzt verwendet“ wird ausgeblendet.")
+            }
+        } }
+
         SectionCard("Kalorienziel") {
             var goal by remember { mutableStateOf(if (prefs.kcalGoal > 0) prefs.kcalGoal.toString() else "") }
             NumField("kcal pro Tag (leer = automatisch)", goal, { goal = it; prefs.changeKcalGoal(it.toIntOrNull()?.takeIf { v -> v in 800..6000 } ?: 0) }, Modifier.fillMaxWidth(), decimal = false)

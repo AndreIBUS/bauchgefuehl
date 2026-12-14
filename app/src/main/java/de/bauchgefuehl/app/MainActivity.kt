@@ -26,7 +26,8 @@ import de.bauchgefuehl.app.logic.Analysis
 import de.bauchgefuehl.app.ui.*
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
+    private lateinit var prefs: Prefs
     private val openMood = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,9 +38,15 @@ class MainActivity : ComponentActivity() {
         AutoBackup.schedule(this)
         handle(intent)
         val repo = Repo(applicationContext)
-        val prefs = Prefs(applicationContext)
-        setContent { BauchTheme(prefs.theme) { App(repo, prefs, openMood) } }
+        prefs = Prefs(applicationContext)
+        AppLock.onCreate(this, prefs)
+        setContent { BauchTheme(prefs.theme) {
+            Box { App(repo, prefs, openMood); if (AppLock.locked.value) LockScreen(this@MainActivity) }
+        } }
     }
+
+    override fun onStart() { super.onStart(); AppLock.onStart(prefs) }
+    override fun onStop() { super.onStop(); AppLock.onStop() }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
 

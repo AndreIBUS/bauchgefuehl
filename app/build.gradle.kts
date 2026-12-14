@@ -6,7 +6,7 @@ plugins {
 }
 
 // Version: eine Stelle für alles. Releases werden per Git-Tag v<version> auf GitHub gebaut.
-val appVersion = (findProperty("appVersion") as String?)?.removePrefix("v") ?: "0.8.2"
+val appVersion = (findProperty("appVersion") as String?)?.removePrefix("v") ?: "0.9.0"
 val updateRepo = (findProperty("updateRepo") as String?) ?: System.getenv("GITHUB_REPOSITORY") ?: ""
 fun versionCodeOf(v: String) = v.split('.', '-').take(3).map { it.toIntOrNull() ?: 0 }.let { (a, b, c) -> a * 10000 + b * 100 + c }
 
@@ -77,6 +77,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("com.anthropic:anthropic-java:3.21.0")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.8")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
 
     testImplementation("junit:junit:4.13.2")

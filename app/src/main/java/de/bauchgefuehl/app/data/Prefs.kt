@@ -17,6 +17,10 @@ class Prefs(c: Context) {
     var waterGoal by mutableStateOf(sp.getInt("water_goal", 2000)); private set
     var glassMl by mutableStateOf(sp.getInt("water_glass", 250)); private set
     /** Eigenes Kalorienziel ohne Bewegung; 0 = aus Profil berechnen. */
+    /** App-Sperre und Zeit im Hintergrund (Sekunden), nach der wieder gesperrt wird. */
+    var lockOn by mutableStateOf(sp.getBoolean("lock_on", false)); private set
+    var lockTimeout by mutableStateOf(sp.getInt("lock_timeout", 60)); private set
+    fun changeLock(on: Boolean = lockOn, timeout: Int = lockTimeout) { lockOn = on; lockTimeout = timeout; sp.edit().putBoolean("lock_on", on).putInt("lock_timeout", timeout).apply() }
     var kcalGoal by mutableStateOf(sp.getInt("kcal_goal", 0)); private set
     fun changeKcalGoal(v: Int) { kcalGoal = v; sp.edit().putInt("kcal_goal", v).apply() }
 
