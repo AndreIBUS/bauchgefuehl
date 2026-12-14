@@ -90,3 +90,16 @@ class PznTest {
         assertEquals(null, pzn.fromScan("4006381333931"))                  // normales Lebensmittel
     }
 }
+
+class WaterTest {
+    @Test fun glassesAddAndRemove() {
+        val d = java.time.LocalDate.of(2026, 12, 14)
+        val a = de.bauchgefuehl.app.data.Water.changed(null, d, 250.0)!!
+        assertEquals("water-2026-12-14", a.id); assertEquals("Getränk", a.meal); assertEquals(250.0, a.items.single().g, 0.01)
+        val b = de.bauchgefuehl.app.data.Water.changed(a, d, 250.0)!!
+        assertEquals(500.0, b.items.single().g, 0.01); assertEquals(a.ts, b.ts)
+        assertEquals(null, de.bauchgefuehl.app.data.Water.changed(a, d, -250.0))
+        assertEquals(0.0, b.kcal, 0.01); assertEquals(0.0, b.fat!!, 0.01)
+        assertEquals(500.0, de.bauchgefuehl.app.logic.Intake.day(listOf(b)).drinksMl, 0.01)
+    }
+}

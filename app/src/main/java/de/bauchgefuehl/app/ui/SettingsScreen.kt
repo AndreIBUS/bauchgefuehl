@@ -113,6 +113,17 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
             }
         }
 
+        SectionCard("Getränke") {
+            Label("Trinkziel pro Tag")
+            val goals = listOf(1500, 2000, 2500, 3000)
+            ChipsSingle(goals.map { "%.1f l".format(java.util.Locale.GERMANY, it / 1000.0) }, "%.1f l".format(java.util.Locale.GERMANY, prefs.waterGoal / 1000.0)) { v ->
+                prefs.changeWater(goal = goals.first { "%.1f l".format(java.util.Locale.GERMANY, it / 1000.0) == v }) }
+            Label("Glasgröße")
+            val glasses = listOf(200, 250, 300, 500)
+            ChipsSingle(glasses.map { "$it ml" }, "${prefs.glassMl} ml") { v -> prefs.changeWater(glass = v.removeSuffix(" ml").toInt()) }
+            Muted("Mitgezählt werden Wasser aus dem Tracker und alle Einträge vom Typ „Getränk“ (Kaffee, Tee, Saft …).")
+        }
+
         SectionCard("Darstellung") {
             val opts = linkedMapOf("system" to "Automatisch (wie Gerät)", "light" to "Hell", "dark" to "Dunkel")
             ChipsSingle(opts.values.toList(), opts[prefs.theme] ?: "Automatisch (wie Gerät)") { v -> prefs.changeTheme(opts.entries.first { it.value == v }.key) }

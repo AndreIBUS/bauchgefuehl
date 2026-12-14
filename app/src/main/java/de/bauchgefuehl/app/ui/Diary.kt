@@ -37,7 +37,8 @@ fun LocalDate.long(): String = format(DateTimeFormatter.ofPattern("EEEE, d. MMMM
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgefuehl.app.Updater.Release? = null, onSkipUpdate: () -> Unit = {}, profile: Profile = Profile(),
-                onCalm: (Stool, Int) -> Unit = { _, _ -> }, onEdit: (Edit) -> Unit) {
+                onCalm: (Stool, Int) -> Unit = { _, _ -> }, waterGoal: Int = 2000, glassMl: Int = 250,
+                onWater: (LocalDate, Double) -> Unit = { _, _ -> }, onEdit: (Edit) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     CalmTimer.load(ctx)
     val calm = CalmTimer.state.value
@@ -81,6 +82,9 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
         }
         val meals = list.filterIsInstance<Meal>()
         if (meals.isNotEmpty() || hd?.kcalTotal != null) item { DaySummary(meals, entries, hd, profile, day == today) }
+        item { WaterCard(meals, Water.ml(entries, day), waterGoal, glassMl, { onWater(day, it) }) {
+            onEdit(Edit.M(Meal(ts = if (day == today) System.currentTimeMillis() else day.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), meal = "Getränk", items = emptyList(), tags = emptyList())))
+        } }
         if (list.isEmpty()) item {
             Muted("Noch nichts eingetragen. Fang mit der nächsten Mahlzeit an.", Modifier.padding(24.dp))
         }
@@ -162,7 +166,6 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
             if (it.caffeineMg >= 1) "Koffein ca. ${it.caffeineMg.roundToInt()} mg" + if (it.caffeineMg > 400) " (über 400 mg)" else "" else null,
             if (it.alcoholG > 0) "Alkohol ca. ${it.alcoholG.roundToInt()} g (" + it.alcoholBy.entries.joinToString(", ") { (k, v) -> "${k.label} ${v.roundToInt()} g" } + ")" else null,
             if (it.sweetener.isNotEmpty()) "Süßstoff: ${it.sweetener.joinToString(", ")}" else null,
-            if (it.drinksMl > 0) "Getränke ${(it.drinksMl / 1000).let { l -> "%.1f".format(DE, l) }} l" else null,
         )
         if (extra.isNotEmpty()) Muted(extra.joinToString(" · "), Modifier.padding(top = 2.dp))
         if (profile.enzymeOn) {
@@ -197,6 +200,69 @@ private fun CalmCard(r: CalmTimer.Running, stool: Stool?, onCalm: (Stool, Int) -
                 else { if (r.stoolId != null) CalmTimer.start(ctx, r.start); onEdit(Edit.S(null)) }
             }) { Text(if (stool != null) "Jetzt ist Ruhe" else "Eintrag fertigstellen") }
             OutlinedButton(onClick = { CalmTimer.clear(ctx) }) { Text("Verwerfen") }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WaterCard(meals: List<Meal>, water: Double, goal: Int, glass: Int, onWater: (Double) -> Unit, onOther: () -> Unit) {
+    val total = meals.filter { it.meal == "Getränk" }.sumOf { m -> m.items.sumOf { it.g } }
+    val other = total - water
+    val n = (goal + glass - 1) / glass
+    val full = (total / glass).toInt()
+    val l = { ml: Double -> "%.2f".format(DE, ml / 1000).trimEnd('0').trimEnd(',').let { if (it.contains(',')) it else "$it,0" } }
+    SectionCard("Getränke") {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("${l(total)} l", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("  von ${l(goal.toDouble())} l", fontSize = 15.sp, modifier = Modifier.padding(bottom = 3.dp))
+            Spacer(Modifier.weight(1f))
+            if (total >= goal) Text("Ziel erreicht", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = WaterBlue)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
+            repeat(maxOf(n, full + 1)) { i ->
+                val fill = ((total - i * glass) / glass).coerceIn(0.0, 1.0).toFloat()
+                // Wie bei Lifesum: nächstes leeres Glas füllt, letztes volles leert (nur Wasser)
+                val action: (() -> Unit)? = when {
+                    i == full && fill < 1f -> { { onWater(glass.toDouble()) } }
+                    i == full - 1 && water >= glass -> { { onWater(-glass.toDouble()) } }
+                    else -> null
+                }
+                WaterGlass(fill, i == full, action)
+            }
+        }
+        val parts = listOfNotNull("Wasser ${l(water)} l", other.takeIf { it > 0 }?.let { "andere Getränke ${l(it)} l" }, "1 Glas = $glass ml")
+        Muted(parts.joinToString(" · "), Modifier.padding(top = 6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            FilledTonalButton(onClick = { onWater(glass.toDouble()) }) { Text("+ Glas Wasser") }
+            if (water > 0) OutlinedButton(onClick = { onWater(-minOf(glass.toDouble(), water)) }) { Text("−") }
+            TextButton(onClick = onOther) { Text("Anderes Getränk") }
+        }
+    }
+}
+
+private val WaterBlue = Color(0xFF3B8FD9)
+
+@Composable
+private fun WaterGlass(fill: Float, next: Boolean, onClick: (() -> Unit)?) {
+    val line = if (next) WaterBlue else MaterialTheme.colorScheme.outline
+    androidx.compose.foundation.Canvas(
+        Modifier.size(width = 30.dp, height = 40.dp).let { if (onClick != null) it.clickable(onClick = onClick) else it }
+    ) {
+        val w = size.width; val h = size.height; val inset = w * 0.16f
+        fun x(y: Float, left: Boolean) = if (left) inset * (y / h) else w - inset * (y / h)
+        // Glas schmaler nach unten: oben volle Breite, unten um inset eingezogen
+        val path = androidx.compose.ui.graphics.Path().apply { moveTo(0f, 0f); lineTo(inset, h); lineTo(w - inset, h); lineTo(w, 0f); close() }
+        if (fill > 0f) {
+            val top = h * (1f - fill * 0.88f)
+            val water = androidx.compose.ui.graphics.Path().apply { moveTo(x(top, true), top); lineTo(inset, h); lineTo(w - inset, h); lineTo(x(top, false), top); close() }
+            drawPath(water, WaterBlue.copy(alpha = 0.85f))
+        }
+        drawPath(path, line, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        if (next && fill == 0f) {
+            val c = androidx.compose.ui.geometry.Offset(w / 2, h * 0.55f); val r = w * 0.16f
+            drawLine(WaterBlue, c.copy(x = c.x - r), c.copy(x = c.x + r), 2.dp.toPx())
+            drawLine(WaterBlue, c.copy(y = c.y - r), c.copy(y = c.y + r), 2.dp.toPx())
         }
     }
 }

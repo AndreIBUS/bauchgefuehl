@@ -38,6 +38,17 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     val badShare: Double? = if (stools.isEmpty()) null else stools.count { it.bad }.toDouble() / stools.size
     val avgBristol: Double? = if (stools.isEmpty()) null else stools.map { it.bristol }.average()
     val dist = (1..7).map { b -> stools.count { it.bristol == b } }
+    /** Getrunken pro Tag (ml), nur Tage mit Getränke-Einträgen. */
+    val drinksByDay: Map<java.time.LocalDate, Double> = meals.filter { it.meal == "Getränk" }.groupBy { it.ts.localDate() }
+        .mapValues { (_, ms) -> ms.sumOf { m -> m.items.sumOf { it.g } } }
+    val avgDrinks: Double? = drinksByDay.values.takeIf { it.size >= 3 }?.average()
+    /** Getrunken am Vortag von hartem Stuhl (Bristol 1–2) vs. sonst. */
+    val drinksBeforeHard: Pair<Double, Double>? = run {
+        if (drinksByDay.size < 5) return@run null
+        val hardDays = stools.filter { it.bristol <= 2 }.map { it.ts.localDate() }.toSet()
+        val (a, b) = drinksByDay.entries.partition { (d, _) -> d.plusDays(1) in hardDays || d in hardDays }
+        if (a.size < 2 || b.size < 2) null else a.map { it.value }.average() to b.map { it.value }.average()
+    }
     /** Zeit bis wieder Ruhe im Bauch (Min.): im Schnitt sowie nach dringendem vs. normalem Drang. */
     val avgDuration: Double? = entries.filterIsInstance<Stool>().mapNotNull { it.duration }.takeIf { it.size >= 2 }?.average()
     val calmUrgent: Double? = entries.filterIsInstance<Stool>().filter { it.urgency >= 7 }.mapNotNull { it.duration }.takeIf { it.size >= 2 }?.average()
@@ -191,6 +202,8 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         sb.appendLine("Bristol-Verteilung: " + dist.mapIndexed { i, n -> "Typ ${i + 1}: $n" }.joinToString(", "))
         sb.appendLine("Auffällig (Bristol 1–2/6–7 oder Schmerz ≥5): ${pct(badShare)}")
         stools.count { "blut" in it.flags }.takeIf { it > 0 }?.let { sb.appendLine("Blut im Stuhl notiert: $it-mal") }
+        avgDrinks?.let { sb.appendLine("Getrunken im Schnitt: ${(it / 1000).de()} l pro Tag (${drinksByDay.size} Tage erfasst)") }
+        drinksBeforeHard?.let { (h, o) -> sb.appendLine("Vor/an Tagen mit hartem Stuhl (Typ 1–2): ${(h / 1000).de()} l, sonst ${(o / 1000).de()} l") }
         avgDuration?.let { sb.appendLine("Bis wieder Ruhe im Bauch: im Schnitt ${it.roundToInt()} Min.") }
         if (calmUrgent != null || calmNormal != null) sb.appendLine("Bis wieder Ruhe im Bauch: nach starkem Drang ${calmUrgent?.let { "${it.roundToInt()} Min." } ?: "–"}, sonst ${calmNormal?.let { "${it.roundToInt()} Min." } ?: "–"}")
         Intake.day(meals).let { d -> if (dayCount > 0 && (d.caffeineMg > 0 || d.alcoholG > 0)) sb.appendLine("Im Schnitt pro Tag: Koffein ${(d.caffeineMg / dayCount).roundToInt()} mg, Alkohol ${(d.alcoholG / dayCount).de()} g" + if (d.sweetener.isNotEmpty()) ", Süßstoff ${d.sweetener.size}-mal insgesamt" else "") }

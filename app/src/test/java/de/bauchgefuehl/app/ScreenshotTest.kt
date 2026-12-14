@@ -41,6 +41,9 @@ class ScreenshotTest {
             repo.save(Mood(ts = b + 7 * H + 30 * 60000, stress = 3 + (d * 7) % 7, mood = 6, sleepQ = 4 + d % 5, sleepH = 6.0 + (d % 3)))
             repo.save(Stool(ts = b + 9 * H, bristol = if ((d + 1) % 3 == 0) 6 else 4, urgency = 3, pain = if ((d + 1) % 3 == 0) 5 else 1, bloating = 3, flags = emptyList()))
             if (d == 0) repo.save(Med(ts = b + 10 * H, name = "Buscopan", dose = "10 mg", kind = "bei Bedarf"))
+            val day = java.time.Instant.ofEpochMilli(b).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            de.bauchgefuehl.app.data.Water.changed(null, day, 750.0 + 250.0 * (d % 4))?.let { repo.save(it) }
+            repo.save(Meal(ts = b + 15 * H, meal = "Getränk", items = listOf(Item("Kaffee", 2.0, 200.0, 0.0)), tags = listOf("kaffee")))
         }
     }
 
@@ -51,6 +54,8 @@ class ScreenshotTest {
         rule.setContent { BauchTheme(prefs.theme) { App(repo, prefs, mutableStateOf(false)) } }
         rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/1-tagebuch.png")
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("+ Glas Wasser")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/1b-getraenke.png")
         rule.onNodeWithText("Auswertung").performClick(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/2-auswertung.png")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Pangrol 40000: Dosis-Abgleich")); rule.waitForIdle()
