@@ -183,13 +183,25 @@ object K {
         "weizen" to Regex("weizen|roggen|gerste|dinkel|grünkern", RegexOption.IGNORE_CASE),
         "laktose" to Regex("laktose|lactose|milchzucker|vollmilch|magermilch|milchpulver|molke|sahne|joghurt|quark", RegexOption.IGNORE_CASE),
         "fruktose" to Regex("fruktose|fructose|agave|honig|fruchtsüße|glukose-fruktose|glucose-fructose|apfel|birne", RegexOption.IGNORE_CASE),
-        "polyole" to Regex("sorbit|mannit|xylit|maltit|isomalt|erythrit|e ?420|e ?421|e ?965|e ?953|e ?967", RegexOption.IGNORE_CASE),
+        "polyole" to Regex("sorbit|mannit|xylit|maltit|isomalt|erythrit|lactit|\\be\\s?-?(420|421|953|965|966|967|968)\\b", RegexOption.IGNORE_CASE),
         "gos" to Regex("erbse|bohne|linse|kichererbse|soja(?!lecithin)", RegexOption.IGNORE_CASE),
         "scharf" to Regex("chili|cayenne|jalape|scharf", RegexOption.IGNORE_CASE),
         "kaffee" to Regex("koffein|coffein|kaffee", RegexOption.IGNORE_CASE),
         "alkohol" to Regex("alkohol|wein|rum|likör", RegexOption.IGNORE_CASE),
-        "suessstoff" to Regex("sucralose|aspartam|acesulfam|saccharin|cyclamat|stevia|steviol", RegexOption.IGNORE_CASE),
+        "suessstoff" to Regex("sucralose|aspartam|acesulfam|saccharin|cyclamat|stevia|steviol|neotam|advantam|thaumatin|neohesperidin|süßungsmittel|süssungsmittel|sweetener|\\be\\s?-?(950|951|952|954|955|957|959|960|961|962|969)\\b", RegexOption.IGNORE_CASE),
     )
+    /** Süßstoffe und Zuckeralkohole (Polyole) mit E-Nummer, wie sie in Zutatenlisten stehen. */
+    val SWEETENERS: List<Pair<String, Regex>> = listOf(
+        "Acesulfam K" to "acesulfam|\\be\\s?-?950\\b", "Aspartam" to "aspartam(?!-acesulfam)|\\be\\s?-?951\\b", "Cyclamat" to "cyclamat|\\be\\s?-?952\\b",
+        "Saccharin" to "saccharin|\\be\\s?-?954\\b", "Sucralose" to "sucralos|\\be\\s?-?955\\b", "Thaumatin" to "thaumatin|\\be\\s?-?957\\b",
+        "Neohesperidin" to "neohesperidin|\\be\\s?-?959\\b", "Stevia" to "stevia|steviol|\\be\\s?-?960\\b", "Neotam" to "neotam|\\be\\s?-?961\\b",
+        "Aspartam-Acesulfam" to "aspartam-acesulfam|\\be\\s?-?962\\b", "Advantam" to "advantam|\\be\\s?-?969\\b",
+        "Sorbit" to "sorbit|\\be\\s?-?420\\b", "Mannit" to "mannit|\\be\\s?-?421\\b", "Isomalt" to "isomalt|\\be\\s?-?953\\b", "Maltit" to "maltit|\\be\\s?-?965\\b",
+        "Lactit" to "lactit|\\be\\s?-?966\\b", "Xylit" to "xylit|\\be\\s?-?967\\b", "Erythrit" to "erythrit|\\be\\s?-?968\\b",
+    ).map { (n, r) -> n to Regex(r, RegexOption.IGNORE_CASE) }
+    val POLYOLS = setOf("Sorbit", "Mannit", "Isomalt", "Maltit", "Lactit", "Xylit", "Erythrit")
+    fun sweetenersIn(t: String?): List<String> = if (t.isNullOrBlank()) emptyList() else SWEETENERS.filter { it.second.containsMatchIn(t) }.map { it.first }
+
     fun tagsFromText(t: String?): List<String> = if (t.isNullOrBlank()) emptyList() else KW.filter { it.value.containsMatchIn(t) }.keys.toList()
 
     val BRISTOL = listOf(

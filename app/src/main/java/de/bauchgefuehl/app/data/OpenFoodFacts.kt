@@ -12,7 +12,7 @@ object OpenFoodFacts {
     data class Product(val code: String, val name: String, val brand: String, val kcal100: Double, val portion: Double, val fat100: Double?,
                        val ingredients: String, val tags: List<String>, val carb100: Double? = null, val sugar100: Double? = null,
                        val protein100: Double? = null, val store: String = "") {
-        fun item(g: Double = portion) = Item(name, kcal100, g, fat100, carb100, sugar100, protein100)
+        fun item(g: Double = portion) = Item(name, kcal100, g, fat100, carb100, sugar100, protein100, K.sweetenersIn(ingredients))
     }
 
     private val UA = "Bauchgefuehl-Android/${de.bauchgefuehl.app.BuildConfig.VERSION_NAME} (open source IBS diary)"

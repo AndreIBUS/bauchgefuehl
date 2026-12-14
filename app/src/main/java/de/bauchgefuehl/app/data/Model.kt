@@ -5,7 +5,9 @@ import org.json.JSONObject
 import java.util.UUID
 
 data class Item(val name: String, val kcal100: Double, val g: Double, val fat100: Double? = null,
-                val carb100: Double? = null, val sugar100: Double? = null, val protein100: Double? = null) {
+                val carb100: Double? = null, val sugar100: Double? = null, val protein100: Double? = null,
+                /** Süßstoffe/Zuckeralkohole laut Zutatenliste, z. B. Aspartam, Sorbit. */
+                val sweet: List<String> = emptyList()) {
     val kcal get() = kcal100 * g / 100
     val fat get() = fat100?.let { it * g / 100 }
     val carb get() = carb100?.let { it * g / 100 }
@@ -30,7 +32,8 @@ data class Dish(val id: String = newId(), val name: String, val items: List<Item
     fun asItem(): Item {
         val g = grams.takeIf { it > 0 } ?: 100.0
         fun per100(f: (Item) -> Double?) = items.sumOrNull(f)?.let { it / g * 100 }
-        return Item(name, items.sumOf { it.kcal } / g * 100, g, per100 { it.fat }, per100 { it.carb }, per100 { it.sugar }, per100 { it.protein })
+        return Item(name, items.sumOf { it.kcal } / g * 100, g, per100 { it.fat }, per100 { it.carb }, per100 { it.sugar }, per100 { it.protein },
+            items.flatMap { it.sweet }.distinct())
     }
 }
 
@@ -121,9 +124,10 @@ object Codec {
     private fun arr(l: List<String>) = JSONArray(l)
 
     fun item(it: JSONObject) = Item(it.s("name"), it.optDouble("kcal100", 0.0), it.optDouble("g", 0.0), it.dOrNull("fat100"),
-        it.dOrNull("carb100"), it.dOrNull("sugar100"), it.dOrNull("protein100"))
+        it.dOrNull("carb100"), it.dOrNull("sugar100"), it.dOrNull("protein100"), it.strs("sweet"))
     fun itemJson(it: Item): JSONObject = JSONObject().put("name", it.name).put("kcal100", it.kcal100).put("g", it.g).put("fat100", it.fat100 ?: JSONObject.NULL).apply {
         it.carb100?.let { v -> put("carb100", v) }; it.sugar100?.let { v -> put("sugar100", v) }; it.protein100?.let { v -> put("protein100", v) }
+        if (it.sweet.isNotEmpty()) put("sweet", arr(it.sweet))
     }
 
     fun parseDish(o: JSONObject): Dish? = runCatching {

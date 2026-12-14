@@ -147,3 +147,16 @@ class DishMacroTest {
         assertTrue("kalt" in de.bauchgefuehl.app.data.K.TAGS && "eis" in de.bauchgefuehl.app.data.K.TAGS)
     }
 }
+
+class SweetenerTest {
+    @Test fun findsTypesAndENumbers() {
+        val k = de.bauchgefuehl.app.data.K
+        val freeway = "Wasser, Kohlensäure, Farbstoff Zuckerkulör, Säuerungsmittel Phosphorsäure, Süßungsmittel (Natriumcyclamat, Acesulfam K, Aspartam), Aroma, Koffein"
+        assertEquals(listOf("Acesulfam K", "Aspartam", "Cyclamat"), k.sweetenersIn(freeway).sorted())
+        assertTrue("suessstoff" in k.tagsFromText(freeway))
+        assertEquals(setOf("Saccharin", "Sucralose", "Sorbit"), k.sweetenersIn("Süßungsmittel: E 955, E954; Feuchthaltemittel E420").toSet())
+        assertTrue(k.sweetenersIn("Energie 950 kJ, Fett 3 g").isEmpty())
+        val i = Item("Cola Zero", 0.0, 330.0, 0.0, sweet = listOf("Aspartam", "Acesulfam K"))
+        assertEquals(listOf("Cola Zero (Aspartam, Acesulfam K)"), de.bauchgefuehl.app.logic.Intake.day(listOf(Meal(ts = 1L, meal = "Getränk", items = listOf(i), tags = emptyList()))).sweetener)
+    }
+}

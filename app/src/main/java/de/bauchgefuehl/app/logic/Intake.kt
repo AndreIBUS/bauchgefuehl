@@ -44,13 +44,16 @@ object Intake {
         return kind to i.g * vol / 100 * 0.789
     }
 
-    fun sweetened(i: Item, mealTags: List<String>) = SWEETENER.containsMatchIn(i.name)
+    fun sweetened(i: Item) = i.sweet.isNotEmpty() || SWEETENER.containsMatchIn(i.name)
+
+    /** „Cola Zero (Aspartam, Acesulfam K)“ – Arten laut Zutatenliste, sonst nur der Name. */
+    fun sweetLabel(i: Item) = i.name + if (i.sweet.isNotEmpty()) " (${i.sweet.joinToString(", ")})" else ""
 
     fun day(meals: List<Meal>): Day {
         val items = meals.flatMap { m -> m.items.map { m to it } }
         val alc = items.mapNotNull { (_, i) -> alcohol(i) }.filter { it.second > 0 }
-        val sweet = items.filter { (m, i) -> sweetened(i, m.tags) }.map { it.second.name } +
-            meals.filter { "suessstoff" in it.tags && it.items.none { i -> SWEETENER.containsMatchIn(i.name) } }.map { it.items.firstOrNull()?.name ?: it.meal }
+        val sweet = items.filter { (_, i) -> sweetened(i) }.map { sweetLabel(it.second) } +
+            meals.filter { "suessstoff" in it.tags && it.items.none(::sweetened) }.map { it.items.firstOrNull()?.name ?: it.meal }
         return Day(items.sumOf { caffeine(it.second) }, alc.sumOf { it.second }, alc.groupBy({ it.first }, { it.second }).mapValues { it.value.sum() },
             sweet.distinct(), meals.filter { it.meal == "Getränk" }.sumOf { m -> m.items.sumOf { it.g } })
     }

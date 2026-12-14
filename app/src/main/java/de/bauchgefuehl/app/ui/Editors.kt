@@ -108,11 +108,12 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         busy = true; info = "Verpackung wird gelesen …"
         runCatching { LabelReader.read(ctx, uri) }.onSuccess { l ->
             tags = tags + l.tags
-            if (l.kcal100 != null || l.fat100 != null) items += Item(q.trim().ifBlank { "Produkt (Foto)" }, l.kcal100 ?: 0.0, 100.0, l.fat100, l.carb100, l.sugar100, l.protein100)
+            if (l.kcal100 != null || l.fat100 != null) items += Item(q.trim().ifBlank { "Produkt (Foto)" }, l.kcal100 ?: 0.0, 100.0, l.fat100, l.carb100, l.sugar100, l.protein100, l.sweet)
             info = when {
                 l.text.isBlank() -> "Keine Schrift erkannt. Näher ran und scharf stellen."
                 else -> listOfNotNull(
                     if (l.tags.isEmpty()) "Keine bekannten Auslöser gefunden." else "Erkannt: " + l.tags.joinToString(", ") { K.TAGS[it] ?: it } + ".",
+                    l.sweet.takeIf { it.isNotEmpty() }?.let { "Süßungsmittel: ${it.joinToString(", ")}." },
                     if (l.kcal100 != null || l.fat100 != null) "Nährwerte pro 100 g übernommen – Name und Menge bitte anpassen." else null,
                     l.ingredients?.let { "Zutaten: ${it.take(200)}" })
                     .joinToString(" ")
