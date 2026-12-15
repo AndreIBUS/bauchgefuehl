@@ -30,6 +30,18 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     val meds = entries.filterIsInstance<Med>()
 
     private fun win(ts: Long, a: Long, b: Long) = stools.filter { it.ts in (ts + a)..(ts + b) }
+    /** Wie [win], aber ohne Stuhlgänge an Infekt-/Fiebertagen. */
+    private fun winHealthy(ts: Long, a: Long, b: Long) = win(ts, a, b).filter { it.ts.localDate() !in sickDays }
+
+    /** Tage mit Infekt oder Fieber und der Tag danach: Durchfall dort kommt meist vom Infekt, nicht vom Essen. */
+    val sickDays: Set<LocalDate> by lazy { entries.filterIsInstance<Mood>().filter { it.sick }.flatMap { m -> m.ts.localDate().let { listOf(it, it.plusDays(1)) } }.toSet() }
+    /** Mahlzeiten außerhalb von Infekt-Tagen; Grundlage der Auslöser- und Enzym-Auswertung. */
+    private val healthyMeals by lazy { meals.filter { it.ts.localDate() !in sickDays } }
+    val sickMealsSkipped get() = meals.size - healthyMeals.size
+
+    /** Zyklus (Periode) und Beschwerden je Zyklusphase. */
+    val cycle by lazy { Cycle(entries) }
+    val cycleStats by lazy { cycle.stats(this) }
     private fun rate(ws: List<List<Stool>>) = Rate(ws.sumOf { it.size }, ws.sumOf { w -> w.count { it.bad } })
 
     val firstTs = entries.minOfOrNull { it.ts }
@@ -54,12 +66,12 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     val calmUrgent: Double? = entries.filterIsInstance<Stool>().filter { it.urgency >= 7 }.mapNotNull { it.duration }.takeIf { it.size >= 2 }?.average()
     val calmNormal: Double? = entries.filterIsInstance<Stool>().filter { it.urgency < 7 }.mapNotNull { it.duration }.takeIf { it.size >= 2 }?.average()
 
-    val triggers: List<TriggerRow> = K.TAGS.keys.map { t ->
-        val w = meals.filter { t in it.tags }; val wo = meals.filter { t !in it.tags }
-        TriggerRow(t, w.size, rate(w.map { win(it.ts, 6 * H, 48 * H) }), rate(wo.map { win(it.ts, 6 * H, 48 * H) }))
-    }.filter { it.meals >= 3 && it.with.n > 0 }.sortedByDescending { (it.with.r ?: 0.0) - (it.without.r ?: 0.0) }
+    val triggers: List<TriggerRow> by lazy { K.TAGS.keys.map { t ->
+        val w = healthyMeals.filter { t in it.tags }; val wo = healthyMeals.filter { t !in it.tags }
+        TriggerRow(t, w.size, rate(w.map { winHealthy(it.ts, 6 * H, 48 * H) }), rate(wo.map { winHealthy(it.ts, 6 * H, 48 * H) }))
+    }.filter { it.meals >= 3 && it.with.n > 0 }.sortedByDescending { (it.with.r ?: 0.0) - (it.without.r ?: 0.0) } }
 
-    val topTrigger = triggers.firstOrNull { it.hot }
+    val topTrigger by lazy { triggers.firstOrNull { it.hot } }
 
     /** Vertiefte Auswertung von Befinden und Sorgen. */
     val mind by lazy { Mind(this) }
@@ -132,7 +144,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     val enzyme: EnzymeStats? by lazy {
         if (!profile.enzymeOn) return@lazy null
         val enz = meds.filter { it.mealId != null && it.units != null }.associateBy { it.mealId }
-        val fatMeals = meals.filter { (it.fat ?: 0.0) >= 1 }
+        val fatMeals = healthyMeals.filter { (it.fat ?: 0.0) >= 1 }
         val pairs = fatMeals.mapNotNull { m -> enz[m.id]?.let { m to it } }
         val withRec = pairs.filter { (it.second.recUnits ?: 0) > 0 }
         val under = withRec.filter { it.second.units!! < it.second.recUnits!! * 0.9 }
@@ -140,7 +152,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         val ok = withRec - under.toSet()
         val missed = fatMeals.filter { enz[it.id] == null || enz[it.id]!!.units == 0L }
         val underAll = under.map { it.first } + missed
-        fun w(m: Meal) = win(m.ts, 2 * H, 24 * H)
+        fun w(m: Meal) = winHealthy(m.ts, 2 * H, 24 * H)
         EnzymeStats(fatMeals.size, pairs.size, under.size, over.size,
             withRec.takeIf { it.isNotEmpty() }?.map { it.second.units!!.toDouble() / it.second.recUnits!! }?.average(),
             rate(underAll.map(::w)), rate(ok.map { w(it.first) }),
@@ -171,7 +183,9 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         if ("ced" in p.fam || "zoel" in p.fam) out += 1 to "Chronisch-entzündliche Darmerkrankung oder Zöliakie in der Familie erhöht das eigene Risiko. Gezielt testen lassen."
         if ("zoel" !in p.done && "zoeliakie" !in p.dx) out += 1 to "Die Leitlinie empfiehlt, eine Zöliakie per Bluttest auszuschließen (vor einer glutenfreien Ernährung)."
         if (p.sub in listOf("D", "M") && "calpro" !in p.done) out += 1 to "Bei Durchfall-betontem Reizdarm wird Calprotectin im Stuhl empfohlen, um eine Darmentzündung auszuschließen."
-        if (p.sex == "w" && "endo" !in p.dx && moods.any { "periode" in it.flags }) out += 0 to "Hängen die Beschwerden mit dem Zyklus zusammen, kann eine gynäkologische Abklärung (z. B. Endometriose) sinnvoll sein."
+        cycle.avgCramps?.takeIf { it >= 7 && "endo" !in p.dx }?.let { out += 1 to "Starke Regelschmerzen (im Schnitt ${it.de()}/10). Zusammen mit Darmbeschwerden rund um die Periode kann eine Endometriose dahinterstecken. Gynäkologisch abklären lassen." }
+        if (p.sex == "w" && "endo" !in p.dx && (cycle.hasData) && cycle.worseAround(cycleStats)) out += 1 to "Deine Darmbeschwerden sind rund um die Periode deutlich stärker. Das ist bei Reizdarm häufig, kann aber auch auf eine Endometriose hinweisen. Gynäkologisch ansprechen."
+        else if (p.sex == "w" && "endo" !in p.dx && (cycle.hasData || moods.any { "periode" in it.flags })) out += 0 to "Hängen die Beschwerden mit dem Zyklus zusammen, kann eine gynäkologische Abklärung (z. B. Endometriose) sinnvoll sein."
         if ("galle" in p.dx) out += 0 to "Nach Gallenblasen-Entfernung kann Durchfall durch Gallensäuren entstehen. Das ist gut behandelbar."
         if ("schilddruese" in p.dx) out += 0 to "Schilddrüsenwerte regelmäßig prüfen, sie beeinflussen die Verdauung."
         if ("diabetes" in p.dx) out += 0 to "Diabetes kann die Darmnerven und die Verdauung beeinflussen."
@@ -219,6 +233,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         if (calmUrgent != null || calmNormal != null) sb.appendLine("Bis wieder Ruhe im Bauch: nach starkem Drang ${calmUrgent?.let { "${it.roundToInt()} Min." } ?: "–"}, sonst ${calmNormal?.let { "${it.roundToInt()} Min." } ?: "–"}")
         Intake.day(meals).let { d -> if (dayCount > 0 && (d.caffeineMg > 0 || d.alcoholG > 0)) sb.appendLine("Im Schnitt pro Tag: Koffein ${(d.caffeineMg / dayCount).roundToInt()} mg, Alkohol ${(d.alcoholG / dayCount).de()} g" + if (d.sweetener.isNotEmpty()) ", Süßstoff ${d.sweetener.size}-mal insgesamt" else "") }
         if (meds.isNotEmpty()) sb.appendLine("Eingetragene Einnahmen: " + meds.groupBy { it.name.lowercase() }.values.joinToString(", ") { "${it.first().name} (${it.size}x)" })
+        if (sickDays.isNotEmpty()) sb.appendLine("Infekt/Fieber an ${moods.filter { it.sick }.map { it.ts.localDate() }.distinct().size} Tagen notiert" + moods.mapNotNull { it.temp }.maxOrNull()?.let { ", höchste Temperatur ${it.de()} °C" }.orEmpty() + "; diese Tage (und jeweils der Folgetag) zählen nicht zur Auslöser-Suche.")
         sb.appendLine("Mögliche Auslöser (auffällige Stuhlgänge 6–48 h danach, mit vs. ohne):")
         if (triggers.isEmpty()) sb.appendLine("  zu wenige Daten")
         triggers.take(6).forEach { sb.appendLine("  ${K.TAGS[it.tag]}: ${pct(it.with.r)} vs. ${pct(it.without.r)} (${it.meals} Mahlzeiten)") }
@@ -232,6 +247,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             o.avgAnx?.let { sb.appendLine("Sorge, ob/wo eine Toilette erreichbar ist: im Schnitt ${it.de()}/10" + (o.visits3hAnx?.let { v -> ", in 3 h nach großer Sorge ${v.de()} Toilettengänge" } ?: "") + (o.visits3hCalm?.let { v -> " vs. ${v.de()} bei wenig Sorge" } ?: "")) }
         }
         mind.report().takeIf { it.isNotEmpty() }?.let { sb.appendLine(it) }
+        cycle.report(this).takeIf { it.isNotEmpty() }?.let { sb.appendLine(it) }
         if (life.isNotEmpty()) { sb.appendLine("Lebensstil und Medikamente:"); life.forEach { sb.appendLine("  ${it.label}: ${pct(it.rate.r)} (${it.n} ${it.unit})") } }
         sb.appendLine("Warnzeichen-Prüfung:"); redFlags().forEach { sb.appendLine("  - ${it.second}") }
         sb.append("Hinweis: Beobachtete Zusammenhänge, keine Diagnose.")
@@ -249,7 +265,8 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
                 is Meal -> { c[2] = "Mahlzeit"; c[3] = e.meal; c[4] = e.items.joinToString(", ") { "${it.name} ${it.g.roundToInt()}g" }; c[5] = e.kcal.roundToInt(); c[6] = e.tags.joinToString(", ") { K.TAGS[it] ?: it }; c[21] = e.ean; c[22] = e.note }
                 is Stool -> { c[2] = if (e.empty) "Toilettengang ohne Erfolg" else "Stuhlgang"; c[7] = e.bristol; c[8] = e.urgency; c[9] = e.pain; c[10] = e.bloating
                     c[18] = (e.flags + listOfNotNull(e.duration?.let { "ruhe nach ${it} min" })).joinToString(", "); c[22] = e.note }
-                is Mood -> { c[2] = "Befinden"; c[11] = e.stress; c[12] = e.mood; c[13] = e.sleepQ; c[14] = e.sleepH?.de(2); c[15] = e.steps; c[16] = e.hr; c[17] = e.weight?.de(1); c[18] = (e.flags + listOfNotNull(e.anx?.let { "sorge_toilette $it/10" })).joinToString(", "); c[22] = e.note }
+                is Mood -> { c[2] = "Befinden"; c[11] = e.stress; c[12] = e.mood; c[13] = e.sleepQ; c[14] = e.sleepH?.de(2); c[15] = e.steps; c[16] = e.hr; c[17] = e.weight?.de(1); c[18] = (e.flags + listOfNotNull(e.anx?.let { "sorge_toilette $it/10" }, e.temp?.let { "temperatur ${it.de()} °C" })).joinToString(", "); c[22] = e.note }
+                is Menses -> { c[2] = "Periode"; c[18] = listOfNotNull("bis ${e.end?.dmy() ?: "läuft"}", e.flow?.let { "stärke $it/3" }, e.cramps?.let { "regelschmerz $it/10" }, "health connect".takeIf { e.src == "hc" }).joinToString(", "); c[22] = e.note }
                 is Med -> { c[2] = "Medikament"; c[19] = e.name + if (e.pzn.isNotBlank()) " (PZN ${e.pzn})" else ""; c[20] = listOf(e.dose, e.kind).filter { it.isNotBlank() }.joinToString(", "); c[22] = e.note }
             }
             c

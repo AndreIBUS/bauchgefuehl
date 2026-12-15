@@ -43,7 +43,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
     LaunchedEffect(Unit) { granted = Health.granted(ctx) }
     fun sync() = scope.launch {
         syncing = true
-        runCatching { repo.saveDays(Health.sync(ctx)); prefs.markHealthSync(System.currentTimeMillis()) }.onFailure { toast("Health Connect: ${it.message}") }
+        runCatching { repo.saveDays(Health.sync(ctx)); repo.mergePeriods(Health.periods(ctx)); prefs.markHealthSync(System.currentTimeMillis()) }.onFailure { toast("Health Connect: ${it.message}") }
         syncing = false
     }
     val hcLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { g -> granted = g; if (g.isNotEmpty()) sync() }
@@ -84,7 +84,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
                 Health.needsUpdate(ctx) -> { Muted("Health Connect muss aktualisiert werden."); OpenStore(ctx) }
                 !Health.available(ctx) -> { Muted("Health Connect ist auf diesem Gerät nicht installiert."); OpenStore(ctx) }
                 granted.isEmpty() -> {
-                    Muted("Schritte, Schlaf, Ruhepuls, HRV und Gewicht automatisch übernehmen (Samsung Health, Fitbit, Google Fit u. a.). Nur lesend.")
+                    Muted("Schritte, Schlaf, Ruhepuls, HRV, Gewicht, Kalorien und Perioden automatisch übernehmen (Samsung Health, Fitbit, Google Fit, Zyklus-Apps u. a.). Nur lesend.")
                     Button(onClick = { hcLauncher.launch(Health.PERMISSIONS) }, modifier = Modifier.padding(top = 10.dp)) { Text("Verbinden") }
                 }
                 else -> {

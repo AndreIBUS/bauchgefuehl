@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.bauchgefuehl.app.data.*
+import de.bauchgefuehl.app.logic.Cycle
 import de.bauchgefuehl.app.logic.hm
 import de.bauchgefuehl.app.logic.localDate
 import java.time.LocalDate
@@ -29,6 +30,7 @@ sealed interface Edit {
     data class S(val e: Stool?) : Edit
     data class O(val e: Mood?) : Edit
     data class D(val e: Med?) : Edit
+    data class P(val e: Menses?) : Edit
 }
 
 private val DE = Locale.GERMANY
@@ -39,7 +41,8 @@ fun LocalDate.long(): String = format(DateTimeFormatter.ofPattern("EEEE, d. MMMM
 fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgefuehl.app.Updater.Release? = null, onSkipUpdate: () -> Unit = {}, profile: Profile = Profile(),
                 onCalm: (Stool, Int) -> Unit = { _, _ -> }, waterGoal: Int = 2000, glassMl: Int = 250, kcalGoal: Int = 0,
                 onWater: (LocalDate, Double) -> Unit = { _, _ -> }, repairCount: Int = 0, repairBusy: Boolean = false,
-                onRepair: () -> Unit = {}, onHideRepair: () -> Unit = {}, onEdit: (Edit) -> Unit) {
+                onRepair: () -> Unit = {}, onHideRepair: () -> Unit = {}, cycleWorse: Boolean = false,
+                onPeriodStart: () -> Unit = {}, onPeriodEnd: (Menses) -> Unit = {}, onEdit: (Edit) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     CalmTimer.load(ctx)
     val calm = CalmTimer.state.value
@@ -60,6 +63,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                 }
             }
         }
+        feverAlarm(entries)?.let { t -> item { FeverCard(t) } }
         if (calm != null) item { CalmCard(calm, entries.filterIsInstance<Stool>().firstOrNull { it.id == calm.stoolId }, onCalm, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -75,6 +79,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                     }
             }
         }
+        if (profile.sex == "w" || entries.any { it is Menses }) item { CycleCard(entries, cycleWorse, onPeriodStart, onPeriodEnd, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (day == today) "Heute" else day.long(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -118,9 +123,9 @@ fun Pill(t: String, hot: Boolean = false) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (Edit) -> Unit) {
-    val edit = when (e) { is Meal -> Edit.M(e); is Stool -> Edit.S(e); is Mood -> Edit.O(e); is Med -> Edit.D(e) }
+    val edit = when (e) { is Meal -> Edit.M(e); is Stool -> Edit.S(e); is Mood -> Edit.O(e); is Med -> Edit.D(e); is Menses -> Edit.P(e) }
     Row(Modifier.fillMaxWidth().clickable { onEdit(edit) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text(e.ts.hm(), fontWeight = FontWeight.SemiBold, modifier = Modifier.width(56.dp))
+        Text(if (e is Menses) "" else e.ts.hm(), fontWeight = FontWeight.SemiBold, modifier = Modifier.width(56.dp))
         if (e is Stool && !e.empty) BristolIcon(e.bristol, Modifier.size(34.dp, 22.dp).padding(end = 6.dp))
         Column(Modifier.weight(1f)) {
             when (e) {
@@ -151,7 +156,16 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Pill("Stimmung ${e.mood}"); e.sleepQ?.let { Pill("Schlaf $it/10") }; e.sleepH?.let { Pill("%.1f Std.".format(DE, it).replace(",0 ", " ")) }
                         e.anx?.let { Pill("Toilettensorge $it/10", hot = it >= 5) }
+                        e.temp?.let { Pill("%.1f °C".format(DE, it), hot = it >= 38) }
                         e.flags.forEach { Pill(K.OUTINGS[it] ?: K.OFLAGS[it] ?: it) }
+                    }
+                }
+                is Menses -> {
+                    Text("Periode", fontWeight = FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Pill(e.last?.let { "bis ${Cycle.fmt(it)}" } ?: "läuft")
+                        e.flow?.let { Pill(FLOW[it - 1]) }; e.cramps?.let { Pill("Regelschmerz $it/10", hot = it >= 7) }
+                        if (e.src == "hc") Pill("Health Connect")
                     }
                 }
                 is Med -> {
@@ -159,7 +173,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                     Text(listOf(e.dose, e.kind, e.pzn.takeIf { it.isNotBlank() }?.let { "PZN $it" } ?: "").filter { it.isNotBlank() }.joinToString(" · "), fontSize = 14.sp)
                 }
             }
-            val note = when (e) { is Stool -> e.note; is Mood -> e.note; is Med -> e.note; else -> "" }
+            val note = when (e) { is Stool -> e.note; is Mood -> e.note; is Med -> e.note; is Menses -> e.note; else -> "" }
             if (note.isNotBlank()) Muted(note)
         }
     }
@@ -359,6 +373,60 @@ private fun MealsCard(meals: List<Meal>, goal: Int?, onAdd: (String) -> Unit) {
                     Box(contentAlignment = Alignment.Center) { Text("+", fontSize = 22.sp, color = MaterialTheme.colorScheme.primary) }
                 }
             }
+        }
+    }
+}
+
+
+val FLOW = listOf("leicht", "mittel", "stark")
+
+/** Fieber in den letzten 3 Tagen zusammen mit Durchfall oder Blut: Warntext, sonst null. */
+fun feverAlarm(entries: List<Entry>, today: LocalDate = LocalDate.now()): String? {
+    val from = today.minusDays(2)
+    val recent = entries.filter { !it.ts.localDate().isBefore(from) && !it.ts.localDate().isAfter(today) }
+    val moods = recent.filterIsInstance<Mood>().filter { it.fever }
+    if (moods.isEmpty()) return null
+    val stools = recent.filterIsInstance<Stool>().filter { !it.empty }
+    val diarrhea = stools.any { it.bristol >= 6 }; val blood = stools.any { "blut" in it.flags }
+    if (!diarrhea && !blood) return null
+    val t = moods.mapNotNull { it.temp }.maxOrNull()
+    return "Fieber" + (t?.let { " (bis %.1f °C)".format(DE, it) } ?: "") + " zusammen mit " + listOfNotNull("Durchfall".takeIf { diarrhea }, "Blut im Stuhl".takeIf { blood }).joinToString(" und ") +
+        " passt nicht zum Reizdarm, sondern eher zu einer Infektion oder Entzündung. Bitte ärztlich abklären lassen – " +
+        "rasch bei hohem Fieber, starken Schmerzen, Blut im Stuhl oder Zeichen von Austrocknung (wenig Urin, Schwindel). Viel trinken."
+}
+
+@Composable
+private fun FeverCard(text: String) {
+    val ex = LocalExtra.current
+    SectionCard {
+        Text("⚠ Fieber und Darmbeschwerden", fontWeight = FontWeight.Bold, color = ex.warn, fontSize = 17.sp)
+        Text(text, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 4.dp))
+        Muted("Diese Tage zählen nicht zur Auslöser-Suche.", Modifier.padding(top = 4.dp))
+    }
+}
+
+@Composable
+private fun CycleCard(entries: List<Entry>, worse: Boolean, onStart: () -> Unit, onEnd: (Menses) -> Unit, onEdit: (Edit) -> Unit) {
+    val c = remember(entries) { Cycle(entries) }
+    val last = remember(entries) { entries.filterIsInstance<Menses>().maxByOrNull { it.ts } }
+    SectionCard("Zyklus") {
+        when {
+            !c.hasData -> Muted("Trage den Beginn deiner Periode ein. Dann zeigt die App den Zyklustag, wann die nächste Periode etwa kommt und ob dein Bauch rund um die Periode unruhiger ist.")
+            c.ongoing -> Text("Periode, Tag ${c.cycleDay}", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            else -> {
+                val d = c.daysToNext; val n = c.nextStart
+                Text("Zyklustag ${c.cycleDay ?: "–"}", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                if (d != null && n != null) Text("Nächste Periode etwa am ${Cycle.fmt(n)} (${Cycle.inDays(d)})" + if (!c.lengthKnown) " – geschätzt mit 28 Tagen" else "", fontSize = 15.sp)
+                if (d != null && d <= 3) Text(
+                    if (worse) "Erfahrungsgemäß sind die Tage rund um die Periode bei dir unruhiger für den Bauch. Plane Termine mit etwas Puffer."
+                    else "Achte in den nächsten Tagen darauf, ob sich dein Bauch verändert.",
+                    fontSize = 14.sp, lineHeight = 20.sp, color = if (worse) LocalExtra.current.warn else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (c.ongoing && last != null && last.end == null) Button(onClick = { onEnd(last) }) { Text("Periode beendet") }
+            else Button(onClick = onStart) { Text("Periode beginnt heute") }
+            TextButton(onClick = { onEdit(Edit.P(null)) }) { Text("Anderer Tag …") }
         }
     }
 }

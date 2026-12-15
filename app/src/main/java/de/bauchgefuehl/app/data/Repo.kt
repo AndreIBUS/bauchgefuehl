@@ -20,6 +20,23 @@ class Repo(ctx: Context) {
     suspend fun saveDish(d: Dish) = dao.put(EntryRow(d.id, "dish", d.ts, Codec.dishJson(d).toString()))
     suspend fun saveDays(d: List<HealthDay>) = dao.putDays(d)
 
+    /** Perioden aus Health Connect übernehmen, ohne selbst eingetragene oder bearbeitete zu überschreiben. */
+    suspend fun mergePeriods(hc: List<Menses>): Int {
+        val have = dao.entriesOnce().filter { it.type == "period" }.mapNotNull { Codec.parse(JSONObject(it.json)) as? Menses }
+        var n = 0
+        for (p in hc) {
+            val mine = have.filter { it.src != "hc" }
+            if (mine.any { it.id == p.id }) continue
+            val pEnd = p.last ?: p.start.plusDays(6)
+            if (mine.any { m -> !m.start.isAfter(pEnd) && !(m.last ?: m.start.plusDays(6)).isBefore(p.start) }) continue
+            if (have.any { it.id == p.id && it == p }) continue
+            // Ältere Übernahme derselben Periode mit anderem Beginn ersetzen.
+            have.filter { it.src == "hc" && it.id != p.id && !it.start.isAfter(pEnd) && !(it.last ?: it.start.plusDays(6)).isBefore(p.start) }.forEach { delete(it.id) }
+            save(p); n++
+        }
+        return n
+    }
+
     suspend fun exportJson(): String {
         val arr = JSONArray(dao.entriesOnce().map { JSONObject(it.json) })
         return JSONObject().put("app", "darmonie").put("v", 1).put("entries", arr).toString(1)

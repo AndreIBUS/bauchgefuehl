@@ -75,7 +75,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
         AutoBackup.catchUp(ctx)
         val since = System.currentTimeMillis() - prefs.lastHealthSync
         if (since > 60_000L && Health.available(ctx) && Health.granted(ctx).isNotEmpty())
-            runCatching { repo.saveDays(Health.sync(ctx, if (since > 24 * 3_600_000L) 90 else 10)); prefs.markHealthSync(System.currentTimeMillis()) }
+            runCatching { repo.saveDays(Health.sync(ctx, if (since > 24 * 3_600_000L) 90 else 10)); repo.mergePeriods(Health.periods(ctx)); prefs.markHealthSync(System.currentTimeMillis()) }
     }
 
     // Update-Prüfung bei jedem Öffnen (höchstens alle 15 Minuten, GitHub erlaubt 60 Anfragen pro Stunde)
@@ -99,6 +99,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
             is Edit.S -> StoolEditor(e.e, repo, done)
             is Edit.O -> MoodEditor(e.e, profile, repo, done)
             is Edit.D -> MedEditor(e.e, entries, profile, repo, done)
+            is Edit.P -> PeriodEditor(e.e, repo, done)
         }
         return
     }
@@ -123,6 +124,16 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
             when (tab) {
                 0 -> DiaryScreen(entries, days, update, profile = profile, onCalm = { st, m -> scope.launch { repo.save(st.copy(duration = m)) } },
                     waterGoal = prefs.waterGoal, glassMl = prefs.glassMl, kcalGoal = prefs.kcalGoal, onWater = { d, ml -> scope.launch { Water.add(repo, entries, d, ml) } },
+                    cycleWorse = analysis.cycle.worseAround(analysis.cycleStats),
+                    onPeriodStart = { scope.launch {
+                        val today = java.time.LocalDate.now()
+                        if (entries.none { it is Menses && it.start == today }) repo.save(Menses(ts = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()))
+                        Toast.makeText(ctx, "Periode ab heute eingetragen", Toast.LENGTH_SHORT).show()
+                    } },
+                    onPeriodEnd = { m -> scope.launch {
+                        repo.save(m.copy(end = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), src = ""))
+                        Toast.makeText(ctx, "Periode beendet", Toast.LENGTH_SHORT).show()
+                    } },
                     repairCount = if (repairCount > repairHidden) repairCount else 0, repairBusy = repairBusy,
                     onHideRepair = { repairHidden = repairCount; repairPrefs.edit().putInt("repair_hidden", repairCount).apply() },
                     onRepair = { scope.launch {

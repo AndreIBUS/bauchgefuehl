@@ -79,8 +79,26 @@ data class Mood(
     val flags: List<String> = emptyList(), val note: String = "",
     /** Sorge, ob/wann/wo eine Toilette erreichbar ist (0–10), z. B. vor dem Losgehen. */
     val anx: Int? = null,
+    /** Körpertemperatur in °C, wenn gemessen. */
+    val temp: Double? = null,
 ) : Entry() {
     override val type get() = "mood"
+    /** Infekt oder Fieber (ab 38 °C): solche Tage verfälschen die Auslöser-Suche. */
+    val sick get() = "krank" in flags || "fieber" in flags || (temp ?: 0.0) >= 38.0
+    val fever get() = "fieber" in flags || (temp ?: 0.0) >= 38.0
+}
+
+/**
+ * Periode: [ts] ist der Beginn (Tagesanfang), [end] der letzte Tag (Tagesanfang), null = läuft noch.
+ * [flow] Stärke 1–3, [cramps] Regelschmerz 0–10 (getrennt vom Bauchschmerz). [src] "hc" = aus Health Connect übernommen.
+ */
+data class Menses(
+    override val id: String = newId(), override val ts: Long, val end: Long? = null,
+    val flow: Int? = null, val cramps: Int? = null, val note: String = "", val src: String = "",
+) : Entry() {
+    override val type get() = "period"
+    val start: java.time.LocalDate get() = java.time.Instant.ofEpochMilli(ts).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    val last: java.time.LocalDate? get() = end?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
 }
 
 data class Med(
@@ -145,7 +163,8 @@ object Codec {
                 }, o.strs("tags"), o.s("ean"), o.s("note"), o.dOrNull("fatManual"))
             "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration") ?: o.iOrNull("calm"))
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
-                o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"))
+                o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"), o.dOrNull("temp"))
+            "period" -> Menses(id, ts, o.lOrNull("end"), o.iOrNull("flow"), o.iOrNull("cramps"), o.s("note"), o.s("src"))
             "med" -> Med(id, ts, o.s("name"), o.s("dose"), o.s("kind"), o.s("note"), o.s("mealId").ifEmpty { null }, o.lOrNull("units"), o.lOrNull("recUnits"), o.s("pzn"))
             else -> null
         }
@@ -165,6 +184,11 @@ object Codec {
                 put("stress", e.stress); put("mood", e.mood); put("sleepQ", e.sleepQ ?: JSONObject.NULL)
                 put("sleepH", e.sleepH ?: JSONObject.NULL); put("steps", e.steps ?: JSONObject.NULL); put("hr", e.hr ?: JSONObject.NULL)
                 put("weight", e.weight ?: JSONObject.NULL); put("flags", arr(e.flags)); put("note", e.note); put("anx", e.anx ?: JSONObject.NULL)
+                e.temp?.let { put("temp", it) }
+            }
+            is Menses -> {
+                put("end", e.end ?: JSONObject.NULL); put("flow", e.flow ?: JSONObject.NULL); put("cramps", e.cramps ?: JSONObject.NULL)
+                put("note", e.note); if (e.src.isNotBlank()) put("src", e.src)
             }
             is Med -> {
                 put("name", e.name); put("dose", e.dose); put("kind", e.kind); put("note", e.note)

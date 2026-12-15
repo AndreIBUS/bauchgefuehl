@@ -20,6 +20,7 @@ object Health {
         HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class),
         HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
         HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
+        HealthPermission.getReadPermission(MenstruationPeriodRecord::class),
     )
 
     fun available(c: Context) = HealthConnectClient.getSdkStatus(c) == HealthConnectClient.SDK_AVAILABLE
@@ -101,6 +102,37 @@ object Health {
         c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
     }.getOrDefault(pkg)
 
+    /**
+     * Perioden aus Zyklus-Apps (Health Connect): Periodeneinträge und Tage mit Blutung, zu Perioden zusammengefasst.
+     * Leer, wenn nicht freigegeben. Ids „hc-Datum“, damit ein erneuter Abgleich nichts doppelt anlegt.
+     */
+    suspend fun periods(c: Context, days: Int = 400): List<Menses> {
+        if (HealthPermission.getReadPermission(MenstruationPeriodRecord::class) !in granted(c)) return emptyList()
+        val client = HealthConnectClient.getOrCreate(c); val zone = ZoneId.systemDefault(); val today = LocalDate.now()
+        val from = today.minusDays(days.toLong()).atStartOfDay(zone).toInstant(); val to = today.plusDays(1).atStartOfDay(zone).toInstant()
+        val recs = runCatching { readAll(client, MenstruationPeriodRecord::class, from, to) }.getOrDefault(emptyList())
+            .map { it.startTime.atZone(zone).toLocalDate() to it.endTime.minusMillis(1).atZone(zone).toLocalDate() }
+        val flows = runCatching { readAll(client, MenstruationFlowRecord::class, from, to) }.getOrDefault(emptyList())
+            .groupBy { it.time.atZone(zone).toLocalDate() }.mapValues { (_, l) -> l.maxOf { it.flow } }
+        return periodSpans(recs, flows, today).map { (a, b, f) ->
+            Menses("hc-$a", a.atStartOfDay(zone).toInstant().toEpochMilli(), b?.atStartOfDay(zone)?.toInstant()?.toEpochMilli(), f, src = "hc")
+        }
+    }
+
+    /** Fasst Periodeneinträge und Blutungstage (Lücke ≤ 1 Tag) zusammen. Ende null, wenn die Blutung bis gestern/heute reicht. */
+    fun periodSpans(recs: List<Pair<LocalDate, LocalDate>>, flows: Map<LocalDate, Int>, today: LocalDate): List<Triple<LocalDate, LocalDate?, Int?>> {
+        val days = sortedSetOf<LocalDate>()
+        for ((a, b) in recs) { var d = a; while (!d.isAfter(b)) { days += d; d = d.plusDays(1) } }
+        days += flows.keys
+        val spans = mutableListOf<Pair<LocalDate, LocalDate>>()
+        for (d in days) { val l = spans.lastOrNull(); if (l != null && !d.isAfter(l.second.plusDays(2))) spans[spans.lastIndex] = l.first to d else spans += d to d }
+        return spans.map { (a, b) ->
+            val f = flows.filterKeys { !it.isBefore(a) && !it.isAfter(b) }.values.filter { it in 1..3 }.maxOrNull()
+            val running = !b.isBefore(today.minusDays(1)) && recs.none { (_, e) -> e == b && e.isBefore(today) }
+            Triple(a, if (running) null else b, f)
+        }
+    }
+
     /** Holt die letzten [days] Tage und gibt pro Tag einen Datensatz zurück. */
     suspend fun sync(c: Context, days: Int = 90): List<HealthDay> {
         val client = HealthConnectClient.getOrCreate(c)
@@ -114,17 +146,17 @@ object Health {
 
         if (HealthPermission.getReadPermission(StepsRecord::class) in ok) runCatching {
             val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(StepsRecord.COUNT_TOTAL),
-                TimeRangeFilter.between(start.atStartOfDay(), java.time.LocalDateTime.now()), Period.ofDays(1)))
+                TimeRangeFilter.between(start.atStartOfDay(), java.time.LocalDateTime.now()), java.time.Period.ofDays(1)))
             for (b in res) b.result[StepsRecord.COUNT_TOTAL]?.let { s -> upd(b.startTime.toLocalDate()) { it.copy(steps = s) } }
         }
         if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in ok) runCatching {
             val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL),
-                TimeRangeFilter.between(start.atStartOfDay(), java.time.LocalDateTime.now()), Period.ofDays(1)))
+                TimeRangeFilter.between(start.atStartOfDay(), java.time.LocalDateTime.now()), java.time.Period.ofDays(1)))
             for (b in res) b.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.let { e -> upd(b.startTime.toLocalDate()) { it.copy(kcalTotal = e.inKilocalories) } }
         }
         if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in ok) runCatching {
             val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL),
-                TimeRangeFilter.between(start.atStartOfDay(), java.time.LocalDateTime.now()), Period.ofDays(1)))
+                TimeRangeFilter.between(start.atStartOfDay(), java.time.LocalDateTime.now()), java.time.Period.ofDays(1)))
             for (b in res) b.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { e -> upd(b.startTime.toLocalDate()) { it.copy(kcalActive = e.inKilocalories) } }
         }
         if (HealthPermission.getReadPermission(SleepSessionRecord::class) in ok) runCatching {

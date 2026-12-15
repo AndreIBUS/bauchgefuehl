@@ -30,8 +30,10 @@ class ScreenshotTest {
         repo.saveDish(de.bauchgefuehl.app.data.Dish(name = "Fischstäbchen mit Kartoffelpüree", items = listOf(Item("Fischstäbchen", 200.0, 150.0, 10.0, 18.0, 1.0, 12.0), Item("Kartoffelpüree", 80.0, 250.0, 3.0, 12.0, 1.0, 2.0))))
         repo.saveProfile(Profile(sex = "w", born = 1982, height = 168, sub = "M", since = 2018, dx = listOf("rds"), meds = "L-Thyroxin 50",
             enzName = "Pangrol 40000", enzUnits = 40000, enzPerG = 2000))
-        for (d in 20 downTo 0) {
+        for (start in listOf(53, 25)) repo.save(Menses(ts = today - start * 24 * H, end = today - (start - 4) * 24 * H, flow = 2, cramps = 6))
+        for (d in 30 downTo 0) {
             val b = today - d * 24 * H
+            val around = d in 21..28
             val onion = d % 3 == 0
             val m = Meal(ts = b + 12 * H + 45 * 60000, meal = "Mittagessen", items = listOf(Item(if (onion) "Spaghetti Bolognese" else "Reis mit Hähnchen", 150.0, 400.0, if (onion) 5.0 else 3.0, 18.0, 3.0, 8.0)),
                 tags = if (onion) listOf("weizen", "fruktan") else emptyList())
@@ -41,12 +43,12 @@ class ScreenshotTest {
             repo.save(Med(ts = m.ts, name = "Pangrol 40000", dose = "$caps × 40.000", kind = "zur Mahlzeit", mealId = m.id, units = caps * 40000L, recUnits = 40000))
             repo.save(Mood(ts = b + 7 * H + 30 * 60000, stress = if (d % 3 == 2) 8 else 3 + d % 3, mood = if (d % 3 == 2) 4 else 7, sleepQ = 4 + d % 5, sleepH = 6.0 + (d % 3),
                 flags = if (d % 3 == 2) listOf("arbeit") else emptyList(), anx = if (d % 3 == 2) 7 - d / 10 else 2))
-            repo.save(Stool(ts = b + 9 * H, bristol = if ((d + 1) % 3 == 0) 6 else 4, urgency = 3, pain = if ((d + 1) % 3 == 0) 5 else 1, bloating = 3, flags = emptyList()))
+            repo.save(Stool(ts = b + 9 * H, bristol = if (around || (d + 1) % 5 == 0) 6 else 4, urgency = 3, pain = if (around) 6 else if ((d + 1) % 5 == 0) 4 else 1, bloating = 3, flags = emptyList()))
             repo.saveDays(listOf(HealthDay(java.time.Instant.ofEpochMilli(b).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(), steps = 6400L + d * 120, weight = 72.5, kcalActive = 310.0 + d * 5, kcalTotal = 2100.0)))
             if (d == 0) repo.save(Med(ts = b + 10 * H, name = "Buscopan", dose = "10 mg", kind = "bei Bedarf"))
             val day = java.time.Instant.ofEpochMilli(b).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
             de.bauchgefuehl.app.data.Water.changed(null, day, 750.0 + 250.0 * (d % 4))?.let { repo.save(it) }
-            repo.save(Meal(ts = b + 15 * H, meal = "Getränk", items = listOf(Item("Kaffee", 2.0, 200.0, 0.0)), tags = listOf("kaffee")))
+            repo.save(Meal(ts = b + 15 * H, meal = "Getränk", items = listOf(Item("Kaffee", 2.0, 200.0, 0.0, 0.3, 0.0, 0.2)), tags = listOf("kaffee")))
         }
     }
 
@@ -57,6 +59,8 @@ class ScreenshotTest {
         rule.setContent { BauchTheme(prefs.theme) { App(repo, prefs, mutableStateOf(false)) } }
         rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/1-tagebuch.png")
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Zyklus")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/8a-zyklus.png")
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("+ Glas Wasser")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/1b-getraenke.png")
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Verlauf")); rule.waitForIdle()
@@ -73,6 +77,8 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/7c-sorge.png")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Tageszeit und Wochentag")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/7d-tageszeit.png")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Zyklus und Bauch")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/8b-zyklus-auswertung.png")
         rule.onNodeWithText("Einstellungen").performClick(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/5-einstellungen.png")
         rule.onNodeWithText("Tagebuch").performClick(); rule.waitForIdle()

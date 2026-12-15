@@ -26,7 +26,7 @@ fun StatsScreen(a: Analysis) {
     val ex = LocalExtra.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Header(when { a.firstTs == null -> "Noch keine Daten"; a.topTrigger != null -> "Nach ${K.TAGS[a.topTrigger.tag]} geht es deinem Bauch öfter schlechter"; else -> "Noch kein klarer Auslöser" },
+            Header(a.topTrigger.let { top -> when { a.firstTs == null -> "Noch keine Daten"; top != null -> "Nach ${K.TAGS[top.tag]} geht es deinem Bauch öfter schlechter"; else -> "Noch kein klarer Auslöser" } },
                 a.firstTs?.let { "${it.dmy()} bis ${a.lastTs!!.dmy()}" })
         }
         if (a.firstTs == null) { item { Muted("Trage ein paar Tage lang ein, dann erscheinen hier die Zusammenhänge.", Modifier.padding(24.dp)) }; return@LazyColumn }
@@ -47,6 +47,7 @@ fun StatsScreen(a: Analysis) {
                 Muted("Anteil auffälliger Stuhlgänge (Bristol 1–2 oder 6–7, oder Schmerz ab 5) 6 bis 48 Stunden nach Mahlzeiten mit dem Auslöser. Der Strich zeigt den Wert ohne ihn.")
                 if (a.triggers.isEmpty()) Muted("Zu wenige Daten. Jeder Auslöser braucht mindestens 3 Mahlzeiten.", Modifier.padding(top = 8.dp))
                 a.triggers.forEach { BarRow(K.TAGS[it.tag] ?: it.tag, "${it.meals} Mahlz.", it.with.r, it.without.r, it.hot, pct(it.with.r), "ohne ${pct(it.without.r)}") }
+                if (a.sickMealsSkipped > 0) Muted("${a.sickMealsSkipped} Mahlzeiten an Infekt- oder Fiebertagen (und dem Tag danach) nicht mitgezählt.", Modifier.padding(top = 6.dp))
             }
         }
         a.enzyme?.let { e ->
@@ -91,6 +92,7 @@ fun StatsScreen(a: Analysis) {
             }
         }
         mindItems(a)
+        if (a.cycle.hasData) item { CycleStatsCard(a) }
         item {
             SectionCard("Bristol-Verteilung") {
                 val mx = (a.dist.maxOrNull() ?: 1).coerceAtLeast(1)
@@ -146,6 +148,7 @@ private fun Strip(a: Analysis) {
     RowOf("Auslöser") { d -> val n = a.meals.filter { it.ts.localDate() == d }.flatMap { it.tags }.toSet().size; (if (n > 0) n else null) to ex.soft }
     RowOf("Stress") { d -> val v = a.moods.filter { it.ts.localDate() == d }.maxOfOrNull { it.stress }; v to cell(v, (v ?: 0) >= 7, (v ?: 0) in 5..6) }
     RowOf("Sorge") { d -> val v = a.moods.filter { it.ts.localDate() == d }.mapNotNull { it.anx }.maxOrNull(); v to cell(v, (v ?: 0) >= 7, (v ?: 0) in 4..6) }
+    if (a.cycle.hasData) RowOf("Periode") { d -> val p = a.cycle.phase(d); (if (p == Cycle.Phase.PERIOD) 1 else null) to when (p) { Cycle.Phase.PERIOD -> Color(0xFFC96A7A); Cycle.Phase.BEFORE -> Color(0xFFE8B7BF); else -> ex.soft } }
     RowOf("Schlaf") { d -> val v = a.moods.firstOrNull { it.ts.localDate() == d && it.sleepQ != null }?.sleepQ; v to cell(v, (v ?: 10) <= 4, (v ?: 10) in 5..6) }
     Muted("Stuhl: häufigste Bristol-Stufe. Stress und Schlafqualität 1–10, Toilettensorge 0–10.", Modifier.padding(top = 8.dp))
 }
@@ -176,5 +179,34 @@ private fun AiAssessment(a: Analysis) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         err?.let { Text(it, color = LocalExtra.current.warn, modifier = Modifier.padding(top = 8.dp)) }
         text?.let { Text(it, modifier = Modifier.padding(top = 12.dp), lineHeight = 21.sp) }
+    }
+}
+
+@Composable
+private fun CycleStatsCard(a: Analysis) {
+    val c = a.cycle; val st = a.cycleStats
+    SectionCard("Zyklus und Bauch") {
+        Row {
+            Kpi("${c.spans.size}", "Perioden erfasst", Modifier.weight(1f))
+            Kpi(if (c.lengthKnown) "${c.length}" else "–", "Tage Zykluslänge", Modifier.weight(1f))
+        }
+        c.avgCramps?.let { Muted("Regelschmerz im Schnitt ${it.de()}/10 · Periode etwa ${c.periodDays} Tage", Modifier.padding(top = 8.dp)) }
+        if (st == null) {
+            Muted("Für den Vergleich braucht es mindestens 3 Periodentage und 5 übrige Tage mit Einträgen.", Modifier.padding(top = 8.dp))
+            return@SectionCard
+        }
+        Muted("Anteil auffälliger Stuhlgänge je Zyklusphase. Strich: übrige Tage. Infekt-Tage zählen nicht.", Modifier.padding(top = 10.dp))
+        val other = st.firstOrNull { it.phase == Cycle.Phase.OTHER }
+        st.forEach { s ->
+            val hot = s.phase != Cycle.Phase.OTHER && ((s.bad.r ?: 0.0) - (other?.bad?.r ?: 0.0) >= 0.15)
+            BarRow(s.phase.label, "${s.days} Tage", s.bad.r, other?.bad?.r?.takeIf { s.phase != Cycle.Phase.OTHER }, hot, pct(s.bad.r))
+            Muted("Durchfall ${pct(s.diarrhea.r)} · Bauchschmerz ${s.pain?.de() ?: "–"} · Blähungen ${s.bloat?.de() ?: "–"} · ${s.stoolsPerDay.de()} Toilettengänge/Tag")
+        }
+        if (c.worseAround(st)) {
+            Text("Rund um die Periode ist dein Bauch unruhiger", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
+            Text("Das ist bei Reizdarm häufig: Vor und während der Periode sinken die Hormone, und Prostaglandine regen auch den Darm an. " +
+                "Helfen kann, in diesen Tagen bekannte Auslöser zu meiden und Termine mit Puffer zu planen. Sprich es gynäkologisch an – " +
+                "auch um eine Endometriose auszuschließen, besonders bei starken Regelschmerzen.", fontSize = 14.sp, lineHeight = 20.sp)
+        }
     }
 }

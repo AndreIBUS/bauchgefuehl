@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import java.time.format.DateTimeFormatter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -625,10 +626,12 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var anxOn by remember { mutableStateOf(existing?.anx != null) }
     var anx by remember { mutableIntStateOf(existing?.anx ?: 5) }
+    var temp by remember { mutableStateOf(existing?.temp?.toString()?.replace('.', ',') ?: "") }
     EditorScaffold("Befinden", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         scope.launch {
             repo.save(Mood(existing?.id ?: newId(), time.resolve(), stress, mood, if (sleepOn) sleepQ else null, sleepH.toDoubleDe(), steps.toLongOrNull(),
-                hr.toIntOrNull(), weight.toDoubleDe(), flags.toList(), note.trim(), if (anxOn) anx else null))
+                hr.toIntOrNull(), weight.toDoubleDe(), (flags + listOfNotNull("fieber".takeIf { (temp.toDoubleDe() ?: 0.0) >= 38.0 })).toList(), note.trim(), if (anxOn) anx else null,
+                temp.toDoubleDe()?.takeIf { it in 34.0..43.0 }))
             onDone()
         }
     }) {
@@ -652,6 +655,50 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
         }
         Label("Sonstiges")
         ChipsMulti(K.OFLAGS.filterKeys { it !in K.OUTINGS && (it != "periode" || profile.sex != "m") }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
+        if ("fieber" in flags || "krank" in flags || temp.isNotBlank()) {
+            NumField("Temperatur (°C)", temp, { temp = it }, Modifier.fillMaxWidth().padding(top = 8.dp))
+            Muted("Ab 38 °C wird „Fieber“ gesetzt. Infekt- und Fiebertage zählen nicht zur Auslöser-Suche.", Modifier.padding(top = 4.dp))
+        }
+        OutlinedTextField(note, { note = it }, label = { Text("Notiz") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+    }
+}
+
+@Composable
+fun PeriodEditor(existing: Menses?, repo: Repo, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    val zone = java.time.ZoneId.systemDefault()
+    var start by remember { mutableStateOf(existing?.start ?: java.time.LocalDate.now()) }
+    var ended by remember { mutableStateOf(existing?.end != null) }
+    var last by remember { mutableStateOf(existing?.last ?: java.time.LocalDate.now()) }
+    var flow by remember { mutableIntStateOf(existing?.flow ?: 2) }
+    var crampsOn by remember { mutableStateOf(existing?.cramps != null) }
+    var cramps by remember { mutableIntStateOf(existing?.cramps ?: 3) }
+    var note by remember { mutableStateOf(existing?.note ?: "") }
+    fun pick(d: java.time.LocalDate, set: (java.time.LocalDate) -> Unit) =
+        android.app.DatePickerDialog(ctx, { _, y, m, day -> set(java.time.LocalDate.of(y, m + 1, day)) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+    fun txt(d: java.time.LocalDate) = when (d) { java.time.LocalDate.now() -> "Heute"; java.time.LocalDate.now().minusDays(1) -> "Gestern"; else -> d.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")) }
+    EditorScaffold("Periode", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
+        scope.launch {
+            val end = if (ended) maxOf(last, start).atStartOfDay(zone).toInstant().toEpochMilli() else null
+            repo.save(Menses(existing?.id ?: newId(), start.atStartOfDay(zone).toInstant().toEpochMilli(), end, flow, if (crampsOn) cramps else null, note.trim(),
+                // Selbst bearbeitet: nicht mehr von Health Connect überschreiben.
+                if (existing?.src == "hc" && existing.start == start && existing.last == (if (ended) last else null) && existing.flow == flow && existing.cramps == (if (crampsOn) cramps else null) && existing.note == note.trim()) "hc" else ""))
+            onDone()
+        }
+    }) {
+        if (existing?.src == "hc") Muted("Aus Health Connect übernommen. Änderungen hier bleiben erhalten.")
+        Label("Beginn")
+        OutlinedButton(onClick = { pick(start) { start = it } }) { Text(txt(start)) }
+        Section("Periode ist vorbei", ended) { ended = it }
+        if (ended) { Label("Letzter Tag"); OutlinedButton(onClick = { pick(last) { last = it } }) { Text(txt(last)) } }
+        Label("Stärke")
+        ChipsSingle(FLOW, FLOW[flow - 1]) { flow = FLOW.indexOf(it) + 1 }
+        Section("Regelschmerz eintragen", crampsOn) { crampsOn = it }
+        if (crampsOn) {
+            LabeledSlider("Regelschmerz", cramps, 0..10, { cramps = it }, "keiner", "sehr stark")
+            Muted("Getrennt vom Bauchschmerz beim Stuhlgang. Starke Regelschmerzen können auf eine Endometriose hinweisen.")
+        }
         OutlinedTextField(note, { note = it }, label = { Text("Notiz") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     }
 }
