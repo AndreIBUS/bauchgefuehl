@@ -4,6 +4,7 @@ Kostenloses Verdauungstagebuch für Android, gedacht für Menschen mit Reizdarm 
 
 ## Funktionen
 - **Mahlzeiten**: Suche in rund 100 Grundlebensmitteln, Barcode-Scan und Online-Suche über Open Food Facts. Auslöser wie FODMAP, Laktose oder Weizen werden aus der Zutatenliste erkannt. Kalorien und Fett werden mitgerechnet.
+- **Foto vom Essen, offline**: Ein Bildklassifikator (Google AIY Food, rund 2000 Gerichte) erkennt das Gericht direkt auf dem Handy, kostenlos und ohne Internet, und schlägt deutsche Lebensmittel mit Richtwerten vor. Das Modell (21 MB) wird einmalig geladen (siehe `models/`).
 - **Enzymersatz** (z. B. Pangrol, Kreon): Die App schlägt pro Mahlzeit die Kapselzahl vor (Fett × ärztlicher Faktor ÷ Einheiten pro Kapsel) und gleicht sie mit der tatsächlichen Einnahme ab.
 - **Stuhlgang** nach Bristol-Skala mit Dringlichkeit, Schmerz, Blähungen, Blut und Fettstuhl.
 - **Befinden**: Stress, Stimmung und Schlaf. Medikament und Befinden lassen sich auch direkt in der Mahlzeit-Eingabe erfassen.

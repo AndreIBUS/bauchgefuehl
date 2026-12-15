@@ -122,8 +122,29 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         }.onFailure { info = "Texterkennung nicht verfügbar (Google-Play-Dienste nötig)." }
         busy = false
     }
+    // Offline-Fotoerkennung (auf dem Handy, ohne Internet)
+    var visionHits by remember { mutableStateOf<List<FoodMap.Suggestion>?>(null) }
+    var visionUri by remember { mutableStateOf<Uri?>(null) }
+    var claudePhoto by remember { mutableStateOf(false) }
+    var askVision by remember { mutableStateOf<Boolean?>(null) } // null = kein Dialog, sonst: aus Galerie?
+    var dl by remember { mutableStateOf<Float?>(null) }
+    val claudeOk = aiOn || ClaudeShare.installed(ctx)
+    fun recognizeOffline(uri: Uri) = scope.launch {
+        busy = true; info = "Foto wird auf dem Handy erkannt …"; visionHits = null; visionUri = uri
+        runCatching { FoodVision.suggest(ctx, uri) }.onSuccess { s ->
+            visionHits = s
+            info = when {
+                s.isEmpty() -> "Kein Gericht erkannt. Suche nach dem Namen" + if (claudeOk) " oder lass Claude genauer schauen." else "."
+                s.first().conf < 0.25f -> "Unsicher – tippe an, was passt. Menge danach prüfen."
+                else -> "Tippe an, was passt. Menge danach prüfen."
+            }
+        }.onFailure { info = "Offline-Erkennung fehlgeschlagen: ${it.message ?: "unbekannter Fehler"}" }
+        busy = false
+    }
     fun analyzeUri(uri: Uri) {
         val pkg = packageMode
+        if (!pkg && !claudePhoto && FoodVision.ready(ctx)) { recognizeOffline(uri); return }
+        claudePhoto = false
         if (!aiOn) {
             if (pkg) readLabelOnDevice(uri)
             else viaClaudeApp { runCatching { ClaudeShare.sendImage(ctx, ClaudeAi.loadJpeg(ctx, uri), false) }.onFailure { info = "Bild konnte nicht gelesen werden." } }
@@ -138,7 +159,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) photoUri?.let { analyzeUri(it) } }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { analyzeUri(it) } }
     fun shoot(pkg: Boolean) {
-        packageMode = pkg
+        packageMode = pkg; visionHits = null
         val f = File(ctx.cacheDir, "photos").apply { mkdirs() }.let { File(it, "foto.jpg") }
         photoUri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
         camera.launch(photoUri!!)
@@ -203,12 +224,13 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             ActionTile("barcode", "Barcode", Modifier.weight(1f), !busy) { scanBarcode() }
-            ActionTile("camera", "Foto vom Essen", Modifier.weight(1f), !busy) { if (aiOn || ClaudeShare.installed(ctx)) shoot(false) else noClaude = true }
+            ActionTile("camera", "Foto vom Essen", Modifier.weight(1f), !busy) { if (FoodVision.ready(ctx)) shoot(false) else askVision = false }
             ActionTile("label", if (aiOn) "Verpackung" else "Zutatenliste", Modifier.weight(1f), !busy) { shoot(true) }
             Box(Modifier.weight(1f)) {
                 ActionTile("gallery", "Galerie", Modifier.fillMaxWidth(), !busy) { galleryMenu = true }
                 DropdownMenu(galleryMenu, { galleryMenu = false }) {
-                    DropdownMenuItem({ Text("Foto vom Essen") }, { galleryMenu = false; packageMode = false; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                    DropdownMenuItem({ Text("Foto vom Essen") }, { galleryMenu = false; packageMode = false; visionHits = null
+                        if (FoodVision.ready(ctx)) gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else askVision = true })
                     DropdownMenuItem({ Text(if (aiOn) "Verpackung" else "Zutatenliste") }, { galleryMenu = false; packageMode = true; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
                 }
             }
@@ -227,9 +249,47 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             confirmButton = { TextButton(onClick = { noClaude = false; ClaudeShare.openStore(ctx) }) { Text("Claude-App holen") } },
             dismissButton = { TextButton(onClick = { noClaude = false }) { Text("Schließen") } },
             title = { Text("Auswertung mit Claude") },
-            text = { Text("Kostenlos geht es mit der Claude-App und einem claude.ai-Konto: Die App schickt Foto oder Beschreibung mit fertiger Anweisung an Claude, du kopierst die Antwort und kommst zurück.\n\nOhne Konto kostenlos: „Zutatenliste“ fotografieren – die App liest Zutaten und Nährwerte direkt auf dem Handy.\n\nOptional, am bequemsten: eigener API-Schlüssel in Einstellungen → KI-Funktionen.") })
+            text = { Text("Kostenlos geht es mit der Claude-App und einem claude.ai-Konto: Die App schickt Foto oder Beschreibung mit fertiger Anweisung an Claude, du kopierst die Antwort und kommst zurück.\n\nOhne Konto kostenlos: „Foto vom Essen“ erkennt Gerichte offline auf dem Handy, „Zutatenliste“ liest Zutaten und Nährwerte direkt auf dem Handy.\n\nOptional, am bequemsten: eigener API-Schlüssel in Einstellungen → KI-Funktionen.") })
+        askVision?.let { fromGallery ->
+            fun go(claude: Boolean) {
+                askVision = null; claudePhoto = claude; packageMode = false
+                if (fromGallery) gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else shoot(false)
+            }
+            AlertDialog(onDismissRequest = { if (dl == null) askVision = null },
+                title = { Text("Foto vom Essen") },
+                text = {
+                    Column {
+                        Text("Kostenlos und ohne Internet: Die App erkennt das Gericht direkt auf dem Handy. Dafür wird einmalig das Erkennungsmodell geladen (${FoodVision.MB} MB, WLAN empfohlen). Das Foto bleibt auf dem Gerät.")
+                        if (claudeOk) Text("Genauer, mit Mengen und mehreren Zutaten: Auswertung mit Claude.", Modifier.padding(top = 8.dp))
+                        dl?.let { p -> LinearProgressIndicator({ p }, Modifier.fillMaxWidth().padding(top = 12.dp)); Muted("${(p * 100).roundToInt()} % geladen", Modifier.padding(top = 4.dp)) }
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = dl == null, onClick = {
+                        scope.launch {
+                            dl = 0f
+                            val r = runCatching { FoodVision.download(ctx) { p -> dl = p } }
+                            dl = null
+                            r.onSuccess { go(false) }.onFailure { askVision = null; info = it.message ?: "Download fehlgeschlagen." }
+                        }
+                    }) { Text("Laden (${FoodVision.MB} MB)") }
+                },
+                dismissButton = {
+                    Row {
+                        if (claudeOk) TextButton(enabled = dl == null, onClick = { go(true) }) { Text("Mit Claude") }
+                        TextButton(enabled = dl == null, onClick = { askVision = null }) { Text("Abbrechen") }
+                    }
+                })
+        }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         info?.let { Muted(it, Modifier.padding(top = 8.dp)) }
+        visionHits?.let { hits ->
+            VisionCard(hits, claudeOk,
+                onPick = { sg -> sg.food?.let { addItem(it.item(), it.tags) }; visionHits = hits - sg; info = "${sg.name} übernommen – Menge bei Bedarf antippen und anpassen." },
+                onSearch = { sg -> visionHits = null; q = sg.labels.first() },
+                onClaude = { visionHits = null; visionUri?.let { u -> claudePhoto = true; packageMode = false; analyzeUri(u) } },
+                onClose = { visionHits = null; info = null })
+        }
 
         val t = q.trim()
         if (t.isNotEmpty()) {
@@ -760,5 +820,26 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
             Surface(shape = RoundedCornerShape(12.dp), color = LocalExtra.current.soft, modifier = Modifier.padding(top = 12.dp)) { Text("Hinweis: $it", Modifier.padding(12.dp), fontSize = 14.sp) }
         }
         OutlinedTextField(note, { note = it }, label = { Text("Wirkung, Nebenwirkungen") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+    }
+}
+
+/** Vorschläge der Offline-Fotoerkennung zum Antippen. */
+@Composable
+fun VisionCard(hits: List<FoodMap.Suggestion>, claudeOk: Boolean, onPick: (FoodMap.Suggestion) -> Unit, onSearch: (FoodMap.Suggestion) -> Unit, onClaude: () -> Unit, onClose: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        ListHeader("Auf dem Handy erkannt")
+        hits.forEach { sg ->
+            val pct = "≈ ${(sg.conf * 100).roundToInt()} %"
+            val f = sg.food
+            if (f != null) ResultRow(sg.name, "$pct · ${f.portion.roundToInt()} g, ${(f.kcal100 * f.portion / 100).roundToInt()} kcal" +
+                (f.tags.takeIf { it.isNotEmpty() }?.let { t -> "\nMögliche Auslöser: " + t.joinToString(", ") { K.TAGS[it] ?: it } } ?: "") +
+                (sg.labels.filter { it != sg.name }.take(2).takeIf { it.isNotEmpty() }?.let { "\nerkannt als: " + it.joinToString(", ") } ?: "")) { onPick(sg) }
+            else ResultRow("${sg.name} – suchen", "$pct · nicht in der Lebensmittelliste, tippen zum Suchen") { onSearch(sg) }
+        }
+        Row(Modifier.padding(horizontal = 4.dp)) {
+            if (claudeOk) TextButton(onClick = onClaude) { Text("Genauer mit Claude") }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onClose) { Text("Schließen") }
+        }
     }
 }

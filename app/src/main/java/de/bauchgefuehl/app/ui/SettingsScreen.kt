@@ -181,12 +181,14 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
             }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Arztbericht teilen") }
         }
 
+        VisionSection()
+
         AiKeySection()
 
         UpdateSection()
 
         SectionCard("Datenschutz") {
-            Muted("Alle Daten bleiben auf deinem Gerät. Ins Internet gehen nur: die Lebensmittelsuche (Barcode oder Suchbegriff an Open Food Facts), die Update-Prüfung (GitHub) und – nur wenn du sie nutzt – KI-Anfragen an die Claude API (Foto oder Auswertung, ohne Namen). Health-Connect-Daten werden nur gelesen.")
+            Muted("Alle Daten bleiben auf deinem Gerät. Ins Internet gehen nur: die Lebensmittelsuche (Barcode oder Suchbegriff an Open Food Facts), die Update-Prüfung, das einmalige Laden der Offline-Fotoerkennung (GitHub) und – nur wenn du sie nutzt – KI-Anfragen an die Claude API (Foto oder Auswertung, ohne Namen). Health-Connect-Daten werden nur gelesen.")
             Muted("Lebensmitteldaten: Open Food Facts (ODbL)", Modifier.padding(top = 8.dp))
         }
     }
@@ -302,6 +304,33 @@ private fun AutoBackupSection() {
             TextButton(onClick = { de.bauchgefuehl.app.AutoBackup.disable(ctx); tick++ }) { Text("Ausschalten") }
             Muted("Wiederherstellen: unten „Backup einlesen“ und diese Datei wählen.")
         }
+    }
+}
+
+@Composable
+private fun VisionSection() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var ready by remember { mutableStateOf(FoodVision.ready(ctx)) }
+    var dl by remember { mutableStateOf<Float?>(null) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    SectionCard("Fotoerkennung offline") {
+        Muted("„Foto vom Essen“ erkennt Gerichte direkt auf dem Handy – kostenlos, ohne Internet, das Foto bleibt auf dem Gerät. Erkannt werden rund 2000 Gerichte (z. B. Pizza, Lasagne, Schnitzel, Suppe, Kuchen), keine einzelnen Zutaten oder Mengen.")
+        if (ready) {
+            Text("✓ Eingerichtet (${FoodVision.MB} MB)", fontWeight = FontWeight.SemiBold, color = Sage, modifier = Modifier.padding(top = 10.dp))
+            TextButton(onClick = { FoodVision.delete(ctx); ready = false; msg = null }) { Text("Modell löschen") }
+        } else {
+            Button(enabled = dl == null, onClick = {
+                scope.launch {
+                    dl = 0f; msg = null
+                    runCatching { FoodVision.download(ctx) { dl = it } }.onSuccess { ready = true }.onFailure { msg = it.message ?: "Download fehlgeschlagen." }
+                    dl = null
+                }
+            }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text(dl?.let { "Lädt … ${(it * 100).toInt()} %" } ?: "Einrichten (einmalig ${FoodVision.MB} MB laden)") }
+            dl?.let { LinearProgressIndicator({ it }, Modifier.fillMaxWidth().padding(top = 6.dp)) }
+        }
+        msg?.let { Text(it, color = LocalExtra.current.warn, modifier = Modifier.padding(top = 6.dp)) }
+        Muted("Modell: Google AIY Food V1 (Apache 2.0)", Modifier.padding(top = 6.dp))
     }
 }
 

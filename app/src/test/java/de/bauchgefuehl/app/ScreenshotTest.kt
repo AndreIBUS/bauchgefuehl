@@ -16,6 +16,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 import java.time.ZoneId
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -100,5 +102,20 @@ class ScreenshotTest {
         rule.onNodeWithText("Dunkel").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Tagebuch").performClick(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/6-dunkel.png")
+    }
+
+    @Test fun vision() {
+        val hits = FoodMap.suggest(listOf("Lasagne" to 0.62f, "Moussaka" to 0.12f, "Cannelloni" to 0.07f, "Pastitsio" to 0.05f, "Spaghetti" to 0.04f))
+        rule.setContent {
+            BauchTheme("light") {
+                androidx.compose.material3.Surface {
+                    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+                        de.bauchgefuehl.app.ui.VisionCard(hits, true, {}, {}, {}, {})
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/4d-foto-offline.png")
     }
 }

@@ -101,11 +101,19 @@
 <ul>
   <li><b>Barcode:</b> Strichcode der Packung scannen – Nährwerte und Zutaten kommen aus Open Food Facts.</li>
   <li><b>Zutatenliste:</b> Zutatenliste oder Nährwerttabelle fotografieren. Die App liest sie <i>direkt auf dem Handy</i> (kostenlos, ohne Internet) und erkennt Auslöser, kcal, Fett, Kohlenhydrate, Zucker, Eiweiß und Süßstoffe.</li>
-  <li><b>Foto vom Essen</b> und <b>Beschreibung</b> („Pasta Bolognese mit Parmesan“ → „mit KI aufschlüsseln“): siehe Kapitel 12.</li>
+  <li><b>Foto vom Essen:</b> erkennt das Gericht direkt auf dem Handy, kostenlos und ohne Internet (siehe unten). Genauer geht es mit Claude (Kapitel 13).</li>
+  <li><b>Beschreibung</b> („Pasta Bolognese mit Parmesan“ → „mit KI aufschlüsseln“): siehe Kapitel 13.</li>
   <li><b>Galerie:</b> ein vorhandenes Foto auswählen (Essen oder Zutatenliste).</li>
   <li><b>Selbst eintragen:</b> Name eintippen → „selbst eintragen“ → Nährwerte von der Packung eingeben.</li>
   <li><b>Zuletzt gegessen</b> (aufklappen) – häufige Lebensmittel mit einem Tipp.</li>
 </ul>
+<div class="shot"><img src="foto-offline.jpg" alt="Foto vom Essen, offline erkannt"><div>
+  <h3>Foto vom Essen (offline)</h3>
+  <p>Beim ersten Mal fragt die App, ob sie das Erkennungsmodell laden soll: einmalig 21 MB, am besten im WLAN. Danach läuft die Erkennung <b>ohne Internet direkt auf dem Handy</b>, das Foto verlässt das Gerät nicht.</p>
+  <p>Nach dem Foto zeigt die App bis zu fünf Vorschläge mit deutschem Namen, Sicherheit in Prozent, üblicher Portion, kcal und möglichen Auslösern. <b>Antippen</b> übernimmt das Gericht mit Richtwerten. Die Menge danach in der Auswahl anpassen.</p>
+  <p>Steht ein Vorschlag mit englischem Namen und „suchen“ da, kennt die App das Gericht nicht. Antippen sucht danach. <span class="k">Genauer mit Claude</span> schickt dasselbe Foto an Claude (Kapitel 13).</p>
+</div></div>
+<div class="tip">Die Offline-Erkennung kennt rund 2000 <i>Gerichte</i> (Pizza, Lasagne, Schnitzel, Spätzle, Suppe, Curry, Kuchen …), aber keine einzelnen Zutaten wie Apfel oder Brokkoli und keine Mengen. Für einzelne Lebensmittel ist die Suche schneller, für gemischte Teller mit Mengen Claude.</div>
 <div class="shot"><img src="mahlzeit.jpg" alt="Auswahl"><div>
   <h3>Die Auswahl</h3>
   <p>Jedes Lebensmittel mit Menge. <b>Antippen (✎)</b> öffnet die Nährwerte pro 100 g zum Korrigieren. <span class="k">×</span> entfernt es.</p>
@@ -252,7 +260,7 @@
 <div class="tip"><b>Stress von der Uhr:</b> Health Connect kennt keine Datenart „Stress“. Den Stresswert berechnet die Uhr-App selbst aus Puls und Herzfrequenzvariabilität (HRV) – diese Rohdaten übernimmt Bauchgefühl, soweit die Uhr-App sie freigibt. Niedrige HRV zählt in der Auswertung als Stresszeichen. Deinen gefühlten Stress trägst du im Befinden ein.</div>
 
 <h2 id="ki">13. KI-Erkennung (optional)</h2>
-<p>Für <b>Foto vom Essen</b> und <b>Beschreibung</b> nutzt die App Claude. Zwei Wege:</p>
+<p>Ein Foto vom Essen erkennt die App zuerst selbst, offline (Kapitel 3). Genauer, mit mehreren Zutaten und geschätzten Mengen, wird es mit Claude: im Foto-Dialog <span class="k">Mit Claude</span> oder unter den Vorschlägen <span class="k">Genauer mit Claude</span>. Auch <b>Beschreibungen</b> wertet Claude aus. Zwei Wege:</p>
 <ul>
   <li><b>Kostenlos mit der Claude-App</b> (claude.ai-Konto): Die App schickt Foto oder Text mit fertiger Anweisung an die Claude-App. Dort bei der Antwort auf <i>Kopieren</i> tippen und zurück zu Bauchgefühl – die Werte werden übernommen.</li>
   <li><b>Eigener API-Schlüssel</b> (<span class="k">Einstellungen → KI-Funktionen</span>, Schritt-für-Schritt-Anleitung): bequemer, alles in der App, kostet wenige Cent pro Foto.</li>
@@ -263,6 +271,7 @@
 <ul>
   <li><b>App-Sperre:</b> Entsperren mit Fingerabdruck, Gesicht oder Displaysperre; wieder sperren nach sofort/1/5/15 Minuten.</li>
   <li><b>Kalorienziel:</b> automatisch (Grundumsatz aus Profil und Gewicht × 1,2, plus Bewegung) oder fester Wert.</li>
+  <li><b>Fotoerkennung offline:</b> Erkennungsmodell laden (21 MB) oder wieder löschen.</li>
   <li><b>Getränke:</b> Trinkziel und Glasgröße. <b>Darstellung:</b> hell, dunkel, automatisch.</li>
   <li><b>Automatische Sicherung:</b> täglich in eine Datei deiner Wahl (z. B. Google Drive).</li>
   <li><b>Backup speichern / einlesen</b>, <b>CSV</b>, <b>Arztbericht</b>.</li>
@@ -272,7 +281,7 @@
 <h2 id="daten">15. Daten und Sicherheit</h2>
 <ul>
   <li>Alle Einträge bleiben <b>auf deinem Handy</b>, im geschützten App-Bereich. Der Speicher ist durch Android verschlüsselt und an deine Displaysperre gebunden.</li>
-  <li>Ins Internet gehen nur: Suchbegriffe und Barcodes an Open Food Facts, Suchthemen an PubMed (wenn du Studien lädst), Fotos/Text an Claude, wenn du die KI nutzt, und die Update-Prüfung.</li>
+  <li>Ins Internet gehen nur: Suchbegriffe und Barcodes an Open Food Facts, Suchthemen an PubMed (wenn du Studien lädst), Fotos/Text an Claude, wenn du die KI nutzt, die Update-Prüfung und einmalig der Download des Erkennungsmodells von GitHub. Die Offline-Fotoerkennung schickt kein Foto ins Internet.</li>
   <li>Die Sicherungsdatei in Google Drive ist <b>nicht verschlüsselt</b> – sie ist so geschützt wie dein Google-Konto.</li>
   <li>Updates behalten alle Daten. Bei einem neuen Handy: App installieren → <span class="k">Backup einlesen</span>.</li>
 </ul>
@@ -294,6 +303,8 @@
 <p><span class="k">Schritte &amp; Kalorien prüfen</span> zeigt, welche App was schreibt. Manche Apps korrigieren ihre Werte erst später.</p>
 <h3>Die Benachrichtigung zum Befinden kommt nicht.</h3>
 <p>Benachrichtigungen für Bauchgefühl in den Android-Einstellungen erlauben und Akku-Optimierung für die App ausschalten.</p>
+<h3>Die Fotoerkennung liegt daneben.</h3>
+<p>Sie erkennt nur ganze Gerichte und kennt manche Küchen besser als die deutsche. Das Gericht möglichst von oben und formatfüllend fotografieren. Passt kein Vorschlag: Namen in die Suche tippen oder <span class="k">Genauer mit Claude</span>.</p>
 <h3>Wie bekomme ich diese Anleitung als PDF?</h3>
 <p>In der App: <span class="k">Einstellungen → Hilfe → Drucken / als PDF speichern</span> und als Drucker „Als PDF speichern“ wählen.</p>
 
