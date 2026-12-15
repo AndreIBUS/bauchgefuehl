@@ -108,7 +108,29 @@ object Health {
         val day = LocalDate.now(); val from = day.minusDays(1).atStartOfDay(zone).toInstant(); val to = day.plusDays(2).atStartOfDay(zone).toInstant()
         val dayStart = day.atStartOfDay(zone).toInstant(); val dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant()
         val f = java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm").withZone(zone)
-        val sb = StringBuilder("Heute ${day}, abgefragt ${f.format(Instant.now())}\n")
+        val sb = StringBuilder("Bauchgefühl ${runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull()} · Heute ${day}, abgefragt ${f.format(Instant.now())}\n")
+        val cmp = StringBuilder()
+        runCatching {
+            val now = minOf(Instant.now(), dayEnd)
+            val ok = granted(c)
+            suspend fun <T : Record> compare(title: String, t: KClass<T>, metric: androidx.health.connect.client.aggregate.AggregateMetric<*>, maxPerMin: Double, unit: String, span: (T) -> Span) {
+                if (HealthPermission.getReadPermission(t) !in ok) return
+                val agg = runCatching { client.aggregate(androidx.health.connect.client.request.AggregateRequest(setOf(metric), TimeRangeFilter.between(dayStart, now)))[metric] }.getOrNull()
+                val raw = readAll(client, t, from, to).map(span).filter { it.end > dayStart && it.start < now }
+                val r = bestSource(raw, dayStart, now, maxPerMin)
+                fun n(x: Any?) = when (x) { is Number -> x.toLong().toString(); is androidx.health.connect.client.units.Energy -> x.inKilocalories.toLong().toString(); null -> "–"; else -> x.toString() }
+                cmp.appendLine("\n$title")
+                cmp.appendLine("  Summe laut Health Connect: ${n(agg)} $unit")
+                cmp.appendLine("  Alle Einträge addiert: ${raw.sumOf { it.value }.toLong()} $unit")
+                r.bySrc.forEach { (src, v) -> cmp.appendLine("  ${appName(c, src)}: ${v.toLong()} $unit") }
+                r.dropped.forEach { cmp.appendLine("  aussortiert (Messfehler): ${it.value.toLong()} $unit · ${f.format(it.start)}–${f.format(it.end)} · ${appName(c, it.src)}") }
+                cmp.appendLine("  Verwendet: ${r.value.toLong()} $unit")
+            }
+            compare("VERGLEICH SCHRITTE HEUTE", StepsRecord::class, StepsRecord.COUNT_TOTAL, MAX_STEPS_MIN, "") { Span(it.startTime, it.endTime, it.count.toDouble(), it.metadata.dataOrigin.packageName) }
+            compare("VERGLEICH AKTIVE KALORIEN HEUTE", ActiveCaloriesBurnedRecord::class, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, MAX_ACTIVE_KCAL_MIN, "kcal") { Span(it.startTime, it.endTime, it.energy.inKilocalories, it.metadata.dataOrigin.packageName) }
+        }.onFailure { cmp.appendLine("\nVergleich fehlgeschlagen: ${it.javaClass.simpleName} ${it.message}") }
+        lastError?.let { cmp.appendLine("\nLetzter Fehler beim Abgleich: $it") }
+        sb.append(cmp).appendLine("\n— Einzeleinträge —")
         fun line(kind: String, s: Instant, e: Instant, v: String, pkg: String) =
             sb.appendLine("$kind $v · ${f.format(s)}–${f.format(e)} · ${appName(c, pkg)}")
         suspend fun <T : Record> section(t: KClass<T>, title: String, span: (T) -> Pair<Instant, Instant>, one: (T) -> Unit) {
@@ -123,17 +145,6 @@ object Health {
         section(StepsRecord::class, "SCHRITTE", { it.startTime to it.endTime }) { line("  ", it.startTime, it.endTime, "${it.count}", it.metadata.dataOrigin.packageName) }
         section(ActiveCaloriesBurnedRecord::class, "AKTIVE KALORIEN", { it.startTime to it.endTime }) { line("  ", it.startTime, it.endTime, "${it.energy.inKilocalories.toInt()} kcal", it.metadata.dataOrigin.packageName) }
         section(TotalCaloriesBurnedRecord::class, "KALORIEN GESAMT", { it.startTime to it.endTime }) { line("  ", it.startTime, it.endTime, "${it.energy.inKilocalories.toInt()} kcal", it.metadata.dataOrigin.packageName) }
-        runCatching {
-            val now = minOf(Instant.now(), dayEnd)
-            val ok = granted(c)
-            val agg = if (HealthPermission.getReadPermission(StepsRecord::class) in ok) client.aggregate(androidx.health.connect.client.request.AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(dayStart, now)))[StepsRecord.COUNT_TOTAL] else null
-            val raw = readAll(client, StepsRecord::class, from, to).map { Span(it.startTime, it.endTime, it.count.toDouble()) }
-            val simple = raw.filter { it.end > dayStart && it.start < now }.sumOf { it.value }
-            sb.appendLine("\nVERGLEICH SCHRITTE HEUTE")
-            sb.appendLine("  Summe laut Health Connect: ${agg ?: "–"}")
-            sb.appendLine("  Alle Einträge addiert: ${simple.toLong()}")
-            sb.appendLine("  Ohne Doppelte (zählt die App): ${dedupTotal(raw, dayStart, now).toLong()}")
-        }
         return sb.toString()
     }
 
@@ -174,7 +185,33 @@ object Health {
 
 
     /** Ein Messwert über einen Zeitraum (Schritte, kcal). */
-    data class Span(val start: Instant, val end: Instant, val value: Double)
+    data class Span(val start: Instant, val end: Instant, val value: Double, val src: String = "")
+
+    /** Obergrenzen pro Minute, darüber ist ein Eintrag ein Messfehler (z. B. 3352 kcal in 30 Minuten). */
+    const val MAX_STEPS_MIN = 300.0
+    const val MAX_ACTIVE_KCAL_MIN = 25.0
+    const val MAX_TOTAL_KCAL_MIN = 30.0
+
+    fun plausible(s: Span, maxPerMin: Double): Boolean {
+        val min = Duration.between(s.start, s.end).toMillis() / 60000.0
+        return s.value <= maxPerMin * maxOf(min, 1.0)
+    }
+
+    /** Ergebnis je Tag: verwendeter Wert, Werte je App, aussortierte Messfehler. */
+    data class DayValue(val value: Double, val bySrc: Map<String, Double>, val dropped: List<Span>)
+
+    /**
+     * Tageswert ohne Doppelzählung: Messfehler raus, je App Überlappungen nur einmal zählen,
+     * dann die App mit dem höchsten Wert nehmen (Uhr und Handy werden nicht addiert).
+     */
+    fun bestSource(spans: List<Span>, from: Instant, to: Instant, maxPerMin: Double): DayValue {
+        val (ok, bad) = spans.partition { plausible(it, maxPerMin) }
+        val by = ok.groupBy { it.src }.mapValues { (_, l) -> dedupTotal(l, from, to) }.filterValues { it > 0 }
+        return DayValue(by.values.maxOrNull() ?: 0.0, by, bad.filter { it.end > from && it.start < to })
+    }
+
+    /** Letzter Fehler beim Nachrechnen (für die Rohdaten-Prüfung). */
+    @Volatile var lastError: String? = null
 
     /**
      * Summe ohne Doppelzählung: Überlappen sich Einträge (dieselbe App schreibt Zeiträume mehrfach,
@@ -208,25 +245,26 @@ object Health {
     }
 
     /** Tageswerte der letzten [days] Tage aus Rohdaten, ohne Doppelzählung, heute nur bis jetzt. */
-    private suspend fun dailyDedup(client: HealthConnectClient, days: Int, zone: ZoneId, read: suspend (Instant, Instant) -> List<Span>): Map<LocalDate, Double> {
+    private suspend fun dailyDedup(client: HealthConnectClient, days: Int, zone: ZoneId, maxPerMin: Double, read: suspend (Instant, Instant) -> List<Span>): Map<LocalDate, Double> {
         val today = LocalDate.now(zone); val now = Instant.now()
         val from = today.minusDays(days.toLong()).atStartOfDay(zone).toInstant(); val to = today.plusDays(1).atStartOfDay(zone).toInstant()
         val all = read(from.minusSeconds(86400), to)
         return (0..days).associate { i ->
             val d = today.minusDays(i.toLong())
             val a = d.atStartOfDay(zone).toInstant(); val b = minOf(d.plusDays(1).atStartOfDay(zone).toInstant(), now)
-            d to dedupTotal(all.filter { it.end > a && it.start < b }, a, b)
+            d to bestSource(all.filter { it.end > a && it.start < b }, a, b, maxPerMin).value
         }.filterValues { it > 0 }
     }
 
     /** Lädt Schritte und Kalorien der letzten Tage aus den Einzeleinträgen (gegen doppelt geschriebene Daten). */
     private suspend fun stepsKcal(client: HealthConnectClient, ok: Set<String>, zone: ZoneId, days: Int = 14): Triple<Map<LocalDate, Double>, Map<LocalDate, Double>, Map<LocalDate, Double>> {
-        val steps = if (HealthPermission.getReadPermission(StepsRecord::class) in ok) runCatching {
-            dailyDedup(client, days, zone) { a, b -> readAll(client, StepsRecord::class, a, b).map { Span(it.startTime, it.endTime, it.count.toDouble()) } } }.getOrNull() else null
-        val active = if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in ok) runCatching {
-            dailyDedup(client, days, zone) { a, b -> readAll(client, ActiveCaloriesBurnedRecord::class, a, b).map { Span(it.startTime, it.endTime, it.energy.inKilocalories) } } }.getOrNull() else null
-        val total = if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in ok) runCatching {
-            dailyDedup(client, days, zone) { a, b -> readAll(client, TotalCaloriesBurnedRecord::class, a, b).map { Span(it.startTime, it.endTime, it.energy.inKilocalories) } } }.getOrNull() else null
+        fun <T> attempt(what: String, f: suspend () -> T): suspend () -> T? = { runCatching { f() }.onFailure { lastError = "$what: ${it.javaClass.simpleName} ${it.message}" }.getOrNull() }
+        val steps = if (HealthPermission.getReadPermission(StepsRecord::class) in ok) attempt("Schritte") {
+            dailyDedup(client, days, zone, MAX_STEPS_MIN) { a, b -> readAll(client, StepsRecord::class, a, b).map { Span(it.startTime, it.endTime, it.count.toDouble(), it.metadata.dataOrigin.packageName) } } }() else null
+        val active = if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in ok) attempt("Aktive Kalorien") {
+            dailyDedup(client, days, zone, MAX_ACTIVE_KCAL_MIN) { a, b -> readAll(client, ActiveCaloriesBurnedRecord::class, a, b).map { Span(it.startTime, it.endTime, it.energy.inKilocalories, it.metadata.dataOrigin.packageName) } } }() else null
+        val total = if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in ok) attempt("Gesamtkalorien") {
+            dailyDedup(client, days, zone, MAX_TOTAL_KCAL_MIN) { a, b -> readAll(client, TotalCaloriesBurnedRecord::class, a, b).map { Span(it.startTime, it.endTime, it.energy.inKilocalories, it.metadata.dataOrigin.packageName) } } }() else null
         return Triple(steps.orEmpty(), active.orEmpty(), total.orEmpty())
     }
 
