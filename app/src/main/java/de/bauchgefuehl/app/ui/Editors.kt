@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -322,7 +323,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 dishes.forEach { d -> DishRow(d) { addItem(d.asItem(), d.tags) } }
             }
             if (recent.isNotEmpty()) Collapsible("Zuletzt gegessen", recent.size, recentOpen, { recentOpen = it }) {
-                recent.forEach { r -> ResultRow(r.name, "${r.g.roundToInt()} g · ${r.kcal.roundToInt()} kcal") {
+                recent.forEach { r -> ResultRow(r.name, (Portions.describe(r.name, r.g)?.let { "$it · " } ?: "") + "${r.g.roundToInt()} g · ${r.kcal.roundToInt()} kcal") {
                     addItem(r, K.FOODS.firstOrNull { f -> f.name == r.name }?.tags ?: K.tagsFromText(r.name)) } }
             }
         }
@@ -340,6 +341,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                         NumField("g", it.g.roundToInt().toString(), { v -> items[i] = it.copy(g = v.toDoubleDe() ?: 0.0) }, Modifier.width(84.dp), decimal = false)
                         IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, "Entfernen") }
                     }
+                    PortionRow(it) { g -> items[i] = it.copy(g = g) }
                     Nutrition.check(it)?.let { iss ->
                         Column(Modifier.padding(end = 8.dp, top = 2.dp)) {
                             Text("⚠ ${iss.text}", color = LocalExtra.current.warn, fontSize = 13.sp, lineHeight = 18.sp)
@@ -840,6 +842,26 @@ fun VisionCard(hits: List<FoodMap.Suggestion>, claudeOk: Boolean, onPick: (FoodM
             if (claudeOk) TextButton(onClick = onClaude) { Text("Genauer mit Claude") }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onClose) { Text("Schließen") }
+        }
+    }
+}
+
+/** Übliche Mengen zum Antippen („1 Scheibe (ca. 45 g)“), dazu − / + für die gewählte Menge. */
+@Composable
+fun PortionRow(item: Item, onG: (Double) -> Unit) {
+    val ps = remember(item.name) { Portions.of(item.name) }
+    if (ps.isEmpty()) return
+    val m = Portions.match(item.name, item.g)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (m != null) {
+            val (p, n) = m
+            OutlinedIconButton(onClick = { onG(p.g * (if (n <= 1.0) n - 0.5 else n - 1.0)) }, enabled = n > 0.5, modifier = Modifier.size(32.dp)) { Text("−", fontWeight = FontWeight.Bold) }
+            Text("${p.label(n)} (ca. ${(p.g * n).roundToInt()} g)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            OutlinedIconButton(onClick = { onG(p.g * (if (n < 1.0) n + 0.5 else n + 1.0)) }, modifier = Modifier.size(32.dp)) { Text("+", fontWeight = FontWeight.Bold) }
+        }
+        ps.filter { it != m?.first }.forEach { p ->
+            AssistChip(onClick = { onG(p.g) }, label = { Text("1 ${p.one} (ca. ${p.g.roundToInt()} g)", fontSize = 13.sp) }, modifier = Modifier.height(32.dp))
         }
     }
 }

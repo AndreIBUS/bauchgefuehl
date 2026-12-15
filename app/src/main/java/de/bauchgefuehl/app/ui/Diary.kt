@@ -135,7 +135,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
             when (e) {
                 is Meal -> {
                     Text(e.meal + if (e.kcal > 0) " · ${e.kcal.roundToInt()} kcal" else "", fontWeight = FontWeight.Bold)
-                    Text(e.items.joinToString(", ") { it.name }.ifEmpty { e.note }, fontSize = 14.sp)
+                    Text(e.items.joinToString(", ") { i -> Portions.describe(i.name, i.g)?.let { "${i.name} ($it)" } ?: i.name }.ifEmpty { e.note }, fontSize = 14.sp)
                     val fat = e.fat
                     val taken = all.filterIsInstance<Med>().firstOrNull { it.mealId == e.id }?.units
                     val mac = e.macros
