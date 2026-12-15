@@ -123,9 +123,9 @@ Fett ist wichtig, weil danach Verdauungsenzyme dosiert werden: schätze fett100 
     suspend fun mealFromPhoto(c: Context, jpeg: ByteArray) = parseMeal(ask(c, PROMPT_PHOTO, jpeg, BetaOutputConfig.Effort.LOW, 4000))
     suspend fun mealFromPackage(c: Context, jpeg: ByteArray) = parseMeal(ask(c, PROMPT_PACKAGE, jpeg, BetaOutputConfig.Effort.LOW, 4000))
     suspend fun mealFromText(c: Context, text: String) = parseMeal(ask(c, promptText(text), null, BetaOutputConfig.Effort.LOW, 4000))
-    suspend fun assessment(c: Context, report: String): String = ask(c, promptAssessment(report), null, BetaOutputConfig.Effort.MEDIUM, 16000)
+    suspend fun assessment(c: Context, report: String, literature: String = ""): String = ask(c, promptAssessment(report, literature), null, BetaOutputConfig.Effort.MEDIUM, 16000)
 
-    fun promptAssessment(report: String) = """
+    fun promptAssessment(report: String, literature: String = "") = """
 Du bist eine medizinische Informationshilfe für Menschen mit Reizdarm-Beschwerden in Deutschland. Grundlage: S3-Leitlinie Reizdarmsyndrom der DGVS und Rom-IV-Kriterien. Du stellst keine Diagnose.
 Bewerte die folgenden Tagebuchdaten. Berücksichtige Alter, Geschlecht, Vorerkrankungen, Medikamente (inkl. Wirkung auf die Verdauung), Enzymersatz und dessen Dosierung, und Lebensstil.
 Antworte auf Deutsch in einfacher Sprache, als reiner Text ohne Markdown-Zeichen, mit diesen Abschnitten:
@@ -138,5 +138,11 @@ Antworte auf Deutsch in einfacher Sprache, als reiner Text ohne Markdown-Zeichen
 Schreibe nichts, was über die Daten hinausgeht.
 
 DATEN:
-$report""".trimIndent()
+$report""".trimIndent() + if (literature.isBlank()) "" else """
+
+
+FACHLITERATUR (aus PubMed, englische Kurzfassungen zu Themen aus den Daten):
+$literature
+
+Nutze die Fachliteratur nur, wo sie zu den Daten passt, und nenne dann die PMID in Klammern, z. B. (PMID 12345678). Erfinde keine Quellen."""
 }

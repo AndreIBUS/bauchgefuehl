@@ -1,6 +1,7 @@
 package de.bauchgefuehl.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -115,6 +116,7 @@ fun StatsScreen(a: Analysis) {
                 fx.forEach { (n, t) -> Text("• $n: $t", modifier = Modifier.padding(vertical = 3.dp)) }
             }
         }
+        item { StudiesCard(a) }
         item { AiAssessment(a) }
         item { Muted("Die Auswertung zeigt Zusammenhänge, keine Ursachen. Ernährungsumstellungen und Dosisänderungen bitte ärztlich besprechen.", Modifier.padding(16.dp)) }
     }
@@ -160,25 +162,70 @@ private fun AiAssessment(a: Analysis) {
     var text by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
+    var withLit by rememberSaveable { mutableStateOf(true) }
+    suspend fun literature() = if (withLit) PubMed.literatureFor(Literature.topics(a)) else ""
     SectionCard("Einschätzung durch Claude") {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
+            Checkbox(withLit, { withLit = it })
+            Text("Passende Studien aus PubMed einbeziehen", fontSize = 15.sp)
+        }
         if (!ClaudeAi.enabled(ctx)) {
             Muted("Claude bewertet deine Daten ausführlich in Worten – kostenlos über die Claude-App mit deinem claude.ai-Konto. Gesendet wird die Auswertung ohne Namen.")
-            Button(onClick = {
-                if (de.bauchgefuehl.app.ai.ClaudeShare.installed(ctx)) de.bauchgefuehl.app.ai.ClaudeShare.sendText(ctx, ClaudeAi.promptAssessment(a.report()), wantsJson = false)
-                else de.bauchgefuehl.app.ai.ClaudeShare.openStore(ctx)
+            Button(enabled = !busy, onClick = {
+                if (de.bauchgefuehl.app.ai.ClaudeShare.installed(ctx)) scope.launch {
+                    busy = true; val lit = literature(); busy = false
+                    de.bauchgefuehl.app.ai.ClaudeShare.sendText(ctx, ClaudeAi.promptAssessment(a.report(), lit), wantsJson = false)
+                } else de.bauchgefuehl.app.ai.ClaudeShare.openStore(ctx)
             }, modifier = Modifier.padding(top = 8.dp)) { Text(if (de.bauchgefuehl.app.ai.ClaudeShare.installed(ctx)) "In der Claude-App bewerten lassen" else "Claude-App holen") }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
             Muted("Mit eigenem API-Schlüssel erscheint die Einschätzung direkt hier.", Modifier.padding(top = 6.dp))
             return@SectionCard
         }
         Muted("Sendet die Auswertung (ohne Namen) an Claude. Kostet wenige Cent. Keine Diagnose.")
         Button(enabled = !busy, onClick = {
             scope.launch { busy = true; err = null
-                runCatching { ClaudeAi.assessment(ctx, a.report()) }.onSuccess { text = it }.onFailure { err = it.message }
+                runCatching { ClaudeAi.assessment(ctx, a.report(), literature()) }.onSuccess { text = it }.onFailure { err = it.message }
                 busy = false }
         }, modifier = Modifier.padding(top = 8.dp)) { Text(if (text == null) "Einschätzung erstellen" else "Neu erstellen") }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         err?.let { Text(it, color = LocalExtra.current.warn, modifier = Modifier.padding(top = 8.dp)) }
         text?.let { Text(it, modifier = Modifier.padding(top = 12.dp), lineHeight = 21.sp) }
+    }
+}
+
+/** Fachliteratur aus PubMed zu den Themen aus den eigenen Daten; lädt erst auf Antippen. */
+@Composable
+private fun StudiesCard(a: Analysis) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val topics = remember(a) { Literature.topics(a) }
+    val loaded = remember { mutableStateMapOf<String, List<PubMed.Paper>>() }
+    var busy by remember { mutableStateOf<String?>(null) }
+    var err by remember { mutableStateOf<String?>(null) }
+    SectionCard("Studien dazu (PubMed)") {
+        Muted("Fachartikel aus PubMed, der Datenbank der US-Nationalbibliothek für Medizin – meist auf Englisch. Bevorzugt Leitlinien, Übersichtsarbeiten und randomisierte Studien zu Reizdarm. Gesendet wird nur das Thema, keine Daten aus deinem Tagebuch.")
+        topics.forEach { t ->
+            val papers = loaded[t.key]
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(t.label, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (papers == null) TextButton(enabled = busy == null, onClick = {
+                    scope.launch { busy = t.key; err = null
+                        runCatching { PubMed.search(t) }.onSuccess { loaded[t.key] = it }.onFailure { err = "PubMed nicht erreichbar. Internet prüfen." }
+                        busy = null }
+                }) { Text(if (busy == t.key) "Lädt …" else "Studien zeigen") }
+            }
+            papers?.let { l ->
+                if (l.isEmpty()) Muted("Keine passenden Arbeiten gefunden.")
+                l.forEach { p ->
+                    Column(Modifier.fillMaxWidth().clickable { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p.url))) }.padding(vertical = 6.dp)) {
+                        Text(p.title, fontSize = 14.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.primary)
+                        Muted("${p.kind} · ${p.journal} ${p.year} · PMID ${p.id}")
+                    }
+                }
+            }
+        }
+        err?.let { Text(it, color = LocalExtra.current.warn, modifier = Modifier.padding(top = 8.dp)) }
+        Muted("Studien zeigen den Stand der Forschung, nicht, was für dich persönlich gilt. Die Einschätzung durch Claude kann sie einbeziehen (unten).", Modifier.padding(top = 10.dp))
     }
 }
 

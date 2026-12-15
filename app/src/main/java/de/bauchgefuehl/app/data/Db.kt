@@ -15,6 +15,14 @@ data class HealthDay(
     val weight: Double? = null, val hrv: Double? = null,
     /** Verbrannte Kalorien gesamt (Grundumsatz + Aktivität) und nur Aktivität, kcal. */
     val kcalTotal: Double? = null, val kcalActive: Double? = null,
+    /** Puls im Tagesschnitt und höchster Wert (Schläge/Min.). */
+    val hrAvg: Int? = null, val hrMax: Int? = null,
+    /** Sauerstoffsättigung SpO₂ im Schnitt und niedrigster Wert (%). */
+    val spo2: Double? = null, val spo2Min: Double? = null,
+    /** Höchste gemessene Körpertemperatur (°C). */
+    val tempMax: Double? = null,
+    /** Training (Minuten) und Atemfrequenz (Atemzüge/Min.). */
+    val exerciseMin: Int? = null, val respRate: Double? = null,
 )
 
 @Dao
@@ -28,7 +36,7 @@ interface AppDao {
     @Upsert suspend fun putDays(d: List<HealthDay>)
 }
 
-@Database(entities = [EntryRow::class, HealthDay::class], version = 2, exportSchema = false)
+@Database(entities = [EntryRow::class, HealthDay::class], version = 3, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): AppDao
     companion object {
@@ -39,8 +47,14 @@ abstract class AppDb : RoomDatabase() {
                 db.execSQL("ALTER TABLE health_days ADD COLUMN kcalActive REAL")
             }
         }
+        val M2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                for (c in listOf("hrAvg INTEGER", "hrMax INTEGER", "spo2 REAL", "spo2Min REAL", "tempMax REAL", "exerciseMin INTEGER", "respRate REAL"))
+                    db.execSQL("ALTER TABLE health_days ADD COLUMN $c")
+            }
+        }
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
-            inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "bauchgefuehl.db").addMigrations(M1_2).build().also { inst = it }
+            inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "bauchgefuehl.db").addMigrations(M1_2, M2_3).build().also { inst = it }
         }
     }
 }

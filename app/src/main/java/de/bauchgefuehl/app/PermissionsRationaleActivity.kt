@@ -20,7 +20,7 @@ class PermissionsRationaleActivity : ComponentActivity() {
                     Column {
                         Header("Datenschutz", "Bauchgefühl und Health Connect")
                         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Bauchgefühl liest Schritte, Schlaf, Ruhepuls, Herzfrequenzvariabilität, Gewicht, verbrauchte Kalorien und Perioden (Menstruation) aus Health Connect.")
+                            Text("Bauchgefühl liest Schritte, Schlaf, Puls, Ruhepuls, Herzfrequenzvariabilität, Sauerstoffsättigung, Atemfrequenz, Körpertemperatur, Training, Gewicht, verbrauchte Kalorien und Perioden (Menstruation) aus Health Connect.")
                             Text("Damit zeigt die App, ob Bewegung, Schlaf und Stress mit deinen Verdauungsbeschwerden zusammenhängen.")
                             Text("Die Daten bleiben auf deinem Gerät. Sie werden nicht hochgeladen, verkauft oder an Dritte weitergegeben. Die App schreibt nichts in Health Connect.")
                             Text("Du kannst die Freigaben jederzeit in Health Connect widerrufen.")

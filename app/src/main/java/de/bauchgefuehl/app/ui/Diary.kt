@@ -63,7 +63,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                 }
             }
         }
-        feverAlarm(entries)?.let { t -> item { FeverCard(t) } }
+        feverAlarm(entries, days = days)?.let { t -> item { FeverCard(t) } }
         if (calm != null) item { CalmCard(calm, entries.filterIsInstance<Stool>().firstOrNull { it.id == calm.stoolId }, onCalm, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -93,6 +93,10 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                 hd.sleepMin?.let { Pill("Schlaf ${it / 60}:${"%02d".format(it % 60)} h") }
                 hd.restHr?.let { Pill("Ruhepuls $it") }
                 hd.hrv?.let { Pill("HRV ${it.roundToInt()} ms") }
+                hd.hrAvg?.let { Pill("Puls Ø $it") }
+                hd.spo2?.let { Pill("SpO₂ ${it.roundToInt()} %", hot = (hd.spo2Min ?: 100.0) < 90) }
+                hd.exerciseMin?.takeIf { it > 0 }?.let { Pill("Training $it Min.") }
+                hd.tempMax?.let { Pill("%.1f °C".format(DE, it), hot = it >= 38) }
                 hd.weight?.let { Pill("%.1f kg".format(DE, it)) }
             }
         }
@@ -381,15 +385,16 @@ private fun MealsCard(meals: List<Meal>, goal: Int?, onAdd: (String) -> Unit) {
 val FLOW = listOf("leicht", "mittel", "stark")
 
 /** Fieber in den letzten 3 Tagen zusammen mit Durchfall oder Blut: Warntext, sonst null. */
-fun feverAlarm(entries: List<Entry>, today: LocalDate = LocalDate.now()): String? {
+fun feverAlarm(entries: List<Entry>, today: LocalDate = LocalDate.now(), days: List<HealthDay> = emptyList()): String? {
     val from = today.minusDays(2)
     val recent = entries.filter { !it.ts.localDate().isBefore(from) && !it.ts.localDate().isAfter(today) }
     val moods = recent.filterIsInstance<Mood>().filter { it.fever }
-    if (moods.isEmpty()) return null
+    val hcTemps = days.filter { val d = LocalDate.parse(it.date); !d.isBefore(from) && !d.isAfter(today) }.mapNotNull { it.tempMax }.filter { it >= 38.0 }
+    if (moods.isEmpty() && hcTemps.isEmpty()) return null
     val stools = recent.filterIsInstance<Stool>().filter { !it.empty }
     val diarrhea = stools.any { it.bristol >= 6 }; val blood = stools.any { "blut" in it.flags }
     if (!diarrhea && !blood) return null
-    val t = moods.mapNotNull { it.temp }.maxOrNull()
+    val t = (moods.mapNotNull { it.temp } + hcTemps).maxOrNull()
     return "Fieber" + (t?.let { " (bis %.1f °C)".format(DE, it) } ?: "") + " zusammen mit " + listOfNotNull("Durchfall".takeIf { diarrhea }, "Blut im Stuhl".takeIf { blood }).joinToString(" und ") +
         " passt nicht zum Reizdarm, sondern eher zu einer Infektion oder Entzündung. Bitte ärztlich abklären lassen – " +
         "rasch bei hohem Fieber, starken Schmerzen, Blut im Stuhl oder Zeichen von Austrocknung (wenig Urin, Schwindel). Viel trinken."

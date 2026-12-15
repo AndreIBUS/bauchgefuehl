@@ -84,7 +84,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
                 Health.needsUpdate(ctx) -> { Muted("Health Connect muss aktualisiert werden."); OpenStore(ctx) }
                 !Health.available(ctx) -> { Muted("Health Connect ist auf diesem Gerät nicht installiert."); OpenStore(ctx) }
                 granted.isEmpty() -> {
-                    Muted("Schritte, Schlaf, Ruhepuls, HRV, Gewicht, Kalorien und Perioden automatisch übernehmen (Samsung Health, Fitbit, Google Fit, Zyklus-Apps u. a.). Nur lesend.")
+                    Muted("Schritte, Schlaf, Puls, Ruhepuls, HRV, Sauerstoff, Atemfrequenz, Temperatur, Training, Gewicht, Kalorien und Perioden automatisch übernehmen (Mi Fitness, Samsung Health, Fitbit, Google Fit, Zyklus-Apps u. a.). Nur lesend.")
                     Button(onClick = { hcLauncher.launch(Health.PERMISSIONS) }, modifier = Modifier.padding(top = 10.dp)) { Text("Verbinden") }
                 }
                 else -> {
@@ -94,6 +94,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
                         Button(onClick = { sync() }, enabled = !syncing) { Text(if (syncing) "Lädt …" else "Jetzt abgleichen") }
                         OutlinedButton(onClick = { hcLauncher.launch(Health.PERMISSIONS) }) { Text("Freigaben") }
                     }
+                    SourceCheck()
                     SleepCheck(granted)
                     RawCheck()
                 }
@@ -196,6 +197,28 @@ private fun OpenStore(ctx: android.content.Context) {
     TextButton(onClick = {
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }) { Text("Im Play Store öffnen") }
+}
+
+/** Zeigt je Datenart, ob sie freigegeben ist, wie viele Werte der letzten 7 Tage ankommen und aus welcher App. */
+@Composable
+private fun SourceCheck() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var list by remember { mutableStateOf<List<Health.Source>?>(null) }
+    TextButton(onClick = { scope.launch { list = runCatching { Health.sources(ctx) }.getOrDefault(emptyList()) } }, modifier = Modifier.padding(top = 4.dp)) {
+        Text(if (list == null) "Was liefert meine Uhr? (letzte 7 Tage)" else "Erneut prüfen")
+    }
+    list?.let { l ->
+        l.forEach { s ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                Text(s.label, Modifier.width(150.dp), fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp))
+                Text(when { !s.allowed -> "nicht freigegeben"; s.count == 0 -> "keine Werte"; else -> "${s.count} · ${s.apps.joinToString(", ")}" },
+                    fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    color = if (s.allowed && s.count > 0) MaterialTheme.colorScheme.onSurface else LocalExtra.current.muted)
+            }
+        }
+        Muted("Einen Stresswert gibt es in Health Connect nicht – Uhren berechnen ihn aus Puls und HRV. Fehlt eine Datenart, muss die Uhr-App (z. B. Mi Fitness, Samsung Health) sie in ihren Einstellungen für Health Connect freigeben.", Modifier.padding(top = 6.dp))
+    }
 }
 
 @Composable

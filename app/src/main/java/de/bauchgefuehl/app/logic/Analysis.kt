@@ -34,7 +34,10 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     private fun winHealthy(ts: Long, a: Long, b: Long) = win(ts, a, b).filter { it.ts.localDate() !in sickDays }
 
     /** Tage mit Infekt oder Fieber und der Tag danach: Durchfall dort kommt meist vom Infekt, nicht vom Essen. */
-    val sickDays: Set<LocalDate> by lazy { entries.filterIsInstance<Mood>().filter { it.sick }.flatMap { m -> m.ts.localDate().let { listOf(it, it.plusDays(1)) } }.toSet() }
+    val sickDays: Set<LocalDate> by lazy {
+        (entries.filterIsInstance<Mood>().filter { it.sick }.map { it.ts.localDate() } + days.filter { (it.tempMax ?: 0.0) >= 38.0 }.map { LocalDate.parse(it.date) })
+            .flatMap { listOf(it, it.plusDays(1)) }.toSet()
+    }
     /** Mahlzeiten außerhalb von Infekt-Tagen; Grundlage der Auslöser- und Enzym-Auswertung. */
     private val healthyMeals by lazy { meals.filter { it.ts.localDate() !in sickDays } }
     val sickMealsSkipped get() = meals.size - healthyMeals.size
@@ -110,6 +113,18 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             val med = hrvs[hrvs.size / 2]
             dayGroup("Niedrige HRV (Stresszeichen)") { (it.third ?: Double.MAX_VALUE) < med * 0.85 }
         }
+        // Werte der Uhr aus Health Connect
+        fun hcGroup(label: String, f: (HealthDay) -> Boolean) {
+            val g = days.filter(f).map { LocalDate.parse(it.date) }.filter { it !in sickDays }
+            if (g.size >= 2) out += LifeRow(label, g.size, "Tage", rate(g.map { d -> win(d.startMs(), 0, 24 * H) }))
+        }
+        if (days.any { (it.exerciseMin ?: 0) > 0 }) {
+            hcGroup("Training ab 30 Min.") { (it.exerciseMin ?: 0) >= 30 }
+            hcGroup("Ohne Training") { (it.exerciseMin ?: 0) == 0 && (it.steps != null || it.hrAvg != null) }
+        }
+        val hrs = days.mapNotNull { it.hrAvg }.sorted()
+        if (hrs.size >= 7) { val med = hrs[hrs.size / 2]; hcGroup("Puls erhöht (Tagesschnitt ab ${med + 8})") { (it.hrAvg ?: 0) >= med + 8 } }
+        hcGroup("Sauerstoff zeitweise unter 92 %") { (it.spo2Min ?: 100.0) < 92.0 }
         moodGroup("Während der Periode") { "periode" in it.flags }
         moodGroup("Wenn etwas ansteht (Termin, Arbeit, unterwegs)") { m -> m.flags.any { it in K.OUTINGS } }
         moodGroup("Große Sorge wegen Toilette (5–10)") { (it.anx ?: -1) >= 5 }
@@ -189,9 +204,26 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         if ("galle" in p.dx) out += 0 to "Nach Gallenblasen-Entfernung kann Durchfall durch Gallensäuren entstehen. Das ist gut behandelbar."
         if ("schilddruese" in p.dx) out += 0 to "Schilddrüsenwerte regelmäßig prüfen, sie beeinflussen die Verdauung."
         if ("diabetes" in p.dx) out += 0 to "Diabetes kann die Darmnerven und die Verdauung beeinflussen."
+        days.count { (it.spo2Min ?: 100.0) < 90.0 }.takeIf { it >= 3 }?.let { n -> out += 1 to "Die Uhr hat an $n Tagen eine Sauerstoffsättigung unter 90 % gemessen. Uhren messen oft ungenau – bei Schnarchen, Atemaussetzern oder Tagesmüdigkeit trotzdem ärztlich ansprechen (Schlafapnoe)." }
         if (stools.any { "fettig" in it.flags }) out += 1 to "Fettiger, schwimmender Stuhl kann auf eine Verdauungsschwäche der Bauchspeicheldrüse hinweisen."
         if (out.isEmpty()) out += 0 to "Keine Warnzeichen erkannt. Ergänze dein Profil, damit die Prüfung vollständig ist."
         return out.sortedByDescending { it.first }
+    }
+
+    /** Zusammenfassung der Uhr-Werte aus Health Connect (letzte 30 Tage mit Daten). */
+    fun watchSummary(): String? {
+        val d = days.sortedBy { it.date }.takeLast(30)
+        fun avg(f: (HealthDay) -> Double?) = d.mapNotNull(f).takeIf { it.size >= 3 }?.average()
+        val parts = listOfNotNull(
+            avg { it.hrAvg?.toDouble() }?.let { "Puls im Schnitt ${it.roundToInt()}/Min." },
+            avg { it.restHr?.toDouble() }?.let { "Ruhepuls ${it.roundToInt()}" },
+            avg { it.hrv }?.let { "HRV ${it.roundToInt()} ms" },
+            avg { it.spo2 }?.let { "SpO₂ ${it.de()} %" + (d.mapNotNull { x -> x.spo2Min }.minOrNull()?.let { m -> " (tiefster Wert ${m.de()} %)" } ?: "") },
+            avg { it.respRate }?.let { "Atemfrequenz ${it.de()}/Min." },
+            d.mapNotNull { it.exerciseMin }.takeIf { it.isNotEmpty() }?.let { "Training ${(it.sum() * 7.0 / d.size).roundToInt()} Min. pro Woche" },
+            d.mapNotNull { it.tempMax }.maxOrNull()?.let { "höchste Temperatur ${it.de()} °C" },
+        )
+        return if (parts.isEmpty()) null else "Uhr/Health Connect: " + parts.joinToString(", ")
     }
 
     fun profileText(): String {
@@ -233,6 +265,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         if (calmUrgent != null || calmNormal != null) sb.appendLine("Bis wieder Ruhe im Bauch: nach starkem Drang ${calmUrgent?.let { "${it.roundToInt()} Min." } ?: "–"}, sonst ${calmNormal?.let { "${it.roundToInt()} Min." } ?: "–"}")
         Intake.day(meals).let { d -> if (dayCount > 0 && (d.caffeineMg > 0 || d.alcoholG > 0)) sb.appendLine("Im Schnitt pro Tag: Koffein ${(d.caffeineMg / dayCount).roundToInt()} mg, Alkohol ${(d.alcoholG / dayCount).de()} g" + if (d.sweetener.isNotEmpty()) ", Süßstoff ${d.sweetener.size}-mal insgesamt" else "") }
         if (meds.isNotEmpty()) sb.appendLine("Eingetragene Einnahmen: " + meds.groupBy { it.name.lowercase() }.values.joinToString(", ") { "${it.first().name} (${it.size}x)" })
+        watchSummary()?.let { sb.appendLine(it) }
         if (sickDays.isNotEmpty()) sb.appendLine("Infekt/Fieber an ${moods.filter { it.sick }.map { it.ts.localDate() }.distinct().size} Tagen notiert" + moods.mapNotNull { it.temp }.maxOrNull()?.let { ", höchste Temperatur ${it.de()} °C" }.orEmpty() + "; diese Tage (und jeweils der Folgetag) zählen nicht zur Auslöser-Suche.")
         sb.appendLine("Mögliche Auslöser (auffällige Stuhlgänge 6–48 h danach, mit vs. ohne):")
         if (triggers.isEmpty()) sb.appendLine("  zu wenige Daten")
@@ -273,7 +306,8 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         }
         val hc = days.map { d -> MutableList<Any?>(head.size) { null }.also {
             it[0] = LocalDate.parse(d.date).format(DateTimeFormatter.ofPattern("dd.MM.yyyy")); it[2] = "Health Connect"
-            it[14] = d.sleepMin?.let { m -> (m / 60.0).de(2) }; it[15] = d.steps; it[16] = d.restHr; it[17] = d.weight?.de(1); it[22] = d.hrv?.let { h -> "HRV ${h.roundToInt()} ms" }
+            it[14] = d.sleepMin?.let { m -> (m / 60.0).de(2) }; it[15] = d.steps; it[16] = d.restHr; it[17] = d.weight?.de(1); it[22] = listOfNotNull(d.hrv?.let { h -> "HRV ${h.roundToInt()} ms" }, d.hrAvg?.let { h -> "Puls Ø $h" }, d.spo2?.let { o -> "SpO2 ${o.de()} %" },
+                d.exerciseMin?.takeIf { m -> m > 0 }?.let { m -> "Training $m min" }, d.tempMax?.let { t -> "Temp ${t.de()} °C" }).joinToString(", ").ifEmpty { null }
         } }
         return "﻿" + (listOf(head) + rows + hc).joinToString("\n") { r -> r.joinToString(";") { q(it) } }
     }

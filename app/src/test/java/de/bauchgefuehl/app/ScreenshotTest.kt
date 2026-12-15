@@ -79,6 +79,8 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/7d-tageszeit.png")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Zyklus und Bauch")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/8b-zyklus-auswertung.png")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Studien dazu (PubMed)")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/9-studien.png")
         rule.onNodeWithText("Einstellungen").performClick(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/5-einstellungen.png")
         rule.onNodeWithText("Tagebuch").performClick(); rule.waitForIdle()

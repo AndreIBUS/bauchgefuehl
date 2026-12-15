@@ -21,7 +21,35 @@ object Health {
         HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
         HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
         HealthPermission.getReadPermission(MenstruationPeriodRecord::class),
+        HealthPermission.getReadPermission(HeartRateRecord::class),
+        HealthPermission.getReadPermission(OxygenSaturationRecord::class),
+        HealthPermission.getReadPermission(BodyTemperatureRecord::class),
+        HealthPermission.getReadPermission(ExerciseSessionRecord::class),
+        HealthPermission.getReadPermission(RespiratoryRateRecord::class),
     )
+
+    /** Datenarten zum Prüfen, was die eigenen Apps (Uhr, Waage, Zyklus-App) wirklich nach Health Connect schreiben. */
+    private val CHECK: List<Pair<String, KClass<out Record>>> = listOf(
+        "Schritte" to StepsRecord::class, "Schlaf" to SleepSessionRecord::class, "Puls" to HeartRateRecord::class,
+        "Ruhepuls" to RestingHeartRateRecord::class, "HRV (Stresszeichen)" to HeartRateVariabilityRmssdRecord::class,
+        "Sauerstoff (SpO₂)" to OxygenSaturationRecord::class, "Atemfrequenz" to RespiratoryRateRecord::class,
+        "Körpertemperatur" to BodyTemperatureRecord::class, "Training" to ExerciseSessionRecord::class,
+        "Gewicht" to WeightRecord::class, "Kalorien gesamt" to TotalCaloriesBurnedRecord::class,
+        "Aktive Kalorien" to ActiveCaloriesBurnedRecord::class, "Periode" to MenstruationPeriodRecord::class, "Blutung (Zyklus)" to MenstruationFlowRecord::class,
+    )
+
+    data class Source(val label: String, val allowed: Boolean, val count: Int, val apps: Set<String>)
+
+    /** Welche Datenarten der letzten 7 Tage ankommen und aus welchen Apps. */
+    suspend fun sources(c: Context): List<Source> {
+        val client = HealthConnectClient.getOrCreate(c); val ok = granted(c); val zone = ZoneId.systemDefault()
+        val from = LocalDate.now().minusDays(7).atStartOfDay(zone).toInstant(); val to = Instant.now()
+        return CHECK.map { (label, type) ->
+            if (HealthPermission.getReadPermission(type) !in ok) return@map Source(label, false, 0, emptySet())
+            val l = runCatching { readAll(client, type, from, to) }.getOrDefault(emptyList())
+            Source(label, true, l.size, l.map { appName(c, it.metadata.dataOrigin.packageName) }.toSet())
+        }
+    }
 
     fun available(c: Context) = HealthConnectClient.getSdkStatus(c) == HealthConnectClient.SDK_AVAILABLE
     fun needsUpdate(c: Context) = HealthConnectClient.getSdkStatus(c) == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED
@@ -173,6 +201,28 @@ object Health {
         if (HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class) in ok) runCatching {
             for ((d, l) in readAll(client, HeartRateVariabilityRmssdRecord::class, from, to).groupBy { it.time.atZone(zone).toLocalDate() })
                 upd(d) { it.copy(hrv = l.map { r -> r.heartRateVariabilityMillis }.average()) }
+        }
+        if (HealthPermission.getReadPermission(HeartRateRecord::class) in ok) runCatching {
+            val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MAX),
+                TimeRangeFilter.between(start.atStartOfDay(), java.time.LocalDateTime.now()), java.time.Period.ofDays(1)))
+            for (b in res) b.result[HeartRateRecord.BPM_AVG]?.let { avg -> upd(b.startTime.toLocalDate()) { it.copy(hrAvg = avg.toInt(), hrMax = b.result[HeartRateRecord.BPM_MAX]?.toInt()) } }
+        }
+        if (HealthPermission.getReadPermission(ExerciseSessionRecord::class) in ok) runCatching {
+            val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(ExerciseSessionRecord.EXERCISE_DURATION_TOTAL),
+                TimeRangeFilter.between(start.atStartOfDay(), java.time.LocalDateTime.now()), java.time.Period.ofDays(1)))
+            for (b in res) b.result[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL]?.let { d -> upd(b.startTime.toLocalDate()) { it.copy(exerciseMin = d.toMinutes().toInt()) } }
+        }
+        if (HealthPermission.getReadPermission(OxygenSaturationRecord::class) in ok) runCatching {
+            for ((d, l) in readAll(client, OxygenSaturationRecord::class, from, to).groupBy { it.time.atZone(zone).toLocalDate() })
+                upd(d) { it.copy(spo2 = l.map { r -> r.percentage.value }.average(), spo2Min = l.minOf { r -> r.percentage.value }) }
+        }
+        if (HealthPermission.getReadPermission(BodyTemperatureRecord::class) in ok) runCatching {
+            for ((d, l) in readAll(client, BodyTemperatureRecord::class, from, to).groupBy { it.time.atZone(zone).toLocalDate() })
+                upd(d) { it.copy(tempMax = l.maxOf { r -> r.temperature.inCelsius }) }
+        }
+        if (HealthPermission.getReadPermission(RespiratoryRateRecord::class) in ok) runCatching {
+            for ((d, l) in readAll(client, RespiratoryRateRecord::class, from, to).groupBy { it.time.atZone(zone).toLocalDate() })
+                upd(d) { it.copy(respRate = l.map { r -> r.rate }.average()) }
         }
         return map.values.toList()
     }
