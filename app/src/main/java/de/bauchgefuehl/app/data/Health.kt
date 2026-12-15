@@ -123,6 +123,17 @@ object Health {
         section(StepsRecord::class, "SCHRITTE", { it.startTime to it.endTime }) { line("  ", it.startTime, it.endTime, "${it.count}", it.metadata.dataOrigin.packageName) }
         section(ActiveCaloriesBurnedRecord::class, "AKTIVE KALORIEN", { it.startTime to it.endTime }) { line("  ", it.startTime, it.endTime, "${it.energy.inKilocalories.toInt()} kcal", it.metadata.dataOrigin.packageName) }
         section(TotalCaloriesBurnedRecord::class, "KALORIEN GESAMT", { it.startTime to it.endTime }) { line("  ", it.startTime, it.endTime, "${it.energy.inKilocalories.toInt()} kcal", it.metadata.dataOrigin.packageName) }
+        runCatching {
+            val now = minOf(Instant.now(), dayEnd)
+            val ok = granted(c)
+            val agg = if (HealthPermission.getReadPermission(StepsRecord::class) in ok) client.aggregate(androidx.health.connect.client.request.AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(dayStart, now)))[StepsRecord.COUNT_TOTAL] else null
+            val raw = readAll(client, StepsRecord::class, from, to).map { Span(it.startTime, it.endTime, it.count.toDouble()) }
+            val simple = raw.filter { it.end > dayStart && it.start < now }.sumOf { it.value }
+            sb.appendLine("\nVERGLEICH SCHRITTE HEUTE")
+            sb.appendLine("  Summe laut Health Connect: ${agg ?: "–"}")
+            sb.appendLine("  Alle Einträge addiert: ${simple.toLong()}")
+            sb.appendLine("  Ohne Doppelte (zählt die App): ${dedupTotal(raw, dayStart, now).toLong()}")
+        }
         return sb.toString()
     }
 
@@ -161,6 +172,64 @@ object Health {
         }
     }
 
+
+    /** Ein Messwert über einen Zeitraum (Schritte, kcal). */
+    data class Span(val start: Instant, val end: Instant, val value: Double)
+
+    /**
+     * Summe ohne Doppelzählung: Überlappen sich Einträge (dieselbe App schreibt Zeiträume mehrfach,
+     * Handy und Uhr zählen gleichzeitig), zählt pro Zeitabschnitt nur der Eintrag mit der höchsten Rate.
+     * Einträge werden auf [from, to) zugeschnitten und anteilig gerechnet.
+     */
+    fun dedupTotal(spans: List<Span>, from: Instant, to: Instant): Double {
+        data class Ev(val t: Long, val add: Boolean, val rate: Double)
+        val evs = mutableListOf<Ev>()
+        val f = from.toEpochMilli(); val e = to.toEpochMilli()
+        var points = 0.0
+        for (s in spans) {
+            val a = s.start.toEpochMilli(); val b = s.end.toEpochMilli()
+            if (b <= a) { if (a in f until e) points = maxOf(points, s.value); continue }
+            val ca = maxOf(a, f); val cb = minOf(b, e)
+            if (cb <= ca || s.value <= 0) continue
+            val rate = s.value / (b - a)
+            evs += Ev(ca, true, rate); evs += Ev(cb, false, rate)
+        }
+        if (evs.isEmpty()) return points
+        evs.sortWith(compareBy<Ev> { it.t }.thenBy { it.add })
+        val active = java.util.TreeMap<Double, Int>()
+        var total = 0.0; var last = evs.first().t
+        for (ev in evs) {
+            if (ev.t > last && active.isNotEmpty()) total += active.lastKey() * (ev.t - last)
+            last = ev.t
+            if (ev.add) active.merge(ev.rate, 1, Int::plus)
+            else active.compute(ev.rate) { _, n -> if (n == null || n <= 1) null else n - 1 }
+        }
+        return total + points
+    }
+
+    /** Tageswerte der letzten [days] Tage aus Rohdaten, ohne Doppelzählung, heute nur bis jetzt. */
+    private suspend fun dailyDedup(client: HealthConnectClient, days: Int, zone: ZoneId, read: suspend (Instant, Instant) -> List<Span>): Map<LocalDate, Double> {
+        val today = LocalDate.now(zone); val now = Instant.now()
+        val from = today.minusDays(days.toLong()).atStartOfDay(zone).toInstant(); val to = today.plusDays(1).atStartOfDay(zone).toInstant()
+        val all = read(from.minusSeconds(86400), to)
+        return (0..days).associate { i ->
+            val d = today.minusDays(i.toLong())
+            val a = d.atStartOfDay(zone).toInstant(); val b = minOf(d.plusDays(1).atStartOfDay(zone).toInstant(), now)
+            d to dedupTotal(all.filter { it.end > a && it.start < b }, a, b)
+        }.filterValues { it > 0 }
+    }
+
+    /** Lädt Schritte und Kalorien der letzten Tage aus den Einzeleinträgen (gegen doppelt geschriebene Daten). */
+    private suspend fun stepsKcal(client: HealthConnectClient, ok: Set<String>, zone: ZoneId, days: Int = 14): Triple<Map<LocalDate, Double>, Map<LocalDate, Double>, Map<LocalDate, Double>> {
+        val steps = if (HealthPermission.getReadPermission(StepsRecord::class) in ok) runCatching {
+            dailyDedup(client, days, zone) { a, b -> readAll(client, StepsRecord::class, a, b).map { Span(it.startTime, it.endTime, it.count.toDouble()) } } }.getOrNull() else null
+        val active = if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in ok) runCatching {
+            dailyDedup(client, days, zone) { a, b -> readAll(client, ActiveCaloriesBurnedRecord::class, a, b).map { Span(it.startTime, it.endTime, it.energy.inKilocalories) } } }.getOrNull() else null
+        val total = if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in ok) runCatching {
+            dailyDedup(client, days, zone) { a, b -> readAll(client, TotalCaloriesBurnedRecord::class, a, b).map { Span(it.startTime, it.endTime, it.energy.inKilocalories) } } }.getOrNull() else null
+        return Triple(steps.orEmpty(), active.orEmpty(), total.orEmpty())
+    }
+
     /** Holt die letzten [days] Tage und gibt pro Tag einen Datensatz zurück. */
     suspend fun sync(c: Context, days: Int = 90): List<HealthDay> {
         val client = HealthConnectClient.getOrCreate(c)
@@ -186,6 +255,14 @@ object Health {
             val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL),
                 TimeRangeFilter.between(start.atStartOfDay(), java.time.LocalDateTime.now()), java.time.Period.ofDays(1)))
             for (b in res) b.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.let { e -> upd(b.startTime.toLocalDate()) { it.copy(kcalActive = e.inKilocalories) } }
+        }
+        // Letzte 14 Tage aus Einzeleinträgen nachrechnen: manche Apps (z. B. Mi Fitness) schreiben Zeiträume
+        // mehrfach, die Summe von Health Connect zählt sie dann doppelt und dreifach.
+        runCatching {
+            val (st, ac, tt) = stepsKcal(client, ok, zone)
+            st.forEach { (d, v) -> upd(d) { it.copy(steps = v.toLong()) } }
+            ac.forEach { (d, v) -> upd(d) { it.copy(kcalActive = v) } }
+            tt.forEach { (d, v) -> upd(d) { it.copy(kcalTotal = v) } }
         }
         if (HealthPermission.getReadPermission(SleepSessionRecord::class) in ok) runCatching {
             for (n in nights(readAll(client, SleepSessionRecord::class, from.minusSeconds(86400), to), zone)) upd(n.date) { it.copy(sleepMin = n.minutes) }
