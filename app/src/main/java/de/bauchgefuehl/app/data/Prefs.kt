@@ -10,6 +10,8 @@ class Prefs(c: Context) {
     private val sp = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var theme by mutableStateOf(sp.getString("theme", "system") ?: "system"); private set
+    /** App im Hochformat festhalten (Standard: an). */
+    var portrait by mutableStateOf(sp.getBoolean("portrait", true)); private set
     var remindersOn by mutableStateOf(sp.getBoolean("rem_on", false)); private set
     var reminderTimes by mutableStateOf(parseTimes(sp.getString("rem_times", null) ?: "09:00,13:00,18:00,21:30")); private set
     var lastHealthSync by mutableStateOf(sp.getLong("hc_sync", 0L)); private set
@@ -24,6 +26,7 @@ class Prefs(c: Context) {
     var kcalGoal by mutableStateOf(sp.getInt("kcal_goal", 0)); private set
     fun changeKcalGoal(v: Int) { kcalGoal = v; sp.edit().putInt("kcal_goal", v).apply() }
 
+    fun changePortrait(on: Boolean) { portrait = on; sp.edit().putBoolean("portrait", on).apply() }
     fun changeTheme(v: String) { theme = v; sp.edit().putString("theme", v).apply() }
     fun changeReminders(on: Boolean) { remindersOn = on; sp.edit().putBoolean("rem_on", on).apply() }
     fun changeTimes(t: List<Pair<Int, Int>>) { reminderTimes = t; sp.edit().putString("rem_times", t.joinToString(",") { "%02d:%02d".format(it.first, it.second) }).apply() }

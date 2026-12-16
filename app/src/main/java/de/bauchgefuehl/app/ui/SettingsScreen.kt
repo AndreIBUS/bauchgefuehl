@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -167,6 +168,13 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
         SectionCard("Darstellung") {
             val opts = linkedMapOf("system" to "Automatisch (wie Gerät)", "light" to "Hell", "dark" to "Dunkel")
             ChipsSingle(opts.values.toList(), opts[prefs.theme] ?: "Automatisch (wie Gerät)") { v -> prefs.changeTheme(opts.entries.first { it.value == v }.key) }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { prefs.changePortrait(!prefs.portrait) }) {
+                Column(Modifier.weight(1f)) {
+                    Text("Immer Hochformat", fontWeight = FontWeight.SemiBold)
+                    Muted(if (prefs.portrait) "Die App dreht sich nicht mit, wenn du das Handy quer hältst." else "Die App folgt der Drehung des Handys (wenn die automatische Drehung an ist).")
+                }
+                Switch(checked = prefs.portrait, onCheckedChange = { prefs.changePortrait(it) })
+            }
         }
 
         AutoBackupSection()

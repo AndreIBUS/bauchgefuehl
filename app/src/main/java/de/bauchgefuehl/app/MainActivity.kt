@@ -30,6 +30,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private lateinit var prefs: Prefs
     private val openMood = mutableStateOf(false)
 
+    /** Hochformat festhalten oder der Drehung des Geräts folgen (Einstellungen → Darstellung). */
+    private fun applyOrientation() {
+        requestedOrientation = if (prefs.portrait) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
@@ -40,7 +46,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         val repo = Repo(applicationContext)
         prefs = Prefs(applicationContext)
         AppLock.onCreate(this, prefs)
+        applyOrientation()
         setContent { BauchTheme(prefs.theme) {
+            androidx.compose.runtime.LaunchedEffect(prefs.portrait) { applyOrientation() }
             Box { App(repo, prefs, openMood); if (AppLock.locked.value) LockScreen(this@MainActivity) }
         } }
     }
