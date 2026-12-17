@@ -47,6 +47,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
     CalmTimer.load(ctx)
     val calm = CalmTimer.state.value
     var day by remember { mutableStateOf(LocalDate.now()) }
+    androidx.activity.compose.BackHandler(enabled = day != LocalDate.now()) { day = LocalDate.now() }
     val today = LocalDate.now()
     val list = entries.filter { it.ts.localDate() == day }.sortedBy { it.ts }
     val hd = days.firstOrNull { it.date == day.toString() }

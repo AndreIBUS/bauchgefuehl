@@ -121,6 +121,8 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
     var repairBusy by remember { mutableStateOf(false) }
     val repairCount = remember(entries) { entries.filterIsInstance<Meal>().count { Nutrition.incomplete(it) } }
     val tabs = listOf("Tagebuch" to Icons.Default.DateRange, "Auswertung" to Icons.Default.Info, "Profil" to Icons.Default.Person, "Einstellungen" to Icons.Default.Settings)
+    // Zurück führt erst zur Startseite (Tagebuch), erst dort schließt es die App.
+    BackHandler(enabled = tab != 0) { tab = 0 }
     Scaffold(
         bottomBar = {
             NavigationBar {
