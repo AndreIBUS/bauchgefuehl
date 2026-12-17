@@ -203,7 +203,14 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             busy = false
             p.onSuccess { prod ->
                 if (prod == null) { info = "Produkt $code nicht in Open Food Facts. Suche nach dem Namen oder fotografiere die Zutatenliste."; InputLog.add("Barcode $code: nicht in Open Food Facts") }
-                else { InputLog.product("Barcode", prod); addItem(prod.item(), prod.tags, "Vom Barcode übernommen"); info = prod.ingredients.takeIf { it.isNotBlank() }?.let { "Zutaten: $it" } }
+                else {
+                    InputLog.product("Barcode", prod); addItem(prod.item(), prod.tags, "Vom Barcode übernommen")
+                    // Codes mit 2 am Anfang vergeben Läden selbst (z. B. Lidl, Aldi) – in der Datenbank steht oft ein ganz anderes Produkt
+                    val own = code.startsWith("2") && (code.length == 8 || code.length == 13)
+                    info = listOfNotNull(
+                        if (own) "Achtung: ladeneigener Barcode. In der Datenbank steht dazu „${prod.name}“${if (prod.brand.isNotBlank()) " (${prod.brand})" else ""} – das kann ein ganz anderes Produkt sein. Bitte Name und Werte mit der Packung vergleichen." else null,
+                        prod.ingredients.takeIf { it.isNotBlank() }?.let { "Zutaten: $it" }).joinToString("\n").ifBlank { null }
+                }
             }.onFailure { info = "Keine Verbindung zu Open Food Facts."; InputLog.add("Barcode $code: keine Verbindung (${it.message})") }
         }
     }
@@ -561,7 +568,8 @@ private fun ItemEditDialog(it0: Item, onDismiss: () -> Unit, onSave: (Item) -> U
     var kh by remember { mutableStateOf(it0.carb100?.g() ?: "") }
     var zu by remember { mutableStateOf(it0.sugar100?.g() ?: "") }
     var ew by remember { mutableStateOf(it0.protein100?.g() ?: "") }
-    fun build() = it0.copy(name = name.trim().ifBlank { it0.name }, kcal100 = kc.toDoubleDe() ?: 0.0, fat100 = ft.toDoubleDe(), carb100 = kh.toDoubleDe(), sugar100 = zu.toDoubleDe(), protein100 = ew.toDoubleDe())
+    var sweet by remember { mutableStateOf(it0.sweet) }
+    fun build() = it0.copy(name = name.trim().ifBlank { it0.name }, kcal100 = kc.toDoubleDe() ?: 0.0, fat100 = ft.toDoubleDe(), carb100 = kh.toDoubleDe(), sugar100 = zu.toDoubleDe(), protein100 = ew.toDoubleDe(), sweet = sweet)
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text("Nährwerte pro 100 g") },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -574,6 +582,13 @@ private fun ItemEditDialog(it0: Item, onDismiss: () -> Unit, onSave: (Item) -> U
             }
             NumField("Eiweiß g", ew, { ew = it }, Modifier.fillMaxWidth().padding(top = 8.dp))
             Muted("Steht auf der Verpackung in der Nährwerttabelle. Bei Kaffee, Tee oder Wasser ist fast alles 0.", Modifier.padding(top = 6.dp))
+            if (it0.sweet.isNotEmpty()) {
+                Label("Süßungsmittel laut Zutaten")
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    it0.sweet.forEach { sw -> FilterChip(selected = sw in sweet, onClick = { sweet = if (sw in sweet) sweet - sw else sweet + sw }, label = { Text(sw) }) }
+                }
+                Muted("Steht es nicht auf der Packung, antippen zum Entfernen.")
+            }
             TextButton(onClick = { onSaveAsFood(build()) }) { Text("Als eigenes Lebensmittel speichern") }
         } },
         confirmButton = { TextButton(onClick = { onSave(build()) }) { Text("Übernehmen") } },

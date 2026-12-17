@@ -1,5 +1,7 @@
 package de.bauchgefuehl.app.ui
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Intent
@@ -361,11 +363,13 @@ private fun InputLogSection() {
     var on by remember { mutableStateOf(InputLog.enabled) }
     var count by remember { mutableStateOf(InputLog.size()) }
     var show by remember { mutableStateOf<String?>(null) }
-    // Versteckt: nur eine unauffällige Zeile ganz unten, aufklappbar
+    // Versteckt: nur eine unauffällige Zeile ganz unten, aufklappbar; beim Aufklappen mitscrollen
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(open) { if (open) { kotlinx.coroutines.delay(80); bring.bringIntoView() } }
     TextButton(onClick = { open = !open; count = InputLog.size() }, modifier = Modifier.padding(horizontal = 8.dp)) {
         Text("Für Rückmeldungen: Eingabe-Protokoll " + if (open) "▴" else "▾", color = LocalExtra.current.muted)
     }
-    if (open) SectionCard("Eingabe-Protokoll") {
+    if (open) Box(Modifier.bringIntoViewRequester(bring)) { SectionCard("Eingabe-Protokoll") {
         Muted("Hält fest, woher Lebensmittel und Medikamente kamen (Barcode, Suche, Foto, Zutatenliste, KI, Medikationsplan) und was die App daraus gemacht hat: Nährwerte, Auslöser und warum, Alkohol, Koffein, Süßstoff. Bleibt auf dem Handy, bis du es selbst teilst – zum Beispiel per WhatsApp zusammen mit einem Foto der Verpackung, wenn etwas falsch erkannt wurde.")
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { on = !on; InputLog.setEnabled(ctx, on) }.padding(top = 8.dp)) {
             Text("Protokoll führen", Modifier.weight(1f))
@@ -384,7 +388,7 @@ private fun InputLogSection() {
             OutlinedButton(enabled = count > 0, onClick = { show = InputLog.read() }) { Text("Ansehen") }
             TextButton(enabled = count > 0, onClick = { InputLog.clear(); count = 0 }) { Text("Löschen") }
         }
-    }
+    } }
     show?.let { t ->
         AlertDialog(onDismissRequest = { show = null }, title = { Text("Eingabe-Protokoll") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(t.lines().takeLast(400).joinToString("\n"), fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) } },
