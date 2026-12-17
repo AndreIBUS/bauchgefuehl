@@ -69,7 +69,7 @@ object ClaudeAi {
 
     internal val FORMAT = """
 Antworte NUR mit einem JSON-Objekt in diesem Format, ohne weiteren Text:
-{"komponenten":[{"name":"deutscher Name","gramm":Zahl,"kcal100":Zahl,"fett100":Zahl,"kh100":Zahl,"zucker100":Zahl,"eiweiss100":Zahl}],"ausloeser":["…"],"vielleicht_versteckt":["…"],"hinweis":"ein kurzer Satz auf Deutsch"}
+{"komponenten":[{"name":"Name der Komponente auf Deutsch, z. B. Vollkornbrot","gramm":Zahl,"kcal100":Zahl,"fett100":Zahl,"kh100":Zahl,"zucker100":Zahl,"eiweiss100":Zahl}],"ausloeser":["…"],"vielleicht_versteckt":["…"],"hinweis":"ein kurzer Satz auf Deutsch"}
 Erlaubte Werte für ausloeser und vielleicht_versteckt: ${K.TAGS.keys.joinToString(", ")}.
 Bedeutung: fruktan=Zwiebel/Knoblauch/Lauch/Inulin, weizen=Weizen/Roggen/Gerste/Dinkel, laktose=Milchprodukte mit Laktose, fruktose=Fruktoseüberschuss (Apfel, Birne, Honig, Agave), polyole=Zuckeralkohole oder Steinobst/Pilze/Blumenkohl, gos=Hülsenfrüchte, fett=sehr fettig/frittiert, scharf, kaffee=Koffein, alkohol, kohlensaeure, suessstoff, ballast=sehr ballaststoffreich.
 "vielleicht_versteckt" = Zutaten, die man nicht sieht, die in so einem Gericht aber üblich sind (z. B. Zwiebel in Soßen).
@@ -106,7 +106,7 @@ Fett ist wichtig, weil danach Verdauungsenzyme dosiert werden: schätze fett100 
         fun strs(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } }?.filter { it in K.TAGS } ?: emptyList()
         val items = o.optJSONArray("komponenten")?.let { a ->
             (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
-                AiItem(it.optString("name", "Unbekannt").take(60), it.optDouble("gramm", 100.0).coerceAtLeast(0.0),
+                AiItem(it.optString("name", "").trim().takeUnless { n -> n.isBlank() || n.startsWith("deutscher Name") || n.startsWith("Name der Komponente") }?.take(60) ?: "Unbekannt (Name ergänzen)", it.optDouble("gramm", 100.0).coerceAtLeast(0.0),
                     it.optDouble("kcal100", 0.0).coerceAtLeast(0.0), it.optDouble("fett100").takeIf { f -> !f.isNaN() && f >= 0 },
                     it.optDouble("kh100").takeIf { f -> !f.isNaN() && f >= 0 }, it.optDouble("zucker100").takeIf { f -> !f.isNaN() && f >= 0 },
                     it.optDouble("eiweiss100").takeIf { f -> !f.isNaN() && f >= 0 })

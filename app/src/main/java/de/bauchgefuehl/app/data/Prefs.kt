@@ -10,6 +10,11 @@ class Prefs(c: Context) {
     private val sp = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var theme by mutableStateOf(sp.getString("theme", "system") ?: "system"); private set
+    /** Schriftgröße in der App: system (wie Handy), limit (höchstens etwas größer), normal, small. */
+    var textSize by mutableStateOf(sp.getString("text_size", "system") ?: "system"); private set
+    fun changeTextSize(v: String) { textSize = v; sp.edit().putString("text_size", v).apply() }
+    /** Schriftfaktor für die App aus der Systemeinstellung und der Wahl in den Einstellungen. */
+    fun fontScale(system: Float): Float = when (textSize) { "limit" -> minOf(system, 1.1f); "normal" -> 1f; "small" -> 0.9f; else -> system }
     /** App im Hochformat festhalten (Standard: an). */
     var portrait by mutableStateOf(sp.getBoolean("portrait", true)); private set
     var remindersOn by mutableStateOf(sp.getBoolean("rem_on", false)); private set

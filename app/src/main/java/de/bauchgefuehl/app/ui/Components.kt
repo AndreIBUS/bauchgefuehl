@@ -221,3 +221,11 @@ fun QuickIcon(kind: String, modifier: Modifier = Modifier.size(38.dp)) {
         }
     }
 }
+
+/** Einzeilige Beschriftung, die bei großer Systemschrift verkleinert statt abgeschnitten wird. */
+@Composable
+fun FitText(text: String, style: androidx.compose.ui.text.TextStyle, color: Color = Color.Unspecified, modifier: Modifier = Modifier) {
+    val c = if (color != Color.Unspecified) color else style.color.let { if (it != Color.Unspecified) it else androidx.compose.material3.LocalContentColor.current }
+    androidx.compose.foundation.text.BasicText(text, modifier, style = style.copy(color = c), maxLines = 1, softWrap = false,
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp))
+}

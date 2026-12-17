@@ -73,7 +73,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                             modifier = Modifier.weight(1f).height(92.dp)) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 QuickIcon(k)
-                                Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = if (k == "meal") Color(0xFF2A1406) else MaterialTheme.colorScheme.onSurface)
+                                FitText(label, androidx.compose.ui.text.TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = if (k == "meal") Color(0xFF2A1406) else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 3.dp))
                             }
                         }
                     }
@@ -129,7 +129,7 @@ fun Pill(t: String, hot: Boolean = false) {
 private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (Edit) -> Unit) {
     val edit = when (e) { is Meal -> Edit.M(e); is Stool -> Edit.S(e); is Mood -> Edit.O(e); is Med -> Edit.D(e); is Menses -> Edit.P(e) }
     Row(Modifier.fillMaxWidth().clickable { onEdit(edit) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text(if (e is Menses) "" else e.ts.hm(), fontWeight = FontWeight.SemiBold, modifier = Modifier.width(56.dp))
+        Text(if (e is Menses) "" else e.ts.hm(), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 56.dp).padding(end = 6.dp))
         if (e is Stool && !e.empty) BristolIcon(e.bristol, Modifier.size(34.dp, 22.dp).padding(end = 6.dp))
         Column(Modifier.weight(1f)) {
             when (e) {
@@ -250,7 +250,7 @@ private fun MacroBar(label: String, v: Double, goal: Int?, color: Color, m: Modi
 @Composable
 private fun SideStat(label: String, value: String, m: Modifier) {
     Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
-        Muted(label); Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        FitText(label, androidx.compose.ui.text.TextStyle(fontSize = 14.sp), color = LocalExtra.current.muted); FitText(value, androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold))
     }
 }
 

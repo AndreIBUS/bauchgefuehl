@@ -1,5 +1,6 @@
 package de.bauchgefuehl.app
 
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -27,6 +28,7 @@ class ScreenshotTest {
     private val out = "build/screens"
 
     private fun seed(repo: Repo) = runBlocking {
+        if (repo.dishes.first().isNotEmpty()) return@runBlocking
         val H = 3_600_000L
         val today = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         repo.saveDish(de.bauchgefuehl.app.data.Dish(name = "Fischstäbchen mit Kartoffelpüree", items = listOf(Item("Fischstäbchen", 200.0, 150.0, 10.0, 18.0, 1.0, 12.0), Item("Kartoffelpüree", 80.0, 250.0, 3.0, 12.0, 1.0, 2.0))))
@@ -123,5 +125,26 @@ class ScreenshotTest {
         }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/4d-foto-offline.png")
+    }
+
+    /** Große Systemschrift (130 %, wie auf manchen Xiaomi-Handys): links wie Handy, rechts „Begrenzt“. */
+    @Test fun bigFont() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx); val prefs = Prefs(ctx)
+        seed(repo)
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        val mode = androidx.compose.runtime.mutableStateOf("system")
+        rule.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            prefs.changeTextSize(mode.value)
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, prefs.fontScale(d.fontScale))) {
+                BauchTheme(prefs.theme) { App(repo, prefs, mutableStateOf(false)) }
+            }
+        }
+        rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/10a-schrift-gross.png")
+        mode.value = "limit"; rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/10b-schrift-begrenzt.png")
+        prefs.changeTextSize("system"); org.robolectric.RuntimeEnvironment.setFontScale(1f)
     }
 }

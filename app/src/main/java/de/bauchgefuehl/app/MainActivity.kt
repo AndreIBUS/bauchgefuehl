@@ -49,7 +49,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         applyOrientation()
         setContent { BauchTheme(prefs.theme) {
             androidx.compose.runtime.LaunchedEffect(prefs.portrait) { applyOrientation() }
-            Box { App(repo, prefs, openMood); if (AppLock.locked.value) LockScreen(this@MainActivity) }
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, prefs.fontScale(d.fontScale))) {
+                Box { App(repo, prefs, openMood); if (AppLock.locked.value) LockScreen(this@MainActivity) }
+            }
         } }
     }
 
@@ -122,7 +125,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
         bottomBar = {
             NavigationBar {
                 tabs.forEachIndexed { i, (label, icon) ->
-                    NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Icon(icon, null) }, label = { Text(label, maxLines = 1) })
+                    NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Icon(icon, null) }, label = { de.bauchgefuehl.app.ui.FitText(label, androidx.compose.material3.MaterialTheme.typography.labelMedium) })
                 }
             }
         },

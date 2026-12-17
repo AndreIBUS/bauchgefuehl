@@ -168,6 +168,16 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
         SectionCard("Darstellung") {
             val opts = linkedMapOf("system" to "Automatisch (wie Gerät)", "light" to "Hell", "dark" to "Dunkel")
             ChipsSingle(opts.values.toList(), opts[prefs.theme] ?: "Automatisch (wie Gerät)") { v -> prefs.changeTheme(opts.entries.first { it.value == v }.key) }
+            Text("Schriftgröße in der App", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+            val sizes = linkedMapOf("system" to "Wie Handy", "limit" to "Begrenzt", "normal" to "Normal", "small" to "Klein")
+            ChipsSingle(sizes.values.toList(), sizes[prefs.textSize] ?: "Wie Handy") { v -> prefs.changeTextSize(sizes.entries.first { it.value == v }.key) }
+            val sys = ctx.resources.configuration.fontScale
+            Muted("Am Handy eingestellt: ${(sys * 100).toInt()} %. " + when (prefs.textSize) {
+                "limit" -> "Die App wird höchstens 110 % groß, der Rest des Handys bleibt, wie er ist."
+                "normal" -> "Die App nutzt immer die normale Größe (100 %)."
+                "small" -> "Die App nutzt eine etwas kleinere Schrift (90 %)."
+                else -> "Die App folgt der Schriftgröße des Handys. Bricht Text unschön um, hilft „Begrenzt“."
+            })
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { prefs.changePortrait(!prefs.portrait) }) {
                 Column(Modifier.weight(1f)) {
                     Text("Immer Hochformat", fontWeight = FontWeight.SemiBold)
