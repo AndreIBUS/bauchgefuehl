@@ -103,6 +103,10 @@ class ScreenshotTest {
         rule.onAllNodesWithText("Honig")[1].performClick(); rule.waitForIdle()
         rule.onNodeWithText("2 TL (ca. 14 g)").performScrollTo(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/4e-mengen.png")
+        rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("4 Kartoffeln, Butter, 250 g Quark"); rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Alle 3 übernehmen")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/4f-zutaten.png")
+        rule.onAllNodes(hasSetTextAction())[0].performTextReplacement(""); rule.waitForIdle()
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Pangrol 40000")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/4-mahlzeit.png")
         rule.onNodeWithText("Abbrechen").performClick(); rule.waitForIdle()
@@ -110,6 +114,17 @@ class ScreenshotTest {
         rule.onNodeWithText("Dunkel").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("Tagebuch").performClick(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/6-dunkel.png")
+    }
+
+    @Test fun medPlan() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx)
+        val plan = listOf(de.bauchgefuehl.app.data.PlanMed("L-Thyroxin", "50 µg", "1-0-0-0"), de.bauchgefuehl.app.data.PlanMed("Pantoprazol", "20 mg", "1-0-0-0"),
+            de.bauchgefuehl.app.data.PlanMed("Mebeverin", "135 mg", "1-1-1-0"), de.bauchgefuehl.app.data.PlanMed("Buscopan", "10 mg", "", kind = "bei Bedarf"))
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.MedEditor(null, emptyList(), Profile(plan = plan), repo) {} } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Mebeverin · 1-1-1-0").performClick(); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/4g-medplan.png")
     }
 
     @Test fun vision() {

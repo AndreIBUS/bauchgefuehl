@@ -119,6 +119,8 @@ data class Profile(
     val sym: List<String> = emptyList(), val meds: String = "", val intol: String = "",
     /** Enzymersatz (z. B. Pangrol): Name, Lipase-Einheiten pro Kapsel, Einheiten pro g Fett (ärztlich festgelegt). */
     val enzName: String = "", val enzUnits: Long? = null, val enzPerG: Int? = null,
+    /** Aus dem Medikationsplan übernommen (Data-Matrix-Code). */
+    val plan: List<PlanMed> = emptyList(),
 ) {
     val enzymeOn get() = enzName.isNotBlank() && (enzUnits ?: 0) > 0 && (enzPerG ?: 0) > 0
     /** Empfohlene Kapseln für [fat] g Fett: aufgerundet ab einem Viertel Kapsel. */
@@ -200,7 +202,7 @@ object Codec {
 
     fun parseProfile(o: JSONObject) = Profile(o.s("sex"), o.iOrNull("born"), o.iOrNull("height"), o.s("sub"), o.iOrNull("since"),
         o.strs("dx"), o.s("dxo"), o.strs("done"), o.strs("fam"), o.strs("sym"), o.s("meds"), o.s("intol"),
-        o.s("enzName"), o.lOrNull("enzUnits"), o.iOrNull("enzPerG"))
+        o.s("enzName"), o.lOrNull("enzUnits"), o.iOrNull("enzPerG"), MedPlan.fromJson(o.optJSONArray("plan")?.toString() ?: "[]"))
 
     fun profileJson(p: Profile): JSONObject = JSONObject().apply {
         put("id", "profile"); put("type", "profile"); put("ts", System.currentTimeMillis())
@@ -208,5 +210,6 @@ object Codec {
         put("since", p.since ?: JSONObject.NULL); put("dx", arr(p.dx)); put("dxo", p.dxo); put("done", arr(p.done))
         put("fam", arr(p.fam)); put("sym", arr(p.sym)); put("meds", p.meds); put("intol", p.intol)
         put("enzName", p.enzName); put("enzUnits", p.enzUnits ?: JSONObject.NULL); put("enzPerG", p.enzPerG ?: JSONObject.NULL)
+        if (p.plan.isNotEmpty()) put("plan", org.json.JSONArray(MedPlan.toJson(p.plan)))
     }
 }

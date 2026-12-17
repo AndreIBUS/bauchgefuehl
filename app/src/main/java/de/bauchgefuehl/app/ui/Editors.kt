@@ -177,7 +177,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     var searching by remember { mutableStateOf(false) }
     LaunchedEffect(q) {
         val t = q.trim(); online = emptyList()
-        if (t.length < 3) { searching = false; return@LaunchedEffect }
+        if (t.length < 3 || Ingredients.split(t).isNotEmpty()) { searching = false; return@LaunchedEffect }
         searching = true; kotlinx.coroutines.delay(650)
         online = runCatching { OpenFoodFacts.search(t) }.getOrElse { info = "Online-Suche nicht erreichbar."; emptyList() }
         searching = false
@@ -293,8 +293,35 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         }
 
         val t = q.trim()
-        if (t.isNotEmpty()) {
-            val myHits = dishes.filter { d -> t.split(' ').filter { it.isNotBlank() }.all { d.name.contains(it, true) } }.take(5)
+        val multi = remember(t, dishes) { Ingredients.findAll(t, dishes) }
+        if (multi.isNotEmpty()) {
+            val found = multi.filter { it.item != null }
+            val withAll = remember(t, dishes) { Ingredients.dishesWith(t, dishes) }.take(5)
+            Card(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                if (withAll.isNotEmpty()) { ListHeader("Meine Gerichte mit diesen Zutaten"); withAll.forEach { d -> DishRow(d) { addItem(d.asItem(), d.tags) } } }
+                ListHeader("${multi.size} Zutaten")
+                multi.forEach { h ->
+                    val it = h.item
+                    if (it != null) ResultRow(it.name, "für „${h.part.text.take(30)}“ · " + (Portions.describe(it.name, it.g)?.let { d -> "$d · " } ?: "") +
+                        "${it.g.roundToInt()} g · ${it.kcal.roundToInt()} kcal") { items += it; tags = tags + h.tags; info = "${it.name} übernommen." }
+                    else ResultRow("„${h.part.term.take(30)}“ – einzeln suchen", "nicht in der Liste, tippen für die Online-Suche", icon = false) { q = h.part.term }
+                }
+                if (found.isNotEmpty()) Button(onClick = {
+                    found.forEach { h -> items += h.item!!; tags = tags + h.tags }
+                    val missing = multi.filter { it.item == null }
+                    q = ""; online = emptyList()
+                    info = "${found.size} Zutaten übernommen – Mengen bitte prüfen." + if (missing.isNotEmpty()) " Nicht gefunden: " + missing.joinToString(", ") { it.part.term } + "." else ""
+                }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) { Text(if (found.size == multi.size) "Alle ${found.size} übernehmen" else "${found.size} gefundene übernehmen") }
+                Muted("Tipp: Mengen gleich mitschreiben, z. B. „4 Kartoffeln, 250 g Quark, Butter“.", Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                HorizontalDivider(Modifier.padding(top = 4.dp))
+                ResultRow("Mit KI aufschlüsseln", "Claude schätzt Mengen und Nährwerte der ganzen Mahlzeit", icon = false) {
+                    if (aiOn) runAi("Beschreibung wird ausgewertet") { ClaudeAi.mealFromText(ctx, t) } else viaClaudeApp { ClaudeShare.sendText(ctx, ClaudeAi.promptText(t)) }
+                }
+            }
+        } else if (t.isNotEmpty()) {
+            val words = t.split(' ').filter { it.isNotBlank() }
+            val myHits = (dishes.filter { d -> words.all { d.name.contains(it, true) } } +
+                dishes.filter { d -> d.items.size > 1 && words.all { w -> d.items.any { i -> i.name.contains(w, true) } } }).distinct().take(5)
             val baseHits = K.FOODS.filter { it.name.contains(t, ignoreCase = true) }.take(6)
             Card(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 if (myHits.isNotEmpty()) { ListHeader("Meine Gerichte & Lebensmittel"); myHits.forEach { d -> DishRow(d) { addItem(d.asItem(), d.tags) } } }
@@ -342,6 +369,13 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                         IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, "Entfernen") }
                     }
                     PortionRow(it) { g -> items[i] = it.copy(g = g) }
+                    dishes.firstOrNull { d -> d.items.size > 1 && d.name == it.name }?.let { d ->
+                        TextButton(onClick = {
+                            val f = if (d.grams > 0) it.g / d.grams else 1.0
+                            items.removeAt(i); items.addAll(i, d.items.map { c -> c.copy(g = (c.g * f * 10).roundToInt() / 10.0) })
+                            info = "„${d.name}“ in ${d.items.size} Zutaten aufgeteilt – Mengen gelten nur für heute, das gespeicherte Gericht bleibt gleich."
+                        }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Zutaten einzeln anpassen", fontSize = 13.sp) }
+                    }
                     Nutrition.check(it)?.let { iss ->
                         Column(Modifier.padding(end = 8.dp, top = 2.dp)) {
                             Text("⚠ ${iss.text}", color = LocalExtra.current.warn, fontSize = 13.sp, lineHeight = 18.sp)
@@ -601,7 +635,7 @@ private fun ResultRow(title: String, sub: String, icon: Boolean = true, onClick:
 @Composable
 private fun MedSuggestions(entries: List<Entry>, profile: Profile, current: String, onPick: (String, String?) -> Unit) {
     val recent = entries.filterIsInstance<Med>().filter { it.mealId == null }.sortedByDescending { it.ts }.distinctBy { it.name.lowercase() }.take(5)
-    val regular = profile.meds.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }
+    val regular = profile.meds.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() && profile.plan.none { p -> p.name.equals(it, true) } }
     val common = if (current.length >= 2) K.COMMON_MEDS.filter { it.contains(current, true) } else emptyList()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         recent.forEach { m -> AssistChip(onClick = { onPick(m.name, m.dose) }, label = { Text(m.name + if (m.dose.isNotBlank()) " · ${m.dose}" else "") }) }
@@ -790,6 +824,16 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
         scope.launch { repo.save((existing ?: Med(ts = 0, name = "", dose = "", kind = "")).copy(id = existing?.id ?: newId(), ts = time.resolve(), name = name.trim(), dose = dose.trim(), kind = kind, note = note.trim(), pzn = p)); onDone() }
     }) {
         TimeButton(time)
+        if (profile.plan.isNotEmpty()) {
+            Label("Aus deinem Medikationsplan")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                profile.plan.forEach { m ->
+                    FilterChip(selected = name.equals(m.name, true), onClick = {
+                        name = m.name; dose = m.strength.ifBlank { m.schema }; kind = m.kind; pzn = m.pzn; pznInfo = null
+                    }, label = { Text(m.name + if (m.schema.isNotBlank()) " · ${m.schema}" else "") })
+                }
+            }
+        }
         Label("Name")
         MedSuggestions(entries, profile, name) { n, d -> name = n; if (d != null) dose = d
             if (pzn.isBlank()) known.firstOrNull { it.name.equals(n, true) }?.let { pzn = it.pzn } }
@@ -818,6 +862,10 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
         }
         Label("Einnahme")
         ChipsSingle(listOf("bei Bedarf", "regelmäßig", "zur Mahlzeit"), kind) { kind = it }
+        if (profile.plan.isEmpty()) MedPlanScan(known, profile.plan, "Medikationsplan scannen", Modifier.padding(top = 12.dp)) { l ->
+            scope.launch { repo.saveProfile(profile.copy(plan = l)) }
+            Toast.makeText(ctx, "${l.size} Medikamente aus dem Plan übernommen", Toast.LENGTH_SHORT).show()
+        }
         K.medEffect(name)?.let {
             Surface(shape = RoundedCornerShape(12.dp), color = LocalExtra.current.soft, modifier = Modifier.padding(top = 12.dp)) { Text("Hinweis: $it", Modifier.padding(12.dp), fontSize = 14.sp) }
         }

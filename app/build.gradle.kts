@@ -6,7 +6,7 @@ plugins {
 }
 
 // Version: eine Stelle für alles. Releases werden per Git-Tag v<version> auf GitHub gebaut.
-val appVersion = (findProperty("appVersion") as String?)?.removePrefix("v") ?: "0.16.3"
+val appVersion = (findProperty("appVersion") as String?)?.removePrefix("v") ?: "0.17.0"
 val updateRepo = (findProperty("updateRepo") as String?) ?: System.getenv("GITHUB_REPOSITORY") ?: ""
 fun versionCodeOf(v: String) = v.split('.', '-').take(3).map { it.toIntOrNull() ?: 0 }.let { (a, b, c) -> a * 10000 + b * 100 + c }
 

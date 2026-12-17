@@ -11,7 +11,7 @@ import de.bauchgefuehl.app.data.K
 import de.bauchgefuehl.app.data.Profile
 
 @Composable
-fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onDeleteDish: (String) -> Unit = {}, onSave: (Profile) -> Unit) {
+fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onDeleteDish: (String) -> Unit = {}, known: List<de.bauchgefuehl.app.data.Med> = emptyList(), onSave: (Profile) -> Unit) {
     var sex by remember(p) { mutableStateOf(p.sex) }
     var born by remember(p) { mutableStateOf(p.born?.toString() ?: "") }
     var height by remember(p) { mutableStateOf(p.height?.toString() ?: "") }
@@ -27,6 +27,9 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
     var enzName by remember(p) { mutableStateOf(p.enzName) }
     var enzUnits by remember(p) { mutableStateOf(p.enzUnits?.toString() ?: "") }
     var enzPerG by remember(p) { mutableStateOf(p.enzPerG?.toString() ?: "") }
+    var plan by remember(p) { mutableStateOf(p.plan) }
+    fun current() = Profile(sex, born.toIntOrNull(), height.toIntOrNull(), sub, since.toIntOrNull(), dx.toList(), dxo.trim(), done.toList(), fam.toList(), sym.toList(),
+        meds.trim(), intol.trim(), enzName.trim(), enzUnits.toLongOrNull(), enzPerG.toIntOrNull(), plan)
     fun Set<String>.tog(k: String) = if (k in this) this - k else this + k
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -50,6 +53,17 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             Label("In der Familie"); ChipsMulti(K.FAM, fam) { fam = fam.tog(it) }
             Label("Aktuell bemerkt"); ChipsMulti(K.SYM, sym) { sym = sym.tog(it) }
             OutlinedTextField(meds, { meds = it }, label = { Text("Regelmäßige Medikamente (mit Komma)") }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp))
+            if (plan.isNotEmpty()) { Label("Aus dem Medikationsplan"); MedPlanList(plan) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                MedPlanScan(known, plan, if (plan.isEmpty()) "Medikationsplan scannen" else "Neu scannen") { l ->
+                    plan = l
+                    val have = meds.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }
+                    meds = (have + l.filter { it.kind == "regelmäßig" }.map { it.name }.filter { n -> have.none { it.equals(n, true) } }).joinToString(", ")
+                    onSave(current())
+                }
+                if (plan.isNotEmpty()) TextButton(onClick = { plan = emptyList(); onSave(current()) }) { Text("Plan entfernen") }
+            }
+            if (plan.isEmpty()) Muted("Den quadratischen Code oben rechts auf dem bundeseinheitlichen Medikationsplan scannen – die Medikamente stehen dann beim Eintragen zur Auswahl.", Modifier.padding(top = 4.dp))
             OutlinedTextField(intol, { intol = it }, label = { Text("Bekannte Unverträglichkeiten / Allergien") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
         SectionCard("Enzym zu den Mahlzeiten") {
@@ -82,8 +96,7 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
                 dismissButton = { TextButton(onClick = { ask = null }) { Text("Abbrechen") } }) }
         }
         Button(onClick = {
-            onSave(Profile(sex, born.toIntOrNull(), height.toIntOrNull(), sub, since.toIntOrNull(), dx.toList(), dxo.trim(), done.toList(), fam.toList(), sym.toList(),
-                meds.trim(), intol.trim(), enzName.trim(), enzUnits.toLongOrNull(), enzPerG.toIntOrNull()))
+            onSave(current())
         }, modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp)) { Text("Profil speichern") }
     }
 }
