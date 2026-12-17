@@ -208,6 +208,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                     // Codes mit 2 am Anfang vergeben Läden selbst (z. B. Lidl, Aldi) – in der Datenbank steht oft ein ganz anderes Produkt
                     val own = code.startsWith("2") && (code.length == 8 || code.length == 13)
                     info = listOfNotNull(
+                        prod.warning?.let { "⚠ $it – bitte Name und Werte mit der Packung vergleichen." },
                         if (own) "Achtung: ladeneigener Barcode. In der Datenbank steht dazu „${prod.name}“${if (prod.brand.isNotBlank()) " (${prod.brand})" else ""} – das kann ein ganz anderes Produkt sein. Bitte Name und Werte mit der Packung vergleichen." else null,
                         prod.ingredients.takeIf { it.isNotBlank() }?.let { "Zutaten: $it" }).joinToString("\n").ifBlank { null }
                 }
@@ -352,7 +353,8 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 else if (online.isEmpty() && t.length >= 3) Muted("Nichts gefunden.", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 else if (t.length < 3) Muted("Ab 3 Buchstaben wird online gesucht.", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 online.take(15).forEach { p ->
-                    ResultRow(p.name, listOf(p.brand, p.store).filter { it.isNotBlank() }.distinct().joinToString(" · ").let { if (it.isBlank()) per100(p.item()) else "$it\n${per100(p.item())}" }) {
+                    ResultRow(p.name, listOf(p.brand, p.store).filter { it.isNotBlank() }.distinct().joinToString(" · ").let { if (it.isBlank()) per100(p.item()) else "$it\n${per100(p.item())}" } +
+                        (p.warning?.let { w -> "\n⚠ $w – Werte prüfen" } ?: "")) {
                         InputLog.product("Online-Suche „$t“", p); addItem(p.item(), p.tags, "Aus der Online-Suche übernommen"); ean = p.code
                     }
                 }

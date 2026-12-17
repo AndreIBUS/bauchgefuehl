@@ -83,3 +83,35 @@ class InputCheckTest {
         InputLog.setEnabled(ctx, false); InputLog.add("x"); assertEquals(1, InputLog.size()); InputLog.setEnabled(ctx, true)
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class OffWarningTest {
+    @Test fun mixedUpEntry() {
+        val bad = OpenFoodFacts.Product("20216221", "Cocktailtomaten", "Real", 131.0, 100.0, 5.7, "", emptyList(), 0.0, 0.0, 20.0, "Lidl", "Bavette d'Aloyau sous vide")
+        val good = OpenFoodFacts.Product("1", "Cocktailtomaten", "Lidl", 20.0, 100.0, 0.2, "", emptyList(), 3.0, 2.6, 1.0)
+        assertTrue(bad.warning!!.contains("Bavette")); assertNull(good.warning)
+        assertEquals(listOf(good, bad), OpenFoodFacts.rank("cocktailtomaten", listOf(bad, good)))
+        assertNull(OpenFoodFacts.Product("2", "Vollmilch", "", 64.0, 200.0, 3.5, "", emptyList(), 4.8, 4.8, 3.4, "", "Whole milk").warning)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+class CodeFromPhotoTest {
+    @Test fun readsDenseDataMatrix() {
+        // Großer Plan mit Umlauten, ähnlich dicht wie ein echter Medikationsplan
+        val xml = "<MP v=\"026\" U=\"ABCDEF0123456789\" l=\"de-DE\"><P g=\"Max\" f=\"Müller\" b=\"19560217\"/><S>" +
+            (1..8).joinToString("") { "<M a=\"Präparat $it\" m=\"1\" v=\"1\" r=\"Blutdruck\"><W w=\"Wirkstoff $it\" s=\"${it * 5} mg\"/></M>" } + "</S></MP>"
+        val m = com.google.zxing.datamatrix.DataMatrixWriter().encode(xml, com.google.zxing.BarcodeFormat.DATA_MATRIX, 0, 0)
+        val cell = 8; val pad = 60
+        val w = m.width * cell + 2 * pad; val h = m.height * cell + 2 * pad
+        val px = IntArray(w * h) { android.graphics.Color.WHITE }
+        for (y in 0 until m.height) for (x in 0 until m.width) if (m[x, y])
+            for (dy in 0 until cell) for (dx in 0 until cell) px[(pad + y * cell + dy) * w + pad + x * cell + dx] = android.graphics.Color.BLACK
+        val b = android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val raw = CodeFromPhoto.decode(b)
+        assertNotNull(raw)
+        val p = MedPlan.parse(raw!!)!!
+        assertEquals(8, p.meds.size); assertEquals("Präparat 3", p.meds[2].name); assertEquals("1-0-1-0", p.meds[2].schema)
+    }
+}

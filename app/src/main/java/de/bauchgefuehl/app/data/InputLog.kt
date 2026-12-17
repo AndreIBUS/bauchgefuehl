@@ -70,6 +70,7 @@ object InputLog {
     fun product(how: String, p: OpenFoodFacts.Product) = add("$how: Open Food Facts ${p.code}",
         "Produkt: ${p.name}" + listOf(p.brand, p.store).filter { it.isNotBlank() }.joinToString(" · ", " (", ")").takeIf { p.brand.isNotBlank() || p.store.isNotBlank() }.orEmpty(),
         "pro 100 g: ${n(p.kcal100)} kcal, F ${n(p.fat100)}, KH ${n(p.carb100)}, Zucker ${n(p.sugar100)}, E ${n(p.protein100)} · Portion ${n(p.portion)} g",
+        p.warning?.let { "⚠ $it" },
         "Zutaten: ${p.ingredients.ifBlank { "(keine in der Datenbank)" }}",
         reasons(p.ingredients),
         K.sweetenersIn(p.ingredients).takeIf { it.isNotEmpty() }?.let { "Süßungsmittel laut Zutaten: ${it.joinToString(", ")}" })

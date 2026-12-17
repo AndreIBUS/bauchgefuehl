@@ -40,16 +40,16 @@ fun MedPlanScan(known: List<Med>, old: List<PlanMed>, label: String, modifier: M
         review = MedPlan.fillNames(all, known, old)
         askNext = false
     }
-    fun scan() {
-        val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_DATA_MATRIX, Barcode.FORMAT_QR_CODE).build()
-        scope.launch {
-            val raw = runCatching { GmsBarcodeScanning.getClient(ctx, opts).startScan().await().rawValue }.getOrNull() ?: return@launch
+    var choose by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    fun handle(raw: String) {
+        run {
             val p = MedPlan.parse(raw)
             de.bauchgefuehl.app.data.InputLog.add("Medikationsplan gescannt" + (p?.let { " (Seite ${it.page} von ${it.pages}, ${it.meds.size} Einträge)" } ?: " – nicht lesbar"),
                 "Code-Inhalt: ${raw.take(4000)}", *(p?.meds ?: emptyList()).map { m -> "• ${m.name.ifBlank { "(ohne Name)" }} · ${m.dose} · ${m.kind}" + (if (m.pzn.isNotBlank()) " · PZN ${m.pzn}" else "") + (if (m.note.isNotBlank()) " · ${m.note}" else "") }.toTypedArray())
             if (p == null) {
                 Toast.makeText(ctx, "Das ist kein Code eines Medikationsplans. Scanne den quadratischen Code oben rechts auf dem Plan.", Toast.LENGTH_LONG).show()
-                return@launch
+                return@run
             }
             // Neuer Plan (andere Kennung): von vorn sammeln
             if (pages.values.any { it.id != p.id }) pages = emptyMap()
@@ -57,15 +57,50 @@ fun MedPlanScan(known: List<Med>, old: List<PlanMed>, label: String, modifier: M
             if (pages.size < p.pages) askNext = true else startReview()
         }
     }
+    fun live() {
+        val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_DATA_MATRIX, Barcode.FORMAT_QR_CODE).build()
+        scope.launch {
+            val raw = runCatching { GmsBarcodeScanning.getClient(ctx, opts).startScan().await().rawValue }.getOrNull() ?: return@launch
+            handle(raw)
+        }
+    }
+    fun fromPhoto(uri: android.net.Uri) = scope.launch {
+        busy = true
+        val raw = runCatching { de.bauchgefuehl.app.data.CodeFromPhoto.read(ctx, uri) }.getOrNull()
+        busy = false
+        if (raw == null) {
+            de.bauchgefuehl.app.data.InputLog.add("Medikationsplan: kein Code im Foto gefunden")
+            Toast.makeText(ctx, "Kein Code im Foto gefunden. Den Code möglichst groß, gerade und scharf fotografieren, ohne Schatten.", Toast.LENGTH_LONG).show()
+        } else handle(raw)
+    }
+    var photoUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val camera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok -> if (ok) photoUri?.let { fromPhoto(it) } }
+    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { fromPhoto(it) } }
+    fun photo() {
+        val f = java.io.File(ctx.cacheDir, "photos").apply { mkdirs() }.let { java.io.File(it, "medplan.jpg") }
+        photoUri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+        camera.launch(photoUri!!)
+    }
 
-    OutlinedButton(onClick = { pages = emptyMap(); scan() }, modifier = modifier) { Text(label) }
+    OutlinedButton(onClick = { pages = emptyMap(); choose = true }, enabled = !busy, modifier = modifier) { Text(if (busy) "Code wird gelesen …" else label) }
+
+    if (choose) AlertDialog(onDismissRequest = { choose = false },
+        title = { Text("Code des Medikationsplans lesen") },
+        text = { Column {
+            Text("Der quadratische Code oben rechts auf dem Plan ist sehr dicht. Am zuverlässigsten klappt ein Foto: Code groß ins Bild, gerade von oben, scharf und ohne Schatten.")
+            Button(onClick = { choose = false; photo() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { Text("Foto aufnehmen") }
+            OutlinedButton(onClick = { choose = false; gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Bild aus der Galerie") }
+            OutlinedButton(onClick = { choose = false; live() }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Live-Scanner") }
+        } },
+        confirmButton = {}, dismissButton = { TextButton(onClick = { choose = false }) { Text("Abbrechen") } })
 
     if (askNext) {
         val total = pages.values.first().pages
         AlertDialog(onDismissRequest = { askNext = false },
             title = { Text("Seite ${pages.keys.sorted().joinToString(", ")} von $total gelesen") },
             text = { Text("Der Plan hat $total Seiten. Scanne jetzt den Code der nächsten Seite.") },
-            confirmButton = { TextButton(onClick = { askNext = false; scan() }) { Text("Nächste Seite scannen") } },
+            confirmButton = { TextButton(onClick = { askNext = false; choose = true }) { Text("Nächste Seite lesen") } },
             dismissButton = { TextButton(onClick = { startReview() }) { Text("Nur diese übernehmen") } })
     }
 
