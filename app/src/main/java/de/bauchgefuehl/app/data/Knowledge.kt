@@ -187,7 +187,7 @@ object K {
         "gos" to Regex("erbse|bohne|linse|kichererbse|soja(?!lecithin)", RegexOption.IGNORE_CASE),
         "scharf" to Regex("chili|cayenne|jalape|scharf", RegexOption.IGNORE_CASE),
         "kaffee" to Regex("koffein|coffein|kaffee", RegexOption.IGNORE_CASE),
-        "alkohol" to Regex("alkohol|wein|rum|likör", RegexOption.IGNORE_CASE),
+        "alkohol" to Regex("(?<!ohne )alkohol(?!frei)|(?<!sch)wein(?!essig|traube|blätter|stein|säure|beere)|\\brum\\b|likör", RegexOption.IGNORE_CASE),
         "suessstoff" to Regex("sucralose|aspartam|acesulfam|saccharin|cyclamat|stevia|steviol|neotam|advantam|thaumatin|neohesperidin|süßungsmittel|süssungsmittel|sweetener|\\be\\s?-?(950|951|952|954|955|957|959|960|961|962|969)\\b", RegexOption.IGNORE_CASE),
     )
     /** Süßstoffe und Zuckeralkohole (Polyole) mit E-Nummer, wie sie in Zutatenlisten stehen. */
@@ -201,6 +201,10 @@ object K {
     ).map { (n, r) -> n to Regex(r, RegexOption.IGNORE_CASE) }
     val POLYOLS = setOf("Sorbit", "Mannit", "Isomalt", "Maltit", "Lactit", "Xylit", "Erythrit")
     fun sweetenersIn(t: String?): List<String> = if (t.isNullOrBlank()) emptyList() else SWEETENERS.filter { it.second.containsMatchIn(t) }.map { it.first }
+
+    /** Welches Wort welchen Auslöser gesetzt hat (für das Eingabe-Protokoll). */
+    fun tagReasons(t: String?): Map<String, String> = if (t.isNullOrBlank()) emptyMap() else
+        KW.mapNotNull { (k, r) -> r.find(t)?.let { m -> k to t.substring(maxOf(0, m.range.first - 12), minOf(t.length, m.range.last + 13)).replace('\n', ' ') } }.toMap()
 
     fun tagsFromText(t: String?): List<String> = if (t.isNullOrBlank()) emptyList() else KW.filter { it.value.containsMatchIn(t) }.keys.toList()
 

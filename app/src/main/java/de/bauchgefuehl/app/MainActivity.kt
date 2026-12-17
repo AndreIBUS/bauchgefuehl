@@ -39,6 +39,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
+        de.bauchgefuehl.app.data.InputLog.init(applicationContext)
         Reminders.createChannel(this)
         Reminders.schedule(this)
         AutoBackup.schedule(this)

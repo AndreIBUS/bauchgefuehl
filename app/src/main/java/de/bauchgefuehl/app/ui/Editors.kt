@@ -76,7 +76,10 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     var mood by remember { mutableIntStateOf(6) }
     var bloat by remember { mutableIntStateOf(2) }
 
-    fun addItem(it: Item, t: List<String>) { items += it; tags = tags + t; q = ""; online = emptyList(); info = null }
+    fun addItem(it: Item, t: List<String>, how: String = "Hinzugefügt") {
+        items += it; tags = tags + t; q = ""; online = emptyList(); info = null
+        InputLog.add("$how: ${it.name}", InputLog.item(it), t.takeIf { l -> l.isNotEmpty() }?.let { l -> "Auslöser übernommen: " + l.joinToString(", ") { k -> K.TAGS[k] ?: k } })
+    }
 
     // KI-Erkennung (Foto, Verpackung, Text)
     val aiOn = remember { ClaudeAi.enabled(ctx) }
@@ -84,6 +87,8 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     var packageMode by remember { mutableStateOf(false) }
     fun applyAi(r: ClaudeAi.AiMeal) {
         r.items.forEach { items += it.item() }
+        InputLog.add("KI (Claude) erkannt", *r.items.map { "• " + InputLog.item(it.item()) }.toTypedArray(),
+            "Auslöser: " + r.tags.joinToString(", ") { K.TAGS[it] ?: it }, r.hidden.takeIf { it.isNotEmpty() }?.let { "Versteckt: " + it.joinToString(", ") }, r.hint.takeIf { it.isNotBlank() }?.let { "Hinweis: $it" })
         tags = tags + r.tags; aiHidden = r.hidden; q = ""; online = emptyList()
         info = listOfNotNull(if (r.items.isEmpty()) "Nichts erkannt." else "Von Claude geschätzt – bitte Mengen prüfen.", r.hint.takeIf { it.isNotBlank() }).joinToString(" ")
     }
@@ -98,6 +103,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     fun takeClaudeAnswer(silent: Boolean) {
         val t = ClaudeShare.pasted(ctx)
         if (t == null) { if (!silent) info = "In der Zwischenablage ist noch keine Antwort von Claude. Tippe in der Claude-App bei der Antwort auf Kopieren."; return }
+        InputLog.add("Antwort aus der Claude-App eingefügt", t.take(3000))
         runCatching { ClaudeAi.parseMeal(t) }.onSuccess { applyAi(it); awaitingClaude = false }.onFailure { if (!silent) info = "Die kopierte Antwort ließ sich nicht lesen." }
     }
     androidx.lifecycle.compose.LifecycleResumeEffect(awaitingClaude) { if (awaitingClaude) takeClaudeAnswer(silent = true); onPauseOrDispose { } }
@@ -109,6 +115,11 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     fun readLabelOnDevice(uri: Uri) = scope.launch {
         busy = true; info = "Verpackung wird gelesen …"
         runCatching { LabelReader.read(ctx, uri) }.onSuccess { l ->
+            InputLog.add("Zutatenliste/Verpackung auf dem Handy gelesen",
+                "Erkannter Text: ${l.text.take(2500)}",
+                "Gelesen pro 100 g: kcal ${l.kcal100 ?: "?"}, F ${l.fat100 ?: "?"}, KH ${l.carb100 ?: "?"}, Zucker ${l.sugar100 ?: "?"}, E ${l.protein100 ?: "?"}",
+                "Zutaten: ${l.ingredients ?: "(nicht gefunden)"}", InputLog.reasons(l.ingredients ?: l.text),
+                l.sweet.takeIf { it.isNotEmpty() }?.let { "Süßungsmittel: " + it.joinToString(", ") })
             tags = tags + l.tags
             if (l.kcal100 != null || l.fat100 != null) items += Item(q.trim().ifBlank { "Produkt (Foto)" }, l.kcal100 ?: 0.0, 100.0, l.fat100, l.carb100, l.sugar100, l.protein100, l.sweet)
             info = when {
@@ -134,6 +145,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         busy = true; info = "Foto wird auf dem Handy erkannt …"; visionHits = null; visionUri = uri
         runCatching { FoodVision.suggest(ctx, uri) }.onSuccess { s ->
             visionHits = s
+            InputLog.add("Foto offline erkannt", *s.map { "• ${it.name} ${(it.conf * 100).roundToInt()} % (Modell: ${it.labels.joinToString(", ")})" }.toTypedArray())
             info = when {
                 s.isEmpty() -> "Kein Gericht erkannt. Suche nach dem Namen" + if (claudeOk) " oder lass Claude genauer schauen." else "."
                 s.first().conf < 0.25f -> "Unsicher – tippe an, was passt. Menge danach prüfen."
@@ -190,9 +202,9 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             val p = runCatching { OpenFoodFacts.byBarcode(code) }
             busy = false
             p.onSuccess { prod ->
-                if (prod == null) info = "Produkt $code nicht in Open Food Facts. Suche nach dem Namen oder fotografiere die Zutatenliste."
-                else { addItem(prod.item(), prod.tags); info = prod.ingredients.takeIf { it.isNotBlank() }?.let { "Zutaten: $it" } }
-            }.onFailure { info = "Keine Verbindung zu Open Food Facts." }
+                if (prod == null) { info = "Produkt $code nicht in Open Food Facts. Suche nach dem Namen oder fotografiere die Zutatenliste."; InputLog.add("Barcode $code: nicht in Open Food Facts") }
+                else { InputLog.product("Barcode", prod); addItem(prod.item(), prod.tags, "Vom Barcode übernommen"); info = prod.ingredients.takeIf { it.isNotBlank() }?.let { "Zutaten: $it" } }
+            }.onFailure { info = "Keine Verbindung zu Open Food Facts."; InputLog.add("Barcode $code: keine Verbindung (${it.message})") }
         }
     }
     var galleryMenu by remember { mutableStateOf(false) }
@@ -205,6 +217,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 val ts = time.resolve()
                 val m = Meal(existing?.id ?: newId(), ts, meal, items.toList(), tags.filter { meal == "Getränk" || it !in K.DRINK_TAGS }, ean.trim(), note.trim(), fatManual.toDoubleDe())
                 repo.save(m)
+                InputLog.meal(m, de.bauchgefuehl.app.logic.Intake.day(listOf(m)))
                 if (profile.enzymeOn && enzCaps != null) {
                     val caps = enzCaps!!
                     repo.save(Med(linked?.id ?: newId(), ts, profile.enzName, "$caps × ${fmtUnits(profile.enzUnits!!)}", "zur Mahlzeit",
@@ -303,11 +316,12 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 multi.forEach { h ->
                     val it = h.item
                     if (it != null) ResultRow(it.name, "für „${h.part.text.take(30)}“ · " + (Portions.describe(it.name, it.g)?.let { d -> "$d · " } ?: "") +
-                        "${it.g.roundToInt()} g · ${it.kcal.roundToInt()} kcal") { items += it; tags = tags + h.tags; info = "${it.name} übernommen." }
+                        "${it.g.roundToInt()} g · ${it.kcal.roundToInt()} kcal") { items += it; tags = tags + h.tags; info = "${it.name} übernommen."; InputLog.add("Zutat „${h.part.text}“ übernommen", InputLog.item(it)) }
                     else ResultRow("„${h.part.term.take(30)}“ – einzeln suchen", "nicht in der Liste, tippen für die Online-Suche", icon = false) { q = h.part.term }
                 }
                 if (found.isNotEmpty()) Button(onClick = {
                     found.forEach { h -> items += h.item!!; tags = tags + h.tags }
+                    InputLog.add("Mehrere Zutaten „$t“", *multi.map { h -> "• „${h.part.text}“ → " + (h.item?.let(InputLog::item) ?: "nicht gefunden") }.toTypedArray())
                     val missing = multi.filter { it.item == null }
                     q = ""; online = emptyList()
                     info = "${found.size} Zutaten übernommen – Mengen bitte prüfen." + if (missing.isNotEmpty()) " Nicht gefunden: " + missing.joinToString(", ") { it.part.term } + "." else ""
@@ -332,7 +346,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 else if (t.length < 3) Muted("Ab 3 Buchstaben wird online gesucht.", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 online.take(15).forEach { p ->
                     ResultRow(p.name, listOf(p.brand, p.store).filter { it.isNotBlank() }.distinct().joinToString(" · ").let { if (it.isBlank()) per100(p.item()) else "$it\n${per100(p.item())}" }) {
-                        addItem(p.item(), p.tags); ean = p.code
+                        InputLog.product("Online-Suche „$t“", p); addItem(p.item(), p.tags, "Aus der Online-Suche übernommen"); ean = p.code
                     }
                 }
                 HorizontalDivider(Modifier.padding(top = 4.dp))
@@ -380,7 +394,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                         Column(Modifier.padding(end = 8.dp, top = 2.dp)) {
                             Text("⚠ ${iss.text}", color = LocalExtra.current.warn, fontSize = 13.sp, lineHeight = 18.sp)
                             Row {
-                                iss.fix?.let { f -> TextButton(onClick = { items[i] = Nutrition.apply(it, f) }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Richtwerte übernehmen", fontSize = 13.sp) } }
+                                iss.fix?.let { f -> TextButton(onClick = { InputLog.add("Richtwerte übernommen (${f.name})", "Hinweis war: ${iss.text}", "vorher: " + InputLog.item(it)); items[i] = Nutrition.apply(it, f) }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Richtwerte übernehmen", fontSize = 13.sp) } }
                                 TextButton(onClick = { q = it.name }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Suchen", fontSize = 13.sp) }
                                 TextButton(onClick = { editIdx = i }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("Selbst eintragen", fontSize = 13.sp) }
                             }
@@ -394,7 +408,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             }
         }
         editIdx?.let { i -> items.getOrNull(i)?.let { it0 ->
-            ItemEditDialog(it0, onDismiss = { editIdx = null }, onSave = { items[i] = it; editIdx = null },
+            ItemEditDialog(it0, onDismiss = { editIdx = null }, onSave = { InputLog.add("Werte von Hand geändert", "vorher: " + InputLog.item(it0), "nachher: " + InputLog.item(it)); items[i] = it; editIdx = null },
                 onSaveAsFood = { it2 -> scope.launch { repo.saveDish(Dish(name = it2.name, items = listOf(it2), tags = K.tagsFromText(it2.name)))
                     Toast.makeText(ctx, "„${it2.name}“ gespeichert", Toast.LENGTH_SHORT).show() } })
         } }
@@ -821,6 +835,7 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
         if (name.isBlank()) { Toast.makeText(ctx, "Bitte einen Namen eingeben", Toast.LENGTH_SHORT).show(); return@EditorScaffold }
         val p = if (pzn.isBlank()) "" else Pzn.normalize(pzn)?.takeIf(Pzn::valid)
         if (p == null) { Toast.makeText(ctx, "Die PZN ist ungültig (Prüfziffer passt nicht)", Toast.LENGTH_SHORT).show(); return@EditorScaffold }
+        InputLog.add("Medikament gespeichert: ${name.trim()}", "Dosis: ${dose.trim()} · $kind" + if (p.isNotBlank()) " · PZN $p" else "")
         scope.launch { repo.save((existing ?: Med(ts = 0, name = "", dose = "", kind = "")).copy(id = existing?.id ?: newId(), ts = time.resolve(), name = name.trim(), dose = dose.trim(), kind = kind, note = note.trim(), pzn = p)); onDone() }
     }) {
         TimeButton(time)
@@ -849,6 +864,7 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
                 scope.launch {
                     val raw = runCatching { GmsBarcodeScanning.getClient(ctx, opts).startScan().await().rawValue }.getOrNull() ?: return@launch
                     val p = Pzn.fromScan(raw)
+                    InputLog.add("Medikament gescannt", "Code-Inhalt: ${raw.take(300)}", "PZN: ${p ?: "keine gefunden"}")
                     if (p != null) applyPzn(p) else pznInfo = "In diesem Code steckt keine PZN. Scanne den quadratischen Data-Matrix-Code oder den Strichcode mit „PZN“ darunter."
                 }
             }) { Text("Scannen") }

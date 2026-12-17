@@ -209,6 +209,8 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
             Muted("Alle Daten bleiben auf deinem Gerät. Ins Internet gehen nur: die Lebensmittelsuche (Barcode oder Suchbegriff an Open Food Facts), die Update-Prüfung, das einmalige Laden der Offline-Fotoerkennung (GitHub) und – nur wenn du sie nutzt – KI-Anfragen an die Claude API (Foto oder Auswertung, ohne Namen). Health-Connect-Daten werden nur gelesen.")
             Muted("Lebensmitteldaten: Open Food Facts (ODbL)", Modifier.padding(top = 8.dp))
         }
+
+        InputLogSection()
     }
 }
 
@@ -349,6 +351,44 @@ private fun VisionSection() {
         }
         msg?.let { Text(it, color = LocalExtra.current.warn, modifier = Modifier.padding(top = 6.dp)) }
         Muted("Modell: Google AIY Food V1 (Apache 2.0)", Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun InputLogSection() {
+    val ctx = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    var on by remember { mutableStateOf(InputLog.enabled) }
+    var count by remember { mutableStateOf(InputLog.size()) }
+    var show by remember { mutableStateOf<String?>(null) }
+    // Versteckt: nur eine unauffällige Zeile ganz unten, aufklappbar
+    TextButton(onClick = { open = !open; count = InputLog.size() }, modifier = Modifier.padding(horizontal = 8.dp)) {
+        Text("Für Rückmeldungen: Eingabe-Protokoll " + if (open) "▴" else "▾", color = LocalExtra.current.muted)
+    }
+    if (open) SectionCard("Eingabe-Protokoll") {
+        Muted("Hält fest, woher Lebensmittel und Medikamente kamen (Barcode, Suche, Foto, Zutatenliste, KI, Medikationsplan) und was die App daraus gemacht hat: Nährwerte, Auslöser und warum, Alkohol, Koffein, Süßstoff. Bleibt auf dem Handy, bis du es selbst teilst – zum Beispiel per WhatsApp zusammen mit einem Foto der Verpackung, wenn etwas falsch erkannt wurde.")
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { on = !on; InputLog.setEnabled(ctx, on) }.padding(top = 8.dp)) {
+            Text("Protokoll führen", Modifier.weight(1f))
+            Switch(checked = on, onCheckedChange = { on = it; InputLog.setEnabled(ctx, it) })
+        }
+        Muted("$count Einträge gespeichert")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            Button(enabled = count > 0, onClick = {
+                val t = "Bauchgefühl ${de.bauchgefuehl.app.BuildConfig.VERSION_NAME} – Eingabe-Protokoll\n\n" + InputLog.read()
+                val f = java.io.File(ctx.cacheDir, "share").apply { mkdirs() }.let { java.io.File(it, "eingabe-protokoll.txt") }.apply { writeText(t) }
+                val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+                    .putExtra(Intent.EXTRA_SUBJECT, "Bauchgefühl Eingabe-Protokoll").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                ctx.startActivity(Intent.createChooser(send, "Protokoll teilen"))
+            }) { Text("Teilen") }
+            OutlinedButton(enabled = count > 0, onClick = { show = InputLog.read() }) { Text("Ansehen") }
+            TextButton(enabled = count > 0, onClick = { InputLog.clear(); count = 0 }) { Text("Löschen") }
+        }
+    }
+    show?.let { t ->
+        AlertDialog(onDismissRequest = { show = null }, title = { Text("Eingabe-Protokoll") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(t.lines().takeLast(400).joinToString("\n"), fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) } },
+            confirmButton = { TextButton(onClick = { show = null }) { Text("Schließen") } })
     }
 }
 

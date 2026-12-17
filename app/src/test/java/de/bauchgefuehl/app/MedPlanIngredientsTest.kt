@@ -52,3 +52,34 @@ class MedPlanIngredientsTest {
         assertTrue(Ingredients.dishesWith("kartoffeln, lachs", listOf(d)).isEmpty())
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class InputCheckTest {
+    @Test fun noFalseAlcohol() {
+        val tom = Item("Cocktailtomaten", 20.0, 100.0, 0.2, 3.0, 2.6, 1.0)
+        assertNull(de.bauchgefuehl.app.logic.Intake.alcohol(tom))
+        assertNotNull(de.bauchgefuehl.app.logic.Intake.alcohol(Item("Cocktail", 150.0, 200.0, 0.0)))
+        val salad = "Joghurt-Dressing (Wasser, Branntweinessig, Zitronensaft), Kochschinken (Schweinefleisch, Nitritpökelsalz)"
+        assertFalse("alkohol" in K.tagsFromText(salad))
+        assertTrue("alkohol" in K.tagsFromText("Rotwein, Weinbrand"))
+        assertFalse("alkohol" in K.tagsFromText("Rumpsteak mit Weintrauben"))
+        assertTrue(K.tagReasons("Pizza mit Knoblauch").containsKey("fruktan"))
+    }
+
+    @Test fun flagsWrongProduct() {
+        val iss = Nutrition.check(Item("Cocktailtomaten", 131.0, 100.0, 5.7, 12.0, 8.0, 3.0))
+        assertNotNull(iss); assertEquals("Tomate", iss!!.fix?.name)
+        assertNull(Nutrition.check(Item("Cocktailtomaten", 20.0, 100.0, 0.2, 3.0, 2.6, 1.0)))
+    }
+
+    @Test fun logWrites() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        InputLog.init(ctx); InputLog.clear(); InputLog.setEnabled(ctx, true)
+        InputLog.meal(Meal(ts = 1, meal = "Mittagessen", items = listOf(Item("Cocktailtomaten", 20.0, 100.0, 0.2, 3.0, 2.6, 1.0)), tags = listOf("fruktose")),
+            de.bauchgefuehl.app.logic.Intake.day(emptyList()))
+        val t = InputLog.read()
+        assertTrue(t, t.contains("Mahlzeit gespeichert: Mittagessen") && t.contains("Cocktailtomaten: 100 g") && t.contains("Fruktose"))
+        assertEquals(1, InputLog.size())
+        InputLog.setEnabled(ctx, false); InputLog.add("x"); assertEquals(1, InputLog.size()); InputLog.setEnabled(ctx, true)
+    }
+}

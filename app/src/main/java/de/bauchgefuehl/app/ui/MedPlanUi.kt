@@ -45,6 +45,8 @@ fun MedPlanScan(known: List<Med>, old: List<PlanMed>, label: String, modifier: M
         scope.launch {
             val raw = runCatching { GmsBarcodeScanning.getClient(ctx, opts).startScan().await().rawValue }.getOrNull() ?: return@launch
             val p = MedPlan.parse(raw)
+            de.bauchgefuehl.app.data.InputLog.add("Medikationsplan gescannt" + (p?.let { " (Seite ${it.page} von ${it.pages}, ${it.meds.size} Einträge)" } ?: " – nicht lesbar"),
+                "Code-Inhalt: ${raw.take(4000)}", *(p?.meds ?: emptyList()).map { m -> "• ${m.name.ifBlank { "(ohne Name)" }} · ${m.dose} · ${m.kind}" + (if (m.pzn.isNotBlank()) " · PZN ${m.pzn}" else "") + (if (m.note.isNotBlank()) " · ${m.note}" else "") }.toTypedArray())
             if (p == null) {
                 Toast.makeText(ctx, "Das ist kein Code eines Medikationsplans. Scanne den quadratischen Code oben rechts auf dem Plan.", Toast.LENGTH_LONG).show()
                 return@launch
@@ -95,7 +97,9 @@ fun MedPlanScan(known: List<Med>, old: List<PlanMed>, label: String, modifier: M
                     if (list.indices.any { keep[it] && names[it].isBlank() }) {
                         Toast.makeText(ctx, "Bitte bei allen ausgewählten Einträgen einen Namen eintragen", Toast.LENGTH_SHORT).show(); return@TextButton
                     }
-                    onResult(list.indices.filter { keep[it] }.map { list[it].copy(name = names[it].trim()) })
+                    val res = list.indices.filter { keep[it] }.map { list[it].copy(name = names[it].trim()) }
+                    de.bauchgefuehl.app.data.InputLog.add("Medikationsplan übernommen", *res.map { "• ${it.name} · ${it.dose} · ${it.kind}" }.toTypedArray())
+                    onResult(res)
                     review = null; pages = emptyMap()
                 }) { Text("Übernehmen") }
             },

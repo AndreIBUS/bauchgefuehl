@@ -10,6 +10,7 @@ object Nutrition {
         "pasta" to "nudeln", "spaghetti" to "nudeln", "penne" to "nudeln", "tagliatelle" to "nudeln", "fusilli" to "nudeln", "makkaroni" to "nudeln", "nudel" to "nudeln",
         "bolognesesauce" to "bolognese", "bolognese-sauce" to "bolognese", "hackfleischsauce" to "bolognese",
         "kartoffel" to "kartoffeln", "brötchen" to "weizenbrötchen", "semmel" to "weizenbrötchen", "huhn" to "hähnchen", "hühnchen" to "hähnchen", "chicken" to "hähnchen",
+        "tomaten" to "tomate", "cocktailtomaten" to "tomate", "kirschtomaten" to "tomate", "rispentomaten" to "tomate", "strauchtomaten" to "tomate", "datteltomaten" to "tomate",
     )
 
     fun words(s: String): Set<String> = s.lowercase().split(Regex("[^\\p{L}]+")).filter { it.length >= 3 && it !in STOP }.map { SYN[it] ?: it }.toSet()
@@ -37,8 +38,12 @@ object Nutrition {
             val est = 4 * c!! + 4 * p!! + 9 * f!!
             if (abs(est - i.kcal100) / i.kcal100 > 0.35 && abs(est - i.kcal100) > 30) msgs += "Die Kalorien passen nicht zu den Nährwerten (daraus ergeben sich etwa ${est.roundToInt()} kcal pro 100 g)."
         }
-        if (msgs.isEmpty()) return null
         val db = match(i.name)?.takeIf { it.carb100 != null }
+        // Werte passen in sich, aber gar nicht zum Lebensmittel (z. B. Cocktailtomaten mit 131 kcal – falsches Produkt in der Datenbank)
+        if (msgs.isEmpty() && db != null && words(i.name) == words(db.name) && db.kcal100 > 0 && i.kcal100 > 0 && abs(i.kcal100 - db.kcal100) > 60 &&
+            (i.kcal100 / db.kcal100 > 2.5 || db.kcal100 / i.kcal100 > 2.5))
+            return Issue("Ungewöhnlich für ${db.name}: hier ${i.kcal100.roundToInt()} kcal pro 100 g, üblich sind etwa ${db.kcal100.roundToInt()}. Bitte das Produkt prüfen.", db)
+        if (msgs.isEmpty()) return null
         if (db != null && abs(i.kcal100 - db.kcal100) / db.kcal100 > 0.3)
             msgs += "Üblich für ${db.name} sind etwa ${db.kcal100.roundToInt()} kcal pro 100 g, hier ${i.kcal100.roundToInt()}."
         return Issue(msgs.joinToString(" "), db)

@@ -30,7 +30,7 @@ object Intake {
         Triple(Regex("(?i)(?<!sch)wein\\b|(?<!sch)wein$|^wein|riesling|\\brosé\\b|glühwein|weinschorle|\\bspritz\\b"), 11.5, Drink.WINE),
         Triple(Regex("(?i)likör|baileys|amaretto|aperol|campari"), 20.0, Drink.SPIRIT),
         Triple(Regex("(?i)wodka|vodka|whisk(e)?y|\\brum\\b|\\bgin\\b|\\bkorn\\b|schnaps|tequila|obstler|grappa|\\bouzo\\b|jägermeister"), 38.0, Drink.SPIRIT),
-        Triple(Regex("(?i)cocktail|longdrink|mojito|caipirinha|cuba libre|gin tonic|\\bhugo\\b"), 10.0, Drink.MIXED),
+        Triple(Regex("(?i)cocktail(?!tomate|so[ßs]e|sauce|würst|garnel|shrimp|krabbe|kirsch|frucht|frücht|zwiebel|gurke)|longdrink|mojito|caipirinha|cuba libre|gin tonic|\\bhugo\\b"), 10.0, Drink.MIXED),
     )
     private val SWEETENER = Regex("(?i)zero|light|diät|diet|zuckerfrei|ohne zucker|süßstoff|sucralose|aspartam|stevia|erythrit|xylit|sorbit|maltit|acesulfam|cyclamat|saccharin")
 
