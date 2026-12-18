@@ -221,9 +221,11 @@ object K {
 
     val DX = linkedMapOf("rds" to "Reizdarm diagnostiziert", "laktose" to "Laktoseintoleranz", "fruktose" to "Fruktosemalabsorption", "sibo" to "SIBO",
         "zoeliakie" to "Zöliakie", "ced" to "Morbus Crohn / Colitis", "divertikel" to "Divertikel", "galle" to "Gallenblase entfernt", "schilddruese" to "Schilddrüse",
-        "diabetes" to "Diabetes", "endo" to "Endometriose", "psych" to "Angst / Depression", "migraene" to "Migräne", "fibro" to "Fibromyalgie")
+        "diabetes" to "Diabetes", "endo" to "Endometriose", "psych" to "Angst / Depression", "migraene" to "Migräne", "fibro" to "Fibromyalgie",
+        "epi" to "Bauchspeicheldrüsen-Unterfunktion")
     val DONE = linkedMapOf("zoel" to "Zöliakie-Test", "spiegel" to "Darmspiegelung", "blut" to "Blutbild", "calpro" to "Calprotectin im Stuhl", "h2" to "H2-Atemtest", "ultra" to "Ultraschall")
-    val FAM = linkedMapOf("krebs" to "Darmkrebs", "ced" to "Crohn / Colitis", "zoel" to "Zöliakie")
+    val FAM = linkedMapOf("krebs" to "Darmkrebs", "pankreaskrebs" to "Bauchspeicheldrüsenkrebs", "magenkrebs" to "Magenkrebs", "ced" to "Crohn / Colitis",
+        "zoel" to "Zöliakie", "pankreatitis" to "Bauchspeicheldrüsenentzündung", "dm1" to "Diabetes Typ 1", "dm2" to "Diabetes Typ 2", "rds" to "Reizdarm")
     val SYM = linkedMapOf("gewicht" to "Ungewollter Gewichtsverlust", "nacht" to "Nächtliche Beschwerden", "fieber" to "Fieber", "anaemie" to "Blutarmut",
         "schlucken" to "Schluckbeschwerden", "erbrechen" to "Wiederholtes Erbrechen")
     val SUBTYPES = linkedMapOf("" to "unbekannt", "D" to "RDS-D (Durchfall)", "C" to "RDS-O (Verstopfung)", "M" to "RDS-M (gemischt)", "U" to "RDS-U")
