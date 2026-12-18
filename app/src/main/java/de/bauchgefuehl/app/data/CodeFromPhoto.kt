@@ -13,6 +13,7 @@ import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
 /**
@@ -26,6 +27,40 @@ object CodeFromPhoto {
         DecodeHintType.CHARACTER_SET to "ISO-8859-1",
     )
 
+    /** Text eines erkannten Codes; der Medikationsplan ist ISO-8859-1-kodiert, dann fehlt rawValue manchmal. */
+    fun text(b: com.google.mlkit.vision.barcode.common.Barcode): String? {
+        val v = b.rawValue
+        val bytes = b.rawBytes
+        val latin = bytes?.let { String(it, Charsets.ISO_8859_1) }
+        return when {
+            v != null && v.contains("<MP") -> v
+            latin != null && latin.contains("<MP") -> latin
+            else -> v ?: latin
+        }
+    }
+
+    /** Ergebnis mit Angaben für das Eingabe-Protokoll. */
+    data class Result(val text: String?, val log: List<String>)
+
+    suspend fun readLogged(c: Context, uri: Uri): Result {
+        val log = mutableListOf<String>()
+        // 1. ML Kit auf dem Standbild (findet Codes auch schräg und mit Umgebung gut)
+        val ml = runCatching {
+            val img = com.google.mlkit.vision.common.InputImage.fromFilePath(c, uri)
+            log += "Foto: ${img.width} × ${img.height}"
+            val opts = com.google.mlkit.vision.barcode.BarcodeScannerOptions.Builder()
+                .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_DATA_MATRIX, com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE).build()
+            val found: List<com.google.mlkit.vision.barcode.common.Barcode> = com.google.mlkit.vision.barcode.BarcodeScanning.getClient(opts).process(img).await()
+            log += "ML Kit: ${found.size} Code(s)" + found.joinToString("") { " [Format ${it.format}, Text ${it.rawValue?.length ?: "–"} Zeichen, Bytes ${it.rawBytes?.size ?: "–"}]" }
+            found.firstNotNullOfOrNull { text(it) }
+        }.onFailure { log += "ML Kit Fehler: ${it.message}" }.getOrNull()
+        if (ml != null) return Result(ml, log)
+        // 2. ZXing in verschiedenen Größen, Drehungen und Ausschnitten
+        val z = runCatching { read(c, uri) }.onFailure { log += "ZXing Fehler: ${it.message}" }.getOrNull()
+        log += if (z != null) "ZXing: gefunden" else "ZXing: nichts gefunden"
+        return Result(z, log)
+    }
+
     suspend fun read(c: Context, uri: Uri): String? = withContext(Dispatchers.Default) {
         val full = load(c, uri) ?: return@withContext null
         // Verschiedene Größen und Drehungen probieren; ZXing findet Codes am besten, wenn sie nicht zu klein und nicht riesig sind.
@@ -35,6 +70,15 @@ object CodeFromPhoto {
                 val r = if (deg == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(deg.toFloat()) }, true)
                 decode(r)?.let { return@withContext it }
             }
+        }
+        // Ausschnitte: Der Code sitzt oben rechts auf dem Plan, auf Fotos oft irgendwo – Mitte und Viertel probieren
+        val b = scale(full, 3000)
+        val w = b.width; val h = b.height
+        val crops = listOf(Triple(0.2f, 0.2f, 0.6f), Triple(0f, 0f, 0.6f), Triple(0.4f, 0f, 0.6f), Triple(0f, 0.4f, 0.6f), Triple(0.4f, 0.4f, 0.6f), Triple(0.5f, 0f, 0.5f))
+        for ((fx, fy, fs) in crops) {
+            val cw = (w * fs).toInt(); val ch = (h * fs).toInt()
+            val cr = Bitmap.createBitmap(b, (w * fx).toInt().coerceAtMost(w - cw), (h * fy).toInt().coerceAtMost(h - ch), cw, ch)
+            decode(scale(cr, 1600))?.let { return@withContext it }
         }
         null
     }

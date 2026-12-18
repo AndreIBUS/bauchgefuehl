@@ -6,7 +6,7 @@ plugins {
 }
 
 // Version: eine Stelle für alles. Releases werden per Git-Tag v<version> auf GitHub gebaut.
-val appVersion = (findProperty("appVersion") as String?)?.removePrefix("v") ?: "0.17.3"
+val appVersion = (findProperty("appVersion") as String?)?.removePrefix("v") ?: "0.17.4"
 val updateRepo = (findProperty("updateRepo") as String?) ?: System.getenv("GITHUB_REPOSITORY") ?: ""
 fun versionCodeOf(v: String) = v.split('.', '-').take(3).map { it.toIntOrNull() ?: 0 }.let { (a, b, c) -> a * 10000 + b * 100 + c }
 
@@ -76,6 +76,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     // Dichte 2D-Codes (Medikationsplan) aus Fotos lesen
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("com.anthropic:anthropic-java:3.21.0")
     implementation("androidx.work:work-runtime-ktx:2.10.1")

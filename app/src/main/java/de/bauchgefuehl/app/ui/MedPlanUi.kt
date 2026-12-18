@@ -60,18 +60,26 @@ fun MedPlanScan(known: List<Med>, old: List<PlanMed>, label: String, modifier: M
     fun live() {
         val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_DATA_MATRIX, Barcode.FORMAT_QR_CODE).build()
         scope.launch {
-            val raw = runCatching { GmsBarcodeScanning.getClient(ctx, opts).startScan().await().rawValue }.getOrNull() ?: return@launch
+            val r = runCatching { GmsBarcodeScanning.getClient(ctx, opts).startScan().await() }
+            val bc = r.getOrNull()
+            if (bc == null) { r.exceptionOrNull()?.let { de.bauchgefuehl.app.data.InputLog.add("Medikationsplan Live-Scanner: abgebrochen oder Fehler", it.message) }; return@launch }
+            val raw = de.bauchgefuehl.app.data.CodeFromPhoto.text(bc)
+            if (raw == null) {
+                de.bauchgefuehl.app.data.InputLog.add("Medikationsplan Live-Scanner: Code erkannt, aber ohne Inhalt", "Format ${bc.format}, Bytes ${bc.rawBytes?.size ?: "–"}")
+                Toast.makeText(ctx, "Code erkannt, aber nicht lesbar. Bitte „Foto aufnehmen“ probieren.", Toast.LENGTH_LONG).show(); return@launch
+            }
             handle(raw)
         }
     }
     fun fromPhoto(uri: android.net.Uri) = scope.launch {
         busy = true
-        val raw = runCatching { de.bauchgefuehl.app.data.CodeFromPhoto.read(ctx, uri) }.getOrNull()
+        val res = de.bauchgefuehl.app.data.CodeFromPhoto.readLogged(ctx, uri)
+        val raw = res.text
         busy = false
         if (raw == null) {
-            de.bauchgefuehl.app.data.InputLog.add("Medikationsplan: kein Code im Foto gefunden")
+            de.bauchgefuehl.app.data.InputLog.add("Medikationsplan: kein Code im Foto gefunden", *res.log.toTypedArray())
             Toast.makeText(ctx, "Kein Code im Foto gefunden. Den Code möglichst groß, gerade und scharf fotografieren, ohne Schatten.", Toast.LENGTH_LONG).show()
-        } else handle(raw)
+        } else { de.bauchgefuehl.app.data.InputLog.add("Medikationsplan aus Foto gelesen", *res.log.toTypedArray()); handle(raw) }
     }
     var photoUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val camera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok -> if (ok) photoUri?.let { fromPhoto(it) } }

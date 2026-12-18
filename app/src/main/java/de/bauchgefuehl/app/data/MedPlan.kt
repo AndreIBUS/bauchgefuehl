@@ -28,12 +28,14 @@ object MedPlan {
         val start = raw.indexOf("<MP").takeIf { it >= 0 } ?: return null
         val end = raw.lastIndexOf("</MP>").takeIf { it > start }?.let { it + 5 } ?: raw.length
         val xml = raw.substring(start, end)
-        val doc = runCatching {
+        fun dom(x: String) = runCatching {
             val f = javax.xml.parsers.DocumentBuilderFactory.newInstance()
             runCatching { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
             f.isExpandEntityReferences = false
-            f.newDocumentBuilder().parse(org.xml.sax.InputSource(java.io.StringReader(xml)))
-        }.getOrNull() ?: return null
+            f.newDocumentBuilder().parse(org.xml.sax.InputSource(java.io.StringReader(x)))
+        }.getOrNull()
+        // Zweiter Versuch mit bereinigtem Text: Steuerzeichen und unmaskierte „&“ (z. B. „Hoch- & Niederdruck“) stören den Parser
+        val doc = dom(xml) ?: dom(xml.replace(Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]"), "").replace(Regex("&(?!amp;|lt;|gt;|quot;|apos;|#)"), "&amp;")) ?: return null
         val root = doc.documentElement
         val meds = mutableListOf<PlanMed>()
         val sections = root.getElementsByTagName("S")

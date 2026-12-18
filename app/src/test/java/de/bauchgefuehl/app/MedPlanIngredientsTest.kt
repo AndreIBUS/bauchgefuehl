@@ -115,3 +115,12 @@ class CodeFromPhotoTest {
         assertEquals(8, p.meds.size); assertEquals("Präparat 3", p.meds[2].name); assertEquals("1-0-1-0", p.meds[2].schema)
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class MedPlanRobustTest {
+    @Test fun dirtyXml() {
+        val raw = "\u001d<MP v=\"026\" U=\"X\"><S><M a=\"Ramipril\" m=\"1\" r=\"Blutdruck & Herz\"/>\u0004<M a=\"Vit. D3\" t=\"1x wöchentlich\"/></S></MP>"
+        val p = MedPlan.parse(raw)!!
+        assertEquals(2, p.meds.size); assertTrue(p.meds[0].note.contains("Blutdruck & Herz")); assertEquals("1x wöchentlich", p.meds[1].schema)
+    }
+}
