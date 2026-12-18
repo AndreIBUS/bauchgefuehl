@@ -34,10 +34,23 @@ fun MedPlanScan(known: List<Med>, old: List<PlanMed>, label: String, modifier: M
     var pages by remember { mutableStateOf<Map<Int, MedPlan.Page>>(emptyMap()) }
     var askNext by remember { mutableStateOf(false) }
     var review by remember { mutableStateOf<List<PlanMed>?>(null) }
+    // Namen vom Ausdruck (Texterkennung), je Seite; im Prüfdialog bearbeitbar
+    var ocrByPage by remember { mutableStateOf<Map<Int, List<String?>>>(emptyMap()) }
+    val names = remember { mutableStateListOf<String>() }
+    val fromPaper = remember { mutableStateListOf<Boolean>() }
+    val keep = remember { mutableStateListOf<Boolean>() }
 
     fun startReview() {
-        val all = pages.toSortedMap().values.flatMap { it.meds }
-        review = MedPlan.fillNames(all, known, old)
+        val sorted = pages.toSortedMap()
+        val all = sorted.values.flatMap { it.meds }
+        val ocr = sorted.flatMap { (pg, p) -> ocrByPage[pg] ?: p.meds.map { null } }
+        val list = MedPlan.fillNames(all, known, old)
+        names.clear(); fromPaper.clear(); keep.clear()
+        list.forEachIndexed { i, m ->
+            val o = ocr.getOrNull(i)?.takeIf { m.name.isBlank() }
+            names += m.name.ifBlank { o ?: "" }; fromPaper += o != null; keep += true
+        }
+        review = list
         askNext = false
     }
     var choose by remember { mutableStateOf(false) }
@@ -79,23 +92,48 @@ fun MedPlanScan(known: List<Med>, old: List<PlanMed>, label: String, modifier: M
         if (raw == null) {
             de.bauchgefuehl.app.data.InputLog.add("Medikationsplan: kein Code im Foto gefunden", *res.log.toTypedArray())
             Toast.makeText(ctx, "Kein Code im Foto gefunden. Den Code möglichst groß, gerade und scharf fotografieren, ohne Schatten.", Toast.LENGTH_LONG).show()
-        } else { de.bauchgefuehl.app.data.InputLog.add("Medikationsplan aus Foto gelesen", *res.log.toTypedArray()); handle(raw) }
+        } else {
+            de.bauchgefuehl.app.data.InputLog.add("Medikationsplan aus Foto gelesen", *res.log.toTypedArray())
+            // Ist auf dem Foto auch die Tabelle zu sehen, gleich die Namen mitlesen
+            MedPlan.parse(raw)?.let { p ->
+                runCatching { de.bauchgefuehl.app.data.PlanOcr.boxes(ctx, uri) }.getOrNull()?.let { bx ->
+                    val n = de.bauchgefuehl.app.data.PlanOcr.names(bx, p.meds)
+                    ocrByPage = ocrByPage + (p.page to n)
+                    de.bauchgefuehl.app.data.InputLog.add("Namen vom Ausdruck (Seite ${p.page})", "${bx.size} Textzeilen erkannt", *n.mapIndexed { i, s -> "${i + 1}. ${s ?: "–"}" }.toTypedArray())
+                }
+            }
+            handle(raw)
+        }
     }
+    fun readNames(uri: android.net.Uri) = scope.launch {
+        val list = review ?: return@launch
+        busy = true
+        val bx = runCatching { de.bauchgefuehl.app.data.PlanOcr.boxes(ctx, uri) }.getOrNull().orEmpty()
+        busy = false
+        // Nur die noch leeren Einträge; Zuordnung über Grund und Reihenfolge
+        val open = list.indices.filter { names[it].isBlank() }
+        val n = de.bauchgefuehl.app.data.PlanOcr.names(bx, list)
+        var got = 0
+        open.forEach { i -> n[i]?.let { names[i] = it; fromPaper[i] = true; got++ } }
+        de.bauchgefuehl.app.data.InputLog.add("Namen vom Ausdruck nachgelesen", "${bx.size} Textzeilen, $got Namen übernommen", *n.mapIndexed { i, s -> "${i + 1}. ${s ?: "–"}" }.toTypedArray())
+        Toast.makeText(ctx, if (got > 0) "$got Namen vom Ausdruck übernommen – bitte prüfen" else "Keine Namen erkannt. Den ganzen Plan gerade und scharf fotografieren, die Tabellenüberschrift muss mit drauf sein.", Toast.LENGTH_LONG).show()
+    }
+    var namesMode by remember { mutableStateOf(false) }
     var photoUri by remember { mutableStateOf<android.net.Uri?>(null) }
-    val camera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok -> if (ok) photoUri?.let { fromPhoto(it) } }
-    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { fromPhoto(it) } }
+    val camera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok -> if (ok) photoUri?.let { if (namesMode) readNames(it) else fromPhoto(it) } }
+    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { if (namesMode) readNames(it) else fromPhoto(it) } }
     fun photo() {
         val f = java.io.File(ctx.cacheDir, "photos").apply { mkdirs() }.let { java.io.File(it, "medplan.jpg") }
         photoUri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
         camera.launch(photoUri!!)
     }
 
-    OutlinedButton(onClick = { pages = emptyMap(); choose = true }, enabled = !busy, modifier = modifier) { Text(if (busy) "Code wird gelesen …" else label) }
+    OutlinedButton(onClick = { pages = emptyMap(); ocrByPage = emptyMap(); namesMode = false; choose = true }, enabled = !busy, modifier = modifier) { Text(if (busy) "Code wird gelesen …" else label) }
 
     if (choose) AlertDialog(onDismissRequest = { choose = false },
         title = { Text("Code des Medikationsplans lesen") },
         text = { Column {
-            Text("Der quadratische Code oben rechts auf dem Plan ist sehr dicht. Am zuverlässigsten klappt ein Foto: Code groß ins Bild, gerade von oben, scharf und ohne Schatten.")
+            Text("Am zuverlässigsten klappt ein Foto: den ganzen Plan gerade von oben, scharf und ohne Schatten. Dann liest die App den Code oben rechts und die Namen aus der Tabelle. Wird der Code nicht erkannt, näher an den Code heran.")
             Button(onClick = { choose = false; photo() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { Text("Foto aufnehmen") }
             OutlinedButton(onClick = { choose = false; gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Bild aus der Galerie") }
@@ -108,24 +146,28 @@ fun MedPlanScan(known: List<Med>, old: List<PlanMed>, label: String, modifier: M
         AlertDialog(onDismissRequest = { askNext = false },
             title = { Text("Seite ${pages.keys.sorted().joinToString(", ")} von $total gelesen") },
             text = { Text("Der Plan hat $total Seiten. Scanne jetzt den Code der nächsten Seite.") },
-            confirmButton = { TextButton(onClick = { askNext = false; choose = true }) { Text("Nächste Seite lesen") } },
+            confirmButton = { TextButton(onClick = { askNext = false; namesMode = false; choose = true }) { Text("Nächste Seite lesen") } },
             dismissButton = { TextButton(onClick = { startReview() }) { Text("Nur diese übernehmen") } })
     }
 
     review?.let { list ->
-        val names = remember(list) { mutableStateListOf<String>().apply { addAll(list.map { it.name }) } }
-        val keep = remember(list) { mutableStateListOf<Boolean>().apply { addAll(list.map { true }) } }
         AlertDialog(onDismissRequest = { review = null },
             title = { Text("Medikationsplan: ${list.size} Einträge") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     if (list.isEmpty()) Text("Im Code stehen keine Medikamente.")
-                    if (list.any { it.name.isBlank() }) Muted("Bei manchen Einträgen steht im Code nur die PZN, nicht der Name. Schreib ihn bitte einmal vom Plan ab – beim nächsten Scan kennt die App ihn.")
+                    if (list.any { it.name.isBlank() }) Muted("Im Code steht bei Fertigarzneimitteln nur die PZN, nicht der Name. " +
+                        (if (fromPaper.any { it }) "Mit „vom Ausdruck“ markierte Namen hat die App aus der Tabelle gelesen – bitte prüfen. " else "") +
+                        "Fehlende Namen vom Plan abschreiben oder vom Ausdruck lesen lassen – beim nächsten Scan kennt die App sie.")
+                    if (list.indices.any { names.getOrNull(it).isNullOrBlank() }) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                        OutlinedButton(enabled = !busy, onClick = { namesMode = true; photo() }) { Text(if (busy) "Liest …" else "Namen vom Ausdruck lesen") }
+                        TextButton(enabled = !busy, onClick = { namesMode = true; gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Galerie") }
+                    }
                     list.forEachIndexed { i, m ->
                         Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 10.dp)) {
                             Checkbox(keep[i], { keep[i] = it })
                             Column(Modifier.weight(1f)) {
-                                OutlinedTextField(names[i], { names[i] = it }, label = { Text("Name") }, singleLine = true, isError = keep[i] && names[i].isBlank(), modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(names[i], { names[i] = it; fromPaper[i] = false }, label = { Text(if (fromPaper[i]) "Name (vom Ausdruck, bitte prüfen)" else "Name") }, singleLine = true, isError = keep[i] && names[i].isBlank(), modifier = Modifier.fillMaxWidth())
                                 Muted(listOf(m.dose, m.kind, m.pzn.takeIf { it.isNotBlank() }?.let { "PZN $it" }).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "))
                                 if (m.note.isNotBlank()) Muted(m.note, maxLines = 3)
                                 if (names[i].isBlank() && m.pzn.isNotBlank()) Text("Name nachschlagen", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium,

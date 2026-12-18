@@ -124,3 +124,22 @@ class MedPlanRobustTest {
         assertEquals(2, p.meds.size); assertTrue(p.meds[0].note.contains("Blutdruck & Herz")); assertEquals("1x wöchentlich", p.meds[1].schema)
     }
 }
+
+class PlanOcrTest {
+    private fun b(t: String, x: Int, y: Int, w: Int = 150) = PlanOcr.Box(t, x, y, x + w, y + 20)
+
+    @Test fun namesFromTable() {
+        // Kopf: Wirkstoff | Handelsname | Stärke | Form | Mo Mi Ab zN | Einheit | Hinweise | Grund
+        val boxes = listOf(
+            b("Max Mustermann geb. am 17.02.1956", 0, 20, 400),
+            b("Wirkstoff", 0, 100), b("Handelsname", 200, 100), b("Stärke", 400, 100, 60), b("Form", 480, 100, 60), b("Grund", 900, 100, 80),
+            b("Candesartan", 0, 160), b("Candesartan AbZ", 200, 160), b("8 mg", 400, 160, 60), b("Tabl", 480, 160, 60), b("Blutdruck", 900, 160, 90),
+            b("Colecalciferol", 0, 220), b("Dekristol 20000", 200, 220), b("20000 IE", 400, 220, 60), b("Kaps", 480, 220, 60), b("Vit. D3, Knochen", 900, 220, 150),
+            b("Bedarfsmedikation", 0, 270, 900),
+            b("Ginkgo-biloba-Extrakt", 0, 300), b("Tebonin intens", 200, 300), b("120 mg", 400, 300, 60), b("Gingko biloba", 900, 300, 120),
+        )
+        val meds = listOf(PlanMed("", pzn = "1", note = "Grund: Blutdruck"), PlanMed("", pzn = "2", note = "Grund: Vit. D3, Knochen"), PlanMed("", pzn = "3"))
+        assertEquals(listOf("Candesartan AbZ", "Dekristol 20000", "Tebonin intens"), PlanOcr.names(boxes, meds))
+        assertEquals(listOf(null, null, null), PlanOcr.names(boxes.filter { it.text != "Handelsname" }, meds))
+    }
+}
