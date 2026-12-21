@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -228,4 +229,28 @@ fun FitText(text: String, style: androidx.compose.ui.text.TextStyle, color: Colo
     val c = if (color != Color.Unspecified) color else style.color.let { if (it != Color.Unspecified) it else androidx.compose.material3.LocalContentColor.current }
     androidx.compose.foundation.text.BasicText(text, modifier, style = style.copy(color = c), maxLines = 1, softWrap = false,
         autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp))
+}
+
+/**
+ * Feld für eine Grammzahl. Leeren ist erlaubt (kein erzwungenes „0“ mit Cursor davor), beim Antippen wird der Wert
+ * markiert, sodass die neue Zahl ihn ersetzt. Änderungen von außen (z. B. „2 Scheiben“) werden übernommen.
+ */
+@Composable
+fun GramField(label: String, grams: Double, onGrams: (Double) -> Unit, modifier: Modifier = Modifier) {
+    fun fmt(g: Double) = if (g <= 0.0) "" else kotlin.math.round(g).toLong().toString()
+    var tf by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(fmt(grams))) }
+    LaunchedEffect(grams) {
+        if ((tf.text.toDoubleDe() ?: 0.0).let { kotlin.math.round(it) } != kotlin.math.round(grams)) tf = androidx.compose.ui.text.input.TextFieldValue(fmt(grams), androidx.compose.ui.text.TextRange(fmt(grams).length))
+    }
+    var focused by remember { mutableStateOf(false) }
+    OutlinedTextField(tf, { v ->
+        val t = v.text.filter { it.isDigit() }.take(5)
+        tf = v.copy(text = t, selection = if (t == v.text) v.selection else androidx.compose.ui.text.TextRange(t.length))
+        onGrams(t.toDoubleOrNull() ?: 0.0)
+    }, label = { Text(label) }, singleLine = true, placeholder = { Text("0") },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier.onFocusChanged { f ->
+            if (f.isFocused && !focused) tf = tf.copy(selection = androidx.compose.ui.text.TextRange(0, tf.text.length))
+            focused = f.isFocused
+        })
 }

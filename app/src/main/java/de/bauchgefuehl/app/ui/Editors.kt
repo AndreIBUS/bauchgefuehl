@@ -388,7 +388,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                             Text(it.name, fontWeight = FontWeight.SemiBold, maxLines = 2)
                             Muted("${it.kcal.roundToInt()} kcal" + (it.fat?.let { f -> " · F ${f.g()} g" } ?: " · Fett ?") + " · ✎")
                         }
-                        NumField("g", it.g.roundToInt().toString(), { v -> items[i] = it.copy(g = v.toDoubleDe() ?: 0.0) }, Modifier.width(84.dp), decimal = false)
+                        key(i, it.name) { GramField("g", it.g, { g -> items[i] = items[i].copy(g = g) }, Modifier.width(84.dp)) }
                         IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, "Entfernen") }
                     }
                     PortionRow(it) { g -> items[i] = it.copy(g = g) }
