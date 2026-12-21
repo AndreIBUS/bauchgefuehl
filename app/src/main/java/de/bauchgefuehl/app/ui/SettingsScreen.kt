@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
-fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
+fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onEditDish: (de.bauchgefuehl.app.data.Dish?) -> Unit = {}, analysis: () -> Analysis) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
@@ -188,6 +188,8 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, analysis: () -> Analysis) {
                 Switch(checked = prefs.portrait, onCheckedChange = { prefs.changePortrait(it) })
             }
         }
+
+        DishesSection(dishes, onEditDish) { id -> scope.launch { repo.delete(id) } }
 
         AutoBackupSection()
 
@@ -394,6 +396,32 @@ private fun InputLogSection() {
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(t.lines().takeLast(400).joinToString("\n"), fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) } },
             confirmButton = { TextButton(onClick = { show = null }) { Text("Schließen") } })
     }
+}
+
+/** Eigene Gerichte und Lebensmittel: anlegen, bearbeiten, löschen. */
+@Composable
+private fun DishesSection(dishes: List<de.bauchgefuehl.app.data.Dish>, onEdit: (de.bauchgefuehl.app.data.Dish?) -> Unit, onDelete: (String) -> Unit) {
+    var ask by remember { mutableStateOf<de.bauchgefuehl.app.data.Dish?>(null) }
+    SectionCard("Meine Gerichte & Lebensmittel") {
+        Muted(if (dishes.isEmpty()) "Häufige Gerichte einmal anlegen, z. B. dein Frühstück oder „Pellkartoffeln mit Quark“. Beim Eintragen einer Mahlzeit stehen sie dann oben in der Suche und unter „Meine Gerichte“."
+            else "Antippen zum Bearbeiten. Beim Eintragen einer Mahlzeit stehen sie oben in der Suche und unter „Meine Gerichte“.")
+        dishes.forEach { d ->
+            val it = d.asItem()
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Column(Modifier.weight(1f).clickable { onEdit(d) }) {
+                    Text(d.name, fontWeight = FontWeight.SemiBold)
+                    Muted("${it.g.toInt()} g · ${it.kcal.toInt()} kcal" + (it.fat?.let { f -> " · F ${f.toInt()} g" } ?: "") +
+                        if (d.items.size > 1) " · " + d.items.joinToString(", ") { i -> i.name } else "", maxLines = 2)
+                }
+                TextButton(onClick = { ask = d }) { Text("Löschen") }
+            }
+        }
+        Button(onClick = { onEdit(null) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("+ Neues Gericht") }
+    }
+    ask?.let { d -> AlertDialog(onDismissRequest = { ask = null }, title = { Text("„${d.name}“ löschen?") },
+        text = { Text("Bereits eingetragene Mahlzeiten bleiben unverändert.") },
+        confirmButton = { TextButton(onClick = { onDelete(d.id); ask = null }) { Text("Löschen") } },
+        dismissButton = { TextButton(onClick = { ask = null }) { Text("Abbrechen") } }) }
 }
 
 @Composable

@@ -48,14 +48,18 @@ private fun Double.g() = if (this >= 10) "${roundToInt()}" else "%.1f".format(Lo
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Repo, dishes: List<Dish> = emptyList(), preset: String? = null, presetTs: Long? = null, onDone: () -> Unit) {
+fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Repo, dishes: List<Dish> = emptyList(), preset: String? = null, presetTs: Long? = null,
+               dishMode: Boolean = false, dish: Dish? = null, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val time = remember { TimeState(existing?.ts ?: presetTs) }
     val h = LocalTime.now().hour
     var meal by remember { mutableStateOf(existing?.meal ?: preset ?: when { h < 10 -> "Frühstück"; h < 15 -> "Mittagessen"; h < 21 -> "Abendessen"; else -> "Snack" }) }
-    val items = remember { mutableStateListOf<Item>().apply { addAll(existing?.items ?: emptyList()) } }
-    var tags by remember { mutableStateOf(existing?.tags?.toSet() ?: emptySet()) }
+    val items = remember { mutableStateListOf<Item>().apply { addAll(existing?.items ?: dish?.items ?: emptyList()) } }
+    var tags by remember { mutableStateOf(existing?.tags?.toSet() ?: dish?.tags?.toSet() ?: emptySet()) }
+    // Gericht anlegen oder bearbeiten (ohne Mahlzeit): Name wird beim Speichern abgefragt
+    var dishName by remember { mutableStateOf(dish?.name ?: "") }
+    var askDishName by remember { mutableStateOf(false) }
     var ean by remember { mutableStateOf(existing?.ean ?: "") }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var fatManual by remember { mutableStateOf(existing?.fatManual?.g() ?: "") }
@@ -217,9 +221,13 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     }
     var galleryMenu by remember { mutableStateOf(false) }
 
-    EditorScaffold(if (existing == null) "Mahlzeit" else "Mahlzeit bearbeiten", onDone,
-        onDelete = existing?.let { { scope.launch { repo.delete(it.id); linked?.let { l -> repo.delete(l.id) }; onDone() } } },
+    EditorScaffold(if (dishMode) (if (dish == null) "Neues Gericht" else "Gericht bearbeiten") else if (existing == null) "Mahlzeit" else "Mahlzeit bearbeiten", onDone,
+        onDelete = if (dishMode) dish?.let { { scope.launch { repo.delete(it.id); onDone() } } } else existing?.let { { scope.launch { repo.delete(it.id); linked?.let { l -> repo.delete(l.id) }; onDone() } } },
         onSave = {
+            if (dishMode) {
+                if (items.isEmpty()) { Toast.makeText(ctx, "Füge mindestens eine Zutat hinzu", Toast.LENGTH_SHORT).show(); return@EditorScaffold }
+                askDishName = true; return@EditorScaffold
+            }
             if (items.isEmpty() && note.isBlank()) { Toast.makeText(ctx, "Füge mindestens ein Lebensmittel oder eine Notiz hinzu", Toast.LENGTH_SHORT).show(); return@EditorScaffold }
             scope.launch {
                 val ts = time.resolve()
@@ -236,8 +244,23 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 onDone()
             }
         }) {
-        MealTypeRow(meal) { meal = it }
-        TimeButton(time)
+        if (dishMode) Muted("Zutaten suchen, scannen oder fotografieren und Mengen anpassen. Beim Speichern gibst du dem Gericht einen Namen – danach steht es beim Eintragen unter „Meine Gerichte“.", Modifier.padding(top = 4.dp))
+        else { MealTypeRow(meal) { meal = it }; TimeButton(time) }
+        if (askDishName) AlertDialog(onDismissRequest = { askDishName = false },
+            title = { Text(if (items.size >= 2) "Name des Gerichts" else "Name des Lebensmittels") },
+            text = { Column {
+                OutlinedTextField(dishName, { dishName = it }, label = { Text("z. B. Pellkartoffeln mit Quark") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                val m = Macros.of(items)
+                Muted("${items.sumOf { it.g }.roundToInt()} g · ${m.kcal.roundToInt()} kcal" + (m.fat?.let { " · F ${it.roundToInt()} g" } ?: "") + " · " + items.joinToString(", ") { it.name }, Modifier.padding(top = 6.dp))
+            } },
+            confirmButton = { TextButton(onClick = {
+                val n = dishName.trim().ifBlank { if (items.size == 1) items.first().name else "" }
+                if (n.isBlank()) { Toast.makeText(ctx, "Bitte einen Namen eingeben", Toast.LENGTH_SHORT).show(); return@TextButton }
+                val d = Dish(id = dish?.id ?: newId(), name = n, items = items.toList(), tags = tags.filter { it !in K.DRINK_TAGS })
+                InputLog.add("Gericht ${if (dish == null) "angelegt" else "geändert"}: $n", *d.items.map { "• " + InputLog.item(it) }.toTypedArray())
+                scope.launch { repo.saveDish(d); Toast.makeText(ctx, "„$n“ gespeichert", Toast.LENGTH_SHORT).show(); onDone() }
+            }) { Text("Speichern") } },
+            dismissButton = { TextButton(onClick = { askDishName = false }) { Text("Abbrechen") } })
 
         // Suche wie bei Lifesum: ein Feld, Barcode rechts
         OutlinedTextField(q, { q = it }, placeholder = { Text("Lebensmittel, Gericht oder Marke") }, singleLine = true,
@@ -381,7 +404,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         // Auswahl
         if (items.isNotEmpty()) Card(Modifier.fillMaxWidth().padding(top = 14.dp), colors = CardDefaults.cardColors(containerColor = LocalExtra.current.soft, contentColor = MaterialTheme.colorScheme.onSurface)) {
             Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 6.dp)) {
-                Text(meal, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(if (dishMode) "Zutaten" else meal, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 items.forEachIndexed { i, it ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                         Column(Modifier.weight(1f).clickable { editIdx = i }) {
@@ -413,7 +436,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 HorizontalDivider(Modifier.padding(top = 8.dp, end = 8.dp))
                 MacroSummary(Macros.of(items), Modifier.padding(top = 8.dp, end = 8.dp))
                 if (fatMissing.isNotEmpty()) Muted("Ohne Fettangabe: ${fatMissing.joinToString(", ")} – antippen zum Ergänzen.", Modifier.padding(top = 4.dp))
-                TextButton(onClick = { saveDish = true }) { Text(if (items.size >= 2) "Zu Gericht zusammenfassen und speichern …" else "Als eigenes Lebensmittel speichern …") }
+                if (!dishMode) TextButton(onClick = { saveDish = true }) { Text(if (items.size >= 2) "Zu Gericht zusammenfassen und speichern …" else "Als eigenes Lebensmittel speichern …") }
             }
         }
         editIdx?.let { i -> items.getOrNull(i)?.let { it0 ->
@@ -437,6 +460,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         ChipsMulti(K.TAGS.filterKeys { it !in K.DRINK_TAGS }, tags) { tg -> tags = if (tg in tags) tags - tg else tags + tg }
         if (aiHidden.isNotEmpty()) Muted("Vielleicht versteckt enthalten (zum Übernehmen antippen): " + aiHidden.joinToString(", ") { K.TAGS[it] ?: it }, Modifier.padding(top = 6.dp).clickable { tags = tags + aiHidden; aiHidden = emptyList() })
 
+        if (dishMode) { Spacer(Modifier.height(24.dp)); return@EditorScaffold }
         if (profile.enzymeOn) EnzymeCard(profile, fat, fatCalc, fatManual, { fatManual = it }, recCaps, enzCaps) { enzCaps = it }
 
         Section("Medikament dazu", medOpen) { medOpen = it }

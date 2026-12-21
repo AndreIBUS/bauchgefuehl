@@ -107,11 +107,12 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
         BackHandler { edit = null }
         val done = { edit = null }
         when (e) {
-            is Edit.M -> MealEditor(e.e, entries, profile, repo, dishes, e.preset, e.ts, done)
+            is Edit.M -> MealEditor(e.e, entries, profile, repo, dishes, e.preset, e.ts, onDone = done)
             is Edit.S -> StoolEditor(e.e, repo, done)
             is Edit.O -> MoodEditor(e.e, profile, repo, done)
             is Edit.D -> MedEditor(e.e, entries, profile, repo, done)
             is Edit.P -> PeriodEditor(e.e, repo, done)
+            is Edit.G -> MealEditor(null, entries, profile, repo, dishes.filter { it.id != e.d?.id }, dishMode = true, dish = e.d, onDone = done)
         }
         return
     }
@@ -163,7 +164,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
                 }) { edit = it }
                 1 -> StatsScreen(analysis)
                 2 -> ProfileScreen(profile, dishes, { id -> scope.launch { repo.delete(id) } }, entries.filterIsInstance<de.bauchgefuehl.app.data.Med>()) { p -> scope.launch { repo.saveProfile(p); Toast.makeText(ctx, "Profil gespeichert", Toast.LENGTH_SHORT).show() } }
-                else -> SettingsScreen(repo, prefs) { analysis }
+                else -> SettingsScreen(repo, prefs, dishes, onEditDish = { edit = Edit.G(it) }) { analysis }
             }
         }
     }

@@ -31,6 +31,8 @@ sealed interface Edit {
     data class O(val e: Mood?) : Edit
     data class D(val e: Med?) : Edit
     data class P(val e: Menses?) : Edit
+    /** Eigenes Gericht anlegen (null) oder bearbeiten. */
+    data class G(val d: Dish?) : Edit
 }
 
 private val DE = Locale.GERMANY
