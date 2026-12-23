@@ -222,6 +222,24 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/13c-mahlzeit-wie-sonst.png")
     }
 
+    @Test fun doctorReport() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx); seed(repo)
+        val entries = runBlocking { repo.entries.first() }; val days = runBlocking { repo.days.first() }
+        val p = runBlocking { repo.profile.first() }.copy(plan = listOf(PlanMed("L-Thyroxin", "50 µg", "1-0-0-0", note = "nüchtern"), PlanMed("Pantoprazol", "20 mg", "1-0-0-0"), PlanMed("Buscopan", "10 mg", kind = "bei Bedarf")),
+            done = listOf("blut", "ultra"), fam = listOf("krebs"), intol = "Laktose (leicht)")
+        val r = de.bauchgefuehl.app.report.DoctorReport(entries, days, p, 90, "Erika Mustermann", version = "test")
+        val pages = de.bauchgefuehl.app.report.ReportExport.bitmaps(r)
+        java.io.File(out).mkdirs()
+        pages.forEachIndexed { i, b -> java.io.FileOutputStream("$out/14-bericht-${i + 1}.png").use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        org.junit.Assert.assertTrue(pages.size >= 2)
+        val prefs = Prefs(ctx); prefs.changeReport(days = 90, name = "Erika Mustermann")
+        val an = de.bauchgefuehl.app.logic.Analysis(entries, days, p)
+        rule.setContent { BauchTheme("light") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 8.dp)) { de.bauchgefuehl.app.ui.DoctorReportCard(an, prefs) } } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/14-bericht-karte.png")
+    }
+
     @Test fun glossary() {
         rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.GlossaryDialog(de.bauchgefuehl.app.ui.Glossary.of("Polyole")!!) {} } }
         rule.waitForIdle()

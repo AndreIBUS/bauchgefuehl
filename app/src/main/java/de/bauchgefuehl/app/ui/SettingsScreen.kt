@@ -265,10 +265,9 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
             Button(onClick = { pending = analysis().csv(); createDoc.launch("bauchgefuehl-$stamp.csv") }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("CSV exportieren (Excel, Google Tabellen)") }
             OutlinedButton(onClick = { scope.launch { pending = repo.exportJson(); createDoc.launch("bauchgefuehl-backup-$stamp.json") } }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Backup speichern") }
             OutlinedButton(onClick = { openDoc.launch(arrayOf("application/json", "text/plain", "*/*")) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Backup einlesen (auch aus der Web-Version)") }
-            OutlinedButton(onClick = {
-                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Verdauungstagebuch").putExtra(Intent.EXTRA_TEXT, analysis().report()), "Arztbericht teilen"))
-            }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Arztbericht teilen") }
         }
+
+        DoctorReportCard(analysis(), prefs)
 
         VisionSection()
 

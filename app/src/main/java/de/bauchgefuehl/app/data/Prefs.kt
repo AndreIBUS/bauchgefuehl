@@ -37,6 +37,11 @@ class Prefs(c: Context) {
     var kcalGoal by mutableStateOf(sp.getInt("kcal_goal", 0)); private set
     fun changeKcalGoal(v: Int) { kcalGoal = v; sp.edit().putInt("kcal_goal", v).apply() }
 
+    /** Arztbericht: Zeitraum in Tagen (0 = alles) und Name auf dem Bericht (bleibt auf dem Gerät). */
+    var reportDays by mutableStateOf(sp.getInt("report_days", 90)); private set
+    var reportName by mutableStateOf(sp.getString("report_name", "") ?: ""); private set
+    fun changeReport(days: Int = reportDays, name: String = reportName) { reportDays = days; reportName = name; sp.edit().putInt("report_days", days).putString("report_name", name).apply() }
+
     init { Flags.fodmap.value = sp.getBoolean("fodmap_on", true) }
     fun changeFodmap(on: Boolean) { Flags.fodmap.value = on; sp.edit().putBoolean("fodmap_on", on).apply() }
 
