@@ -14,6 +14,8 @@ class Repo(ctx: Context) {
     val profile: Flow<Profile> = dao.entries().map { rows -> rows.firstOrNull { it.type == "profile" }?.let { Codec.parseProfile(JSONObject(it.json)) } ?: Profile() }
     val days: Flow<List<HealthDay>> = dao.days()
 
+    /** Einträge einmalig lesen (für Hintergrund-Erinnerungen). */
+    suspend fun entriesOnce(): List<Entry> = dao.entriesOnce().mapNotNull { if (it.type == "profile" || it.type == "dish") null else Codec.parse(JSONObject(it.json)) }
     suspend fun save(e: Entry) = dao.put(EntryRow(e.id, e.type, e.ts, Codec.toJson(e).toString()))
     suspend fun delete(id: String) = dao.delete(id)
     suspend fun saveProfile(p: Profile) = dao.put(EntryRow("profile", "profile", System.currentTimeMillis(), Codec.profileJson(p).toString()))

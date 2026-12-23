@@ -27,15 +27,18 @@ object CalmTimer {
 
     fun start(c: Context, at: Long = System.currentTimeMillis()) {
         sp(c).edit().putLong("calm_start", at).remove("calm_id").apply(); state.value = Running(at, null)
+        notify(c)
     }
+
+    private fun notify(c: Context) = runCatching { de.bauchgefuehl.app.CalmNotify.update(c) }
 
     /** Verknüpft die laufende Uhr mit dem gespeicherten Eintrag. */
     fun attach(c: Context, id: String) {
         val r = load(c) ?: return
-        sp(c).edit().putString("calm_id", id).apply(); state.value = r.copy(stoolId = id)
+        sp(c).edit().putString("calm_id", id).apply(); state.value = r.copy(stoolId = id); notify(c)
     }
 
-    fun clear(c: Context) { sp(c).edit().remove("calm_start").remove("calm_id").apply(); state.value = null }
+    fun clear(c: Context) { sp(c).edit().remove("calm_start").remove("calm_id").apply(); state.value = null; notify(c) }
 
     fun minutes(r: Running, now: Long = System.currentTimeMillis()) = ((now - r.start) / 60_000L).toInt().coerceAtLeast(1)
 }

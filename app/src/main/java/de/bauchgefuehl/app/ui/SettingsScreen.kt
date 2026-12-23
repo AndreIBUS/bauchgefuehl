@@ -25,7 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import de.bauchgefuehl.app.Reminders
+import de.bauchgefuehl.app.Nudges
 import de.bauchgefuehl.app.ai.ClaudeAi
+import de.bauchgefuehl.app.ai.OtherAi
 import de.bauchgefuehl.app.data.*
 import de.bauchgefuehl.app.logic.Analysis
 import de.bauchgefuehl.app.logic.dmy
@@ -129,6 +131,50 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
             }
         }
 
+        val nudgeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (!ok) { prefs.changeNudges(drink = false, meal = false); toast("Ohne Erlaubnis keine Erinnerungen") }
+            Nudges.schedule(ctx)
+        }
+        fun nudge(drink: Boolean = prefs.drinkOn, every: Int = prefs.drinkEvery, meal: Boolean = prefs.mealOn, after: Int = prefs.mealAfter, from: Int = prefs.activeFrom, to: Int = prefs.activeTo) {
+            val turnedOn = (drink && !prefs.drinkOn) || (meal && !prefs.mealOn)
+            prefs.changeNudges(drink, every, meal, after, from, to)
+            if (turnedOn && Build.VERSION.SDK_INT >= 33) nudgeLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else Nudges.schedule(ctx)
+        }
+        SectionCard("Erinnerung ans Trinken und Essen") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Bitte trinken", fontWeight = FontWeight.SemiBold)
+                    Muted("Erinnert, wenn du so lange nichts getrunken hast. In der Benachrichtigung „+1 Glas“ antippen trägt es gleich ein.")
+                }
+                Switch(prefs.drinkOn, { nudge(drink = it) })
+            }
+            if (prefs.drinkOn) {
+                val opts = linkedMapOf(1 to "jede Stunde", 2 to "alle 2 Std.", 3 to "alle 3 Std.")
+                ChipsSingle(opts.values.toList(), opts[prefs.drinkEvery] ?: "alle 2 Std.") { v -> nudge(every = opts.entries.first { it.value == v }.key) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Bitte Mahlzeit eintragen", fontWeight = FontWeight.SemiBold)
+                    Muted("Erinnert, wenn so lange keine Mahlzeit eingetragen wurde.")
+                }
+                Switch(prefs.mealOn, { nudge(meal = it) })
+            }
+            if (prefs.mealOn) {
+                val opts = linkedMapOf(3 to "nach 3 Std.", 4 to "nach 4 Std.", 5 to "nach 5 Std.", 6 to "nach 6 Std.")
+                ChipsSingle(opts.values.toList(), opts[prefs.mealAfter] ?: "nach 5 Std.") { v -> nudge(after = opts.entries.first { it.value == v }.key) }
+            }
+            if (prefs.drinkOn || prefs.mealOn) {
+                Label("Nur zwischen")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { TimePickerDialog(ctx, { _, h, _ -> nudge(from = h.coerceAtMost(prefs.activeTo - 1)) }, prefs.activeFrom, 0, true).show() }) { Text("%02d:00".format(prefs.activeFrom)) }
+                    Text("und")
+                    OutlinedButton(onClick = { TimePickerDialog(ctx, { _, h, _ -> nudge(to = h.coerceAtLeast(prefs.activeFrom + 1)) }, prefs.activeTo, 0, true).show() }) { Text("%02d:00 Uhr".format(prefs.activeTo)) }
+                }
+                Muted("Nachts bleibt das Handy still. Android bündelt Erinnerungen, sie kommen daher auf ein paar Minuten genau.")
+                TextButton(onClick = { Nudges.show(ctx, prefs.drinkOn) }) { Text("Jetzt testen") }
+            }
+        }
+
         (ctx as? androidx.fragment.app.FragmentActivity)?.let { act -> SectionCard("App-Sperre") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -189,6 +235,14 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
             }
         }
 
+        SectionCard("Lebensmittelsuche") {
+            Text("Bevorzugte Läden", fontWeight = FontWeight.SemiBold)
+            Muted("Produkte aus diesen Läden stehen in der Online-Suche oben (erkannt am Laden oder an der Eigenmarke, z. B. Milbona → Lidl). Andere Treffer bleiben darunter sichtbar.")
+            Spacer(Modifier.height(6.dp))
+            ChipsMulti(Shops.ALL.associate { it.key to it.name }, prefs.shops) { k -> prefs.changeShops(if (k in prefs.shops) prefs.shops - k else prefs.shops + k) }
+            Muted("Die Suche versteht auch mehrere Wörter („Bratkartoffeln mit Speck und Zwiebel“), schaut dabei in die Zutaten und korrigiert kleine Tippfehler.", Modifier.padding(top = 6.dp))
+        }
+
         DishesSection(dishes, onEditDish) { id -> scope.launch { repo.delete(id) } }
 
         AutoBackupSection()
@@ -210,7 +264,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
         UpdateSection()
 
         SectionCard("Datenschutz") {
-            Muted("Alle Daten bleiben auf deinem Gerät. Ins Internet gehen nur: die Lebensmittelsuche (Barcode oder Suchbegriff an Open Food Facts), die Update-Prüfung, das einmalige Laden der Offline-Fotoerkennung (GitHub) und – nur wenn du sie nutzt – KI-Anfragen an die Claude API (Foto oder Auswertung, ohne Namen). Health-Connect-Daten werden nur gelesen.")
+            Muted("Alle Daten bleiben auf deinem Gerät. Ins Internet gehen nur: die Lebensmittelsuche (Barcode oder Suchbegriff an Open Food Facts), die Update-Prüfung, das einmalige Laden der Offline-Fotoerkennung (GitHub) und – nur wenn du sie nutzt – KI-Anfragen an den gewählten Anbieter (Claude API oder einen anderen; Foto, Beschreibung oder Auswertung, ohne Namen). Health-Connect-Daten werden nur gelesen.")
             Muted("Lebensmitteldaten: Open Food Facts (ODbL)", Modifier.padding(top = 8.dp))
         }
 
@@ -427,6 +481,70 @@ private fun DishesSection(dishes: List<de.bauchgefuehl.app.data.Dish>, onEdit: (
 @Composable
 private fun AiKeySection() {
     val ctx = LocalContext.current
+    var provider by remember { mutableStateOf(OtherAi.provider(ctx)) }
+    SectionCard("KI-Funktionen (optional)") {
+        Muted("Ohne Schlüssel und kostenlos: Fotos, Beschreibungen und die Einschätzung laufen über die Claude-App mit deinem claude.ai-Konto (senden, Antwort kopieren, zurück). Zutatenlisten liest die App selbst.")
+        Muted("Optional bequemer – alles direkt in der App: eigener API-Schlüssel bei einem KI-Anbieter deiner Wahl.", Modifier.padding(top = 6.dp))
+        Label("Anbieter")
+        val opts = linkedMapOf("claude" to "Claude (Anthropic)").apply { OtherAi.PROVIDERS.forEach { put(it.key, it.name) } }
+        ChipsSingle(opts.values.toList(), opts[provider] ?: "Claude (Anthropic)") { v ->
+            provider = opts.entries.first { it.value == v }.key; OtherAi.setProvider(ctx, provider)
+        }
+        if (provider == "claude") ClaudeKeyBlock() else key(provider) { OtherKeyBlock(provider) }
+        Muted("Der Schlüssel bleibt nur auf diesem Gerät und ist nicht im Backup. An den gewählten Anbieter gehen nur Foto, Beschreibung oder der Auswertungsbericht – ohne Namen.", Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun OtherKeyBlock(p: String) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val info = OtherAi.info(p) ?: return
+    var key by remember { mutableStateOf(OtherAi.key(ctx, p)) }
+    var model by remember { mutableStateOf(OtherAi.model(ctx, p)) }
+    var base by remember { mutableStateOf(OtherAi.base(ctx, p)) }
+    var input by remember { mutableStateOf("") }
+    var msg by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    fun open(url: String) = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    fun save(k: String) = scope.launch {
+        busy = true; msg = null
+        val (err, better) = OtherAi.test(p, base, k, model)
+        if (err == null) {
+            val m = better ?: model
+            OtherAi.save(ctx, p, k, m, base); key = k; model = m
+            msg = true to "Gespeichert. Foto- und Textauswertung laufen jetzt über ${info.name}." + (better?.let { " Modell „$it“ gewählt, weil das eingetragene nicht angeboten wird." } ?: "")
+        } else msg = false to err
+        busy = false
+    }
+    Muted(info.hint, Modifier.padding(top = 8.dp))
+    info.keyUrl?.let { u -> OutlinedButton(onClick = { open(u) }, modifier = Modifier.padding(top = 6.dp)) { Text("Schlüssel holen") } }
+    if (p == "custom") OutlinedTextField(base, { base = it.trim() }, label = { Text("Adresse, z. B. https://…/v1") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+    OutlinedTextField(model, { model = it.trim() }, label = { Text("Modell") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+    Muted("Für Fotos muss das Modell Bilder verstehen. Der Vorschlag passt; ändern nur, wenn du ein anderes nutzen möchtest.")
+    if (key.isNotBlank()) {
+        Text("✓ KI aktiv über ${info.name}", fontWeight = FontWeight.SemiBold, color = Sage, modifier = Modifier.padding(top = 10.dp))
+        Muted("Schlüssel: ${key.take(6)}…${key.takeLast(4)}")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            OutlinedButton(enabled = !busy, onClick = { save(key) }) { Text(if (busy) "Prüfe …" else "Modell speichern") }
+            TextButton(onClick = { key = ""; OtherAi.clear(ctx, p); msg = null }) { Text("Entfernen") }
+        }
+    } else {
+        Button(enabled = !busy, onClick = {
+            val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+            val t = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()?.trim().orEmpty()
+            if (t.isBlank()) msg = false to "Die Zwischenablage ist leer. Kopiere zuerst den Schlüssel." else save(t)
+        }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(if (busy) "Prüfe …" else "Schlüssel aus Zwischenablage einfügen") }
+        OutlinedTextField(input, { input = it.trim() }, label = { Text("oder Schlüssel von Hand") }, singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+        if (input.isNotBlank()) Button(enabled = !busy, onClick = { save(input) }, modifier = Modifier.padding(top = 6.dp)) { Text("Prüfen und speichern") }
+    }
+    msg?.let { (ok, t) -> Text(t, color = if (ok) Sage else LocalExtra.current.warn, modifier = Modifier.padding(top = 8.dp)) }
+}
+
+@Composable
+private fun ClaudeKeyBlock() {
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var key by remember { mutableStateOf(ClaudeAi.key(ctx)) }
     var show by remember { mutableStateOf(false) }
@@ -440,9 +558,8 @@ private fun AiKeySection() {
         else msg = false to err
         busy = false
     }
-    SectionCard("KI-Funktionen (optional)") {
-        Muted("Ohne Schlüssel und kostenlos: Fotos, Beschreibungen und die Einschätzung laufen über die Claude-App mit deinem claude.ai-Konto (senden, Antwort kopieren, zurück). Zutatenlisten liest die App selbst.")
-        Muted("Optional bequemer – alles direkt in der App: eigener API-Schlüssel. Der Schlüssel ist kostenlos, bezahlt wird nur die Nutzung vom Guthaben (etwa 1–3 Cent pro Foto).", Modifier.padding(top = 6.dp))
+    run {
+        Muted("Claude-Schlüssel: kostenlos, bezahlt wird nur die Nutzung vom Guthaben (etwa 1–3 Cent pro Foto).", Modifier.padding(top = 8.dp))
         if (key.isNotBlank()) {
             Text("✓ KI aktiv", fontWeight = FontWeight.SemiBold, color = Sage, modifier = Modifier.padding(top = 10.dp))
             Muted("Schlüssel: ${key.take(10)}…${key.takeLast(4)}")
@@ -477,6 +594,5 @@ private fun AiKeySection() {
             }
         }
         msg?.let { (ok, t) -> Text(t, color = if (ok) Sage else LocalExtra.current.warn, modifier = Modifier.padding(top = 8.dp)) }
-        Muted("Der Schlüssel bleibt nur auf diesem Gerät und ist nicht im Backup.", Modifier.padding(top = 6.dp))
     }
 }

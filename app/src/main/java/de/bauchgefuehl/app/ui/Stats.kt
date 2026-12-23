@@ -164,7 +164,7 @@ private fun AiAssessment(a: Analysis) {
     var err by remember { mutableStateOf<String?>(null) }
     var withLit by rememberSaveable { mutableStateOf(true) }
     suspend fun literature() = if (withLit) PubMed.literatureFor(Literature.topics(a)) else ""
-    SectionCard("Einschätzung durch Claude") {
+    SectionCard("Einschätzung durch die KI") {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
             Checkbox(withLit, { withLit = it })
             Text("Passende Studien aus PubMed einbeziehen", fontSize = 15.sp)
@@ -181,7 +181,7 @@ private fun AiAssessment(a: Analysis) {
             Muted("Mit eigenem API-Schlüssel erscheint die Einschätzung direkt hier.", Modifier.padding(top = 6.dp))
             return@SectionCard
         }
-        Muted("Sendet die Auswertung (ohne Namen) an Claude. Kostet wenige Cent. Keine Diagnose.")
+        Muted("Sendet die Auswertung (ohne Namen) an ${de.bauchgefuehl.app.ai.OtherAi.label(ctx)}. Kostet wenige Cent. Keine Diagnose.")
         Button(enabled = !busy, onClick = {
             scope.launch { busy = true; err = null
                 runCatching { ClaudeAi.assessment(ctx, a.report(), literature()) }.onSuccess { text = it }.onFailure { err = it.message }

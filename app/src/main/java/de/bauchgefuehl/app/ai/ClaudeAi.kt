@@ -35,7 +35,8 @@ object ClaudeAi {
 
     fun key(c: Context): String = c.getSharedPreferences("secret", Context.MODE_PRIVATE).getString("anthropic_key", "") ?: ""
     fun setKey(c: Context, k: String) = c.getSharedPreferences("secret", Context.MODE_PRIVATE).edit().putString("anthropic_key", k.trim()).apply()
-    fun enabled(c: Context) = key(c).isNotBlank()
+    /** KI direkt in der App: mit Claude-Schlüssel oder mit einem anderen eingerichteten Anbieter. */
+    fun enabled(c: Context) = when (val p = OtherAi.provider(c)) { "claude" -> key(c).isNotBlank(); else -> OtherAi.enabled(c, p) }
 
     private var cached: Pair<String, AnthropicClient>? = null
     private fun client(c: Context): AnthropicClient {
@@ -75,7 +76,12 @@ Bedeutung: fruktan=Zwiebel/Knoblauch/Lauch/Inulin, weizen=Weizen/Roggen/Gerste/D
 "vielleicht_versteckt" = Zutaten, die man nicht sieht, die in so einem Gericht aber üblich sind (z. B. Zwiebel in Soßen).
 Fett ist wichtig, weil danach Verdauungsenzyme dosiert werden: schätze fett100 (g Fett pro 100 g) sorgfältig nach deutschen Richtwerten. kh100 = Kohlenhydrate, zucker100 = davon Zucker, eiweiss100 = Eiweiß, jeweils g pro 100 g.""".trimIndent()
 
-    private suspend fun ask(c: Context, prompt: String, jpeg: ByteArray?, effort: BetaOutputConfig.Effort, maxTokens: Long): String = withContext(Dispatchers.IO) {
+    private suspend fun ask(c: Context, prompt: String, jpeg: ByteArray?, effort: BetaOutputConfig.Effort, maxTokens: Long): String {
+        if (OtherAi.provider(c) != "claude") return OtherAi.ask(c, prompt, jpeg)
+        return askClaude(c, prompt, jpeg, effort, maxTokens)
+    }
+
+    private suspend fun askClaude(c: Context, prompt: String, jpeg: ByteArray?, effort: BetaOutputConfig.Effort, maxTokens: Long): String = withContext(Dispatchers.IO) {
         val blocks = mutableListOf<BetaContentBlockParam>()
         if (jpeg != null) blocks += BetaContentBlockParam.ofImage(BetaImageBlockParam.builder()
             .source(BetaBase64ImageSource.builder().data(Base64.encodeToString(jpeg, Base64.NO_WRAP)).mediaType(BetaBase64ImageSource.MediaType.IMAGE_JPEG).build())

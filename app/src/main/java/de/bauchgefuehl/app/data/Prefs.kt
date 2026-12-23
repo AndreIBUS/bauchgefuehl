@@ -31,6 +31,23 @@ class Prefs(c: Context) {
     var kcalGoal by mutableStateOf(sp.getInt("kcal_goal", 0)); private set
     fun changeKcalGoal(v: Int) { kcalGoal = v; sp.edit().putInt("kcal_goal", v).apply() }
 
+    /** Bevorzugte Läden für die Online-Suche (Schlüssel aus [Shops]). */
+    var shops by mutableStateOf(sp.getStringSet("shops", emptySet())!!.toSet()); private set
+    fun changeShops(v: Set<String>) { shops = v; sp.edit().putStringSet("shops", v).apply() }
+
+    /** Trinkerinnerung alle [drinkEvery] Stunden, Mahlzeit-Erinnerung nach [mealAfter] Stunden ohne Eintrag; nur zwischen [activeFrom] und [activeTo] Uhr. */
+    var drinkOn by mutableStateOf(sp.getBoolean("drink_on", false)); private set
+    var drinkEvery by mutableStateOf(sp.getInt("drink_every", 2)); private set
+    var mealOn by mutableStateOf(sp.getBoolean("meal_on", false)); private set
+    var mealAfter by mutableStateOf(sp.getInt("meal_after", 5)); private set
+    var activeFrom by mutableStateOf(sp.getInt("active_from", 8)); private set
+    var activeTo by mutableStateOf(sp.getInt("active_to", 21)); private set
+    fun changeNudges(drink: Boolean = drinkOn, every: Int = drinkEvery, meal: Boolean = mealOn, after: Int = mealAfter, from: Int = activeFrom, to: Int = activeTo) {
+        drinkOn = drink; drinkEvery = every; mealOn = meal; mealAfter = after; activeFrom = from; activeTo = to
+        sp.edit().putBoolean("drink_on", drink).putInt("drink_every", every).putBoolean("meal_on", meal).putInt("meal_after", after)
+            .putInt("active_from", from).putInt("active_to", to).apply()
+    }
+
     fun changePortrait(on: Boolean) { portrait = on; sp.edit().putBoolean("portrait", on).apply() }
     fun changeTheme(v: String) { theme = v; sp.edit().putString("theme", v).apply() }
     fun changeReminders(on: Boolean) { remindersOn = on; sp.edit().putBoolean("rem_on", on).apply() }
@@ -41,6 +58,7 @@ class Prefs(c: Context) {
     companion object {
         fun parseTimes(s: String) = s.split(",").mapNotNull { p -> p.split(":").takeIf { it.size == 2 }?.let { (h, m) -> h.toIntOrNull()?.let { hh -> m.toIntOrNull()?.let { mm -> hh to mm } } } }
         fun timesFrom(c: Context) = parseTimes(c.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("rem_times", null) ?: "09:00,13:00,18:00,21:30")
+        fun shopsFrom(c: Context): Set<String> = c.getSharedPreferences("settings", Context.MODE_PRIVATE).getStringSet("shops", emptySet())!!.toSet()
         fun remindersOn(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("rem_on", false)
     }
 }

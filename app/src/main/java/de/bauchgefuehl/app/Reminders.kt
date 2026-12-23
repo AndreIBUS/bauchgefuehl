@@ -85,5 +85,7 @@ class ReminderReceiver : BroadcastReceiver() {
 }
 
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { if (i.action == Intent.ACTION_BOOT_COMPLETED) Reminders.schedule(c) }
+    override fun onReceive(c: Context, i: Intent) {
+        if (i.action == Intent.ACTION_BOOT_COMPLETED) { Reminders.schedule(c); Nudges.schedule(c); CalmNotify.restore(c) }
+    }
 }

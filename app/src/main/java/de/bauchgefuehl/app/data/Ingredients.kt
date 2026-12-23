@@ -9,13 +9,16 @@ object Ingredients {
     data class Hit(val part: Part, val item: Item?, val tags: List<String>)
 
     private val SEP = Regex("\\s*(?:[,;+\\n]|\\bund\\b|&)\\s*", RegexOption.IGNORE_CASE)
+    private val SEP_LIST = Regex("\\s*[,;+\\n]\\s*")
+    private val MIT = Regex("\\bmit\\b", RegexOption.IGNORE_CASE)
     private val GRAMS = Regex("^(\\d+(?:[.,]\\d+)?)\\s*(?:g|gr|gramm)\\.?\\s+(.+)$", RegexOption.IGNORE_CASE)
     private val COUNT = Regex("^(\\d+(?:[.,]\\d+)?|½|ein|eine|einen|zwei|drei|vier|fünf|sechs)\\s+(.+)$", RegexOption.IGNORE_CASE)
     private val WORDS = mapOf("½" to 0.5, "ein" to 1.0, "eine" to 1.0, "einen" to 1.0, "zwei" to 2.0, "drei" to 3.0, "vier" to 4.0, "fünf" to 5.0, "sechs" to 6.0)
 
     /** Nur wenn die Eingabe wirklich mehrere Zutaten enthält (mindestens zwei Teile). */
     fun split(q: String): List<Part> {
-        val parts = q.split(SEP).map { it.trim() }.filter { it.length >= 2 }
+        // „Bratkartoffeln mit Speck und Zwiebel“ ist ein Gericht, keine Liste: dann nur an Kommas trennen
+        val parts = q.split(if (MIT.containsMatchIn(q)) SEP_LIST else SEP).map { it.trim() }.filter { it.length >= 2 }
         if (parts.size < 2) return emptyList()
         return parts.map(::part)
     }

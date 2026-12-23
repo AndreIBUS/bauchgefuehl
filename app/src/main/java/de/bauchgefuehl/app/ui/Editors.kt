@@ -91,10 +91,10 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     var packageMode by remember { mutableStateOf(false) }
     fun applyAi(r: ClaudeAi.AiMeal) {
         r.items.forEach { items += it.item() }
-        InputLog.add("KI (Claude) erkannt", *r.items.map { "• " + InputLog.item(it.item()) }.toTypedArray(),
+        InputLog.add("KI (${de.bauchgefuehl.app.ai.OtherAi.label(ctx)}) erkannt", *r.items.map { "• " + InputLog.item(it.item()) }.toTypedArray(),
             "Auslöser: " + r.tags.joinToString(", ") { K.TAGS[it] ?: it }, r.hidden.takeIf { it.isNotEmpty() }?.let { "Versteckt: " + it.joinToString(", ") }, r.hint.takeIf { it.isNotBlank() }?.let { "Hinweis: $it" })
         tags = tags + r.tags; aiHidden = r.hidden; q = ""; online = emptyList()
-        info = listOfNotNull(if (r.items.isEmpty()) "Nichts erkannt." else "Von Claude geschätzt – bitte Mengen prüfen.", r.hint.takeIf { it.isNotBlank() }).joinToString(" ")
+        info = listOfNotNull(if (r.items.isEmpty()) "Nichts erkannt." else "Von der KI (${de.bauchgefuehl.app.ai.OtherAi.label(ctx)}) geschätzt – bitte Mengen prüfen.", r.hint.takeIf { it.isNotBlank() }).joinToString(" ")
     }
     fun runAi(label: String, block: suspend () -> ClaudeAi.AiMeal) = scope.launch {
         busy = true; info = "$label …"
@@ -189,13 +189,18 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     val fat = fatManual.toDoubleDe() ?: fatCalc
     val recCaps = fat?.let { profile.capsulesFor(it) }
 
+    // Tippfehler korrigieren (außer, die Eingabe soll genau so gesucht werden)
+    val vocab = remember(dishes) { FoodSearch.vocab(dishes) }
+    var exactQ by remember { mutableStateOf("") }
+    val corrected = remember(q, vocab, exactQ) { q.trim().takeIf { it.length >= 4 && it != exactQ }?.let { FoodSearch.correct(it, vocab) } }
+    val sq = corrected ?: q.trim()
     // Online-Suche startet beim Tippen (kurz warten, bis die Eingabe ruht)
     var searching by remember { mutableStateOf(false) }
-    LaunchedEffect(q) {
-        val t = q.trim(); online = emptyList()
-        if (t.length < 3 || Ingredients.split(t).isNotEmpty()) { searching = false; return@LaunchedEffect }
+    LaunchedEffect(sq) {
+        val t = sq; online = emptyList()
+        if (t.length < 3 || Ingredients.split(q.trim()).isNotEmpty()) { searching = false; return@LaunchedEffect }
         searching = true; kotlinx.coroutines.delay(650)
-        online = runCatching { OpenFoodFacts.search(t) }.getOrElse { info = "Online-Suche nicht erreichbar."; emptyList() }
+        online = runCatching { OpenFoodFacts.search(t, Prefs.shopsFrom(ctx)) }.getOrElse { info = "Online-Suche nicht erreichbar."; emptyList() }
         searching = false
     }
     fun scanBarcode() {
@@ -359,16 +364,19 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 }, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) { Text(if (found.size == multi.size) "Alle ${found.size} übernehmen" else "${found.size} gefundene übernehmen") }
                 Muted("Tipp: Mengen gleich mitschreiben, z. B. „4 Kartoffeln, 250 g Quark, Butter“.", Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 HorizontalDivider(Modifier.padding(top = 4.dp))
-                ResultRow("Mit KI aufschlüsseln", "Claude schätzt Mengen und Nährwerte der ganzen Mahlzeit", icon = false) {
+                ResultRow("Mit KI aufschlüsseln", "Die KI schätzt Mengen und Nährwerte der ganzen Mahlzeit", icon = false) {
                     if (aiOn) runAi("Beschreibung wird ausgewertet") { ClaudeAi.mealFromText(ctx, t) } else viaClaudeApp { ClaudeShare.sendText(ctx, ClaudeAi.promptText(t)) }
                 }
             }
         } else if (t.isNotEmpty()) {
-            val words = t.split(' ').filter { it.isNotBlank() }
-            val myHits = (dishes.filter { d -> words.all { d.name.contains(it, true) } } +
-                dishes.filter { d -> d.items.size > 1 && words.all { w -> d.items.any { i -> i.name.contains(w, true) } } }).distinct().take(5)
-            val baseHits = K.FOODS.filter { it.name.contains(t, ignoreCase = true) }.take(6)
+            val myHits = remember(sq, dishes) { FoodSearch.rank(sq, dishes, { it.name }, { d -> d.items.joinToString(" ") { it.name } }).take(5) }
+            val baseHits = remember(sq) { FoodSearch.rank(sq, FoodSearch.LOCAL, { it.name }).take(6) }
+            val words = remember(q, corrected) { FoodSearch.contentWords(corrected ?: q) }
             Card(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                if (corrected != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp)) {
+                    Muted("Gesucht nach „$corrected“ (Tippfehler korrigiert).", Modifier.weight(1f))
+                    TextButton(onClick = { exactQ = t }) { Text("Original suchen") }
+                }
                 if (myHits.isNotEmpty()) { ListHeader("Meine Gerichte & Lebensmittel"); myHits.forEach { d -> DishRow(d) { addItem(d.asItem(), d.tags) } } }
                 if (baseHits.isNotEmpty()) { ListHeader("Lebensmittel"); baseHits.forEach { f -> ResultRow(f.name, per100(f.item())) { addItem(f.item(), f.tags) } } }
                 ListHeader("Online · Open Food Facts" + if (searching) " …" else "")
@@ -382,6 +390,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                     }
                 }
                 HorizontalDivider(Modifier.padding(top = 4.dp))
+                if (words.size >= 2 && ',' !in t) ResultRow("Als einzelne Zutaten eintragen", words.joinToString(", ") + " – jede Zutat mit eigener Menge", icon = false) { q = words.joinToString(", ") }
                 if (t.length >= 3) ResultRow("„${t.take(40)}“ mit KI aufschlüsseln", "Für ganze Mahlzeiten, z. B. „Pasta Bolognese mit Parmesan“", icon = false) {
                     if (aiOn) runAi("Beschreibung wird ausgewertet") { ClaudeAi.mealFromText(ctx, t) } else viaClaudeApp { ClaudeShare.sendText(ctx, ClaudeAi.promptText(t)) }
                 }
@@ -716,6 +725,8 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     var timerStart by remember { mutableLongStateOf(running?.start ?: 0L) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(timerStart) { while (timerStart > 0) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
+    // Nach der Erlaubnis die Statusleisten-Uhr anzeigen
+    val notifPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { de.bauchgefuehl.app.CalmNotify.update(ctx) }
     fun stopTimer() { duration = CalmTimer.minutes(CalmTimer.Running(timerStart, null)).toString(); timerStart = 0; CalmTimer.clear(ctx) }
     EditorScaffold(if (empty) "Toilettengang" else "Stuhlgang", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         scope.launch {
@@ -748,10 +759,14 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
                 Button(onClick = { stopTimer() }) { Text("Jetzt ist Ruhe") }
             } else {
                 NumField("Minuten", duration, { duration = it }, Modifier.weight(1f), decimal = false)
-                if (existing == null && CalmTimer.state.value == null) OutlinedButton(onClick = { CalmTimer.start(ctx); timerStart = CalmTimer.state.value!!.start }) { Text("Stoppuhr starten") }
+                if (existing == null && CalmTimer.state.value == null) OutlinedButton(onClick = {
+                    if (android.os.Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    CalmTimer.start(ctx); timerStart = CalmTimer.state.value!!.start
+                }) { Text("Stoppuhr starten") }
             }
         }
-        Muted(if (timerStart > 0) "Du kannst jetzt speichern – die Uhr läuft weiter, auch wenn du die App schließt. Im Tagebuch stoppst du sie mit „Jetzt ist Ruhe“."
+        Muted(if (timerStart > 0) "Du kannst jetzt speichern – die Uhr läuft weiter, auch wenn du die App schließt, und ist oben in der Statusleiste zu sehen. Stoppen mit „Jetzt ist Ruhe“ im Tagebuch oder direkt in der Benachrichtigung."
             else "Vom Drang bis der Bauch wieder ruhig ist, inklusive weiterer Gänge. Optional, auch später nachtragbar.")
         LabeledSlider("Bauchschmerz", pain, 0..10, { pain = it })
         LabeledSlider("Blähungen", bloat, 0..10, { bloat = it })

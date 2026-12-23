@@ -7,6 +7,9 @@ Kostenloses Verdauungstagebuch für Android, gedacht für Menschen mit Reizdarm 
 - **Foto vom Essen, offline**: Ein Bildklassifikator (Google AIY Food, rund 2000 Gerichte) erkennt das Gericht direkt auf dem Handy, kostenlos und ohne Internet, und schlägt deutsche Lebensmittel mit Richtwerten vor. Das Modell (21 MB) wird einmalig geladen (siehe `models/`).
 - **Mehrere Zutaten auf einmal** („4 Kartoffeln, Butter, 250 g Quark“) und gespeicherte Gerichte für einzelne Mahlzeiten anpassen.
 - **Eigene Gerichte** auch ohne Mahlzeit anlegen, bearbeiten und löschen: Einstellungen → Meine Gerichte & Lebensmittel.
+- **Schlaue Suche** mit Tippfehler-Korrektur und mehreren Wörtern (auch in den Zutaten), bevorzugte Läden (Lidl, REWE, Aldi …).
+- **Erinnerung ans Trinken und Essen**, Stoppuhr „Ruhe im Bauch“ in der Statusleiste.
+- **KI-Anbieter wählbar**: Claude, OpenAI, Google Gemini, Mistral, OpenRouter oder eigene OpenAI-kompatible Adresse.
 - **Medikationsplan scannen**: liest den Data-Matrix-Code des bundeseinheitlichen Medikationsplans und bietet die Mittel beim Eintragen an.
 - **Enzymersatz** (z. B. Pangrol, Kreon): Die App schlägt pro Mahlzeit die Kapselzahl vor (Fett × ärztlicher Faktor ÷ Einheiten pro Kapsel) und gleicht sie mit der tatsächlichen Einnahme ab.
 - **Stuhlgang** nach Bristol-Skala mit Dringlichkeit, Schmerz, Blähungen, Blut und Fettstuhl.

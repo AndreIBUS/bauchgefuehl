@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 class MainActivity : androidx.fragment.app.FragmentActivity() {
     private lateinit var prefs: Prefs
     private val openMood = mutableStateOf(false)
+    private val openMeal = mutableStateOf(false)
 
     /** Hochformat festhalten oder der Drehung des Geräts folgen (Einstellungen → Darstellung). */
     private fun applyOrientation() {
@@ -42,6 +43,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         de.bauchgefuehl.app.data.InputLog.init(applicationContext)
         Reminders.createChannel(this)
         Reminders.schedule(this)
+        Nudges.schedule(this)
+        CalmNotify.restore(this)
         AutoBackup.schedule(this)
         handle(intent)
         val repo = Repo(applicationContext)
@@ -52,7 +55,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             androidx.compose.runtime.LaunchedEffect(prefs.portrait) { applyOrientation() }
             val d = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, prefs.fontScale(d.fontScale))) {
-                Box { App(repo, prefs, openMood); if (AppLock.locked.value) LockScreen(this@MainActivity) }
+                Box { App(repo, prefs, openMood, openMeal); if (AppLock.locked.value) LockScreen(this@MainActivity) }
             }
         } }
     }
@@ -63,12 +66,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
 
     private fun handle(i: Intent?) {
-        if (i?.getStringExtra(Reminders.EXTRA_OPEN) == "mood") { openMood.value = true; Reminders.dismiss(this) }
+        when (i?.getStringExtra(Reminders.EXTRA_OPEN)) {
+            "mood" -> { openMood.value = true; Reminders.dismiss(this) }
+            "meal" -> openMeal.value = true
+        }
     }
 }
 
 @Composable
-fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
+fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: MutableState<Boolean> = mutableStateOf(false)) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val entries by repo.entries.collectAsStateWithLifecycle(emptyList())
@@ -79,6 +85,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
     var edit by remember { mutableStateOf<Edit?>(null) }
 
     LaunchedEffect(openMood.value) { if (openMood.value) { edit = Edit.O(null); openMood.value = false } }
+    LaunchedEffect(openMeal.value) { if (openMeal.value) { tab = 0; edit = Edit.M(null); openMeal.value = false } }
     // Health Connect bei jedem Öffnen abgleichen (höchstens einmal pro Minute; 90 Tage einmal täglich, sonst die letzten 10 Tage)
     var resumes by remember { mutableIntStateOf(0) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { resumes++; onPauseOrDispose { } }
@@ -138,7 +145,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>) {
         Box(Modifier.padding(pad)) {
             when (tab) {
                 0 -> DiaryScreen(entries, days, update, profile = profile, onCalm = { st, m -> scope.launch { repo.save(st.copy(duration = m)) } },
-                    waterGoal = prefs.waterGoal, glassMl = prefs.glassMl, kcalGoal = prefs.kcalGoal, onWater = { d, ml -> scope.launch { Water.add(repo, entries, d, ml) } },
+                    waterGoal = prefs.waterGoal, glassMl = prefs.glassMl, kcalGoal = prefs.kcalGoal, onWater = { d, ml -> if (ml > 0) Nudges.drank(ctx); scope.launch { Water.add(repo, entries, d, ml) } },
                     cycleWorse = analysis.cycle.worseAround(analysis.cycleStats),
                     onPeriodStart = { scope.launch {
                         val today = java.time.LocalDate.now()
