@@ -108,6 +108,8 @@ data class Med(
     val mealId: String? = null, val units: Long? = null, val recUnits: Long? = null,
     /** Pharmazentralnummer (PZN8), leer wenn unbekannt. */
     val pzn: String = "",
+    /** Medikament zur Mahlzeit: welches ([MealMed.id]), eingenommene und empfohlene Stückzahl. */
+    val medId: String? = null, val count: Int? = null, val recCount: Int? = null,
 ) : Entry() {
     override val type get() = "med"
 }
@@ -123,14 +125,11 @@ data class Profile(
     val plan: List<PlanMed> = emptyList(),
     /** Geführtes Wiedereinführen der FODMAPs (laufender und abgeschlossene Tests). */
     val reintro: List<Reintro.Challenge> = emptyList(),
+    /** Medikamente zur Mahlzeit (z. B. Pankreatin nach Fett, Laktase nach Laktose). Ersetzt die Enzym-Felder. */
+    val mealMeds: List<MealMed> = emptyList(),
 ) {
-    val enzymeOn get() = enzName.isNotBlank() && (enzUnits ?: 0) > 0 && (enzPerG ?: 0) > 0
-    /** Empfohlene Kapseln für [fat] g Fett: aufgerundet ab einem Viertel Kapsel. */
-    fun capsulesFor(fat: Double): Int {
-        if (!enzymeOn || fat < 1) return 0
-        val caps = fat * enzPerG!! / enzUnits!!
-        return kotlin.math.max(1, kotlin.math.ceil(caps - 0.25).toInt())
-    }
+    /** Medikamente zur Mahlzeit, die eine Menge vorschlagen. */
+    val dosedMeds get() = mealMeds.filter { it.recommends }
     val age: Int? get() = born?.let { java.time.LocalDate.now().year - it }
 }
 
@@ -169,7 +168,8 @@ object Codec {
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
                 o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"), o.dOrNull("temp"))
             "period" -> Menses(id, ts, o.lOrNull("end"), o.iOrNull("flow"), o.iOrNull("cramps"), o.s("note"), o.s("src"))
-            "med" -> Med(id, ts, o.s("name"), o.s("dose"), o.s("kind"), o.s("note"), o.s("mealId").ifEmpty { null }, o.lOrNull("units"), o.lOrNull("recUnits"), o.s("pzn"))
+            "med" -> Med(id, ts, o.s("name"), o.s("dose"), o.s("kind"), o.s("note"), o.s("mealId").ifEmpty { null }, o.lOrNull("units"), o.lOrNull("recUnits"), o.s("pzn"),
+                o.s("medId").ifEmpty { null }, o.iOrNull("count"), o.iOrNull("recCount"))
             else -> null
         }
     }.getOrNull()
@@ -198,22 +198,30 @@ object Codec {
                 put("name", e.name); put("dose", e.dose); put("kind", e.kind); put("note", e.note)
                 put("mealId", e.mealId ?: JSONObject.NULL); put("units", e.units ?: JSONObject.NULL); put("recUnits", e.recUnits ?: JSONObject.NULL)
                 if (e.pzn.isNotBlank()) put("pzn", e.pzn)
+                if (e.medId != null) put("medId", e.medId)
+                if (e.count != null) put("count", e.count)
+                if (e.recCount != null) put("recCount", e.recCount)
             }
         }
     }
 
     fun parseProfile(o: JSONObject) = Profile(o.s("sex"), o.iOrNull("born"), o.iOrNull("height"), o.s("sub"), o.iOrNull("since"),
         o.strs("dx"), o.s("dxo"), o.strs("done"), o.strs("fam"), o.strs("sym"), o.s("meds"), o.s("intol"),
-        o.s("enzName"), o.lOrNull("enzUnits"), o.iOrNull("enzPerG"), MedPlan.fromJson(o.optJSONArray("plan")?.toString() ?: "[]"),
-        Reintro.fromJson(o.optJSONArray("reintro")))
+        "", null, null, MedPlan.fromJson(o.optJSONArray("plan")?.toString() ?: "[]"),
+        Reintro.fromJson(o.optJSONArray("reintro")),
+        // Ab 0.22: Medikamente zur Mahlzeit; ältere Profile haben nur das Enzym
+        o.optJSONArray("mealMeds")?.let { MealMeds.fromJson(it) } ?: listOfNotNull(MealMeds.fromLegacy(o.s("enzName"), o.lOrNull("enzUnits"), o.iOrNull("enzPerG"))))
 
     fun profileJson(p: Profile): JSONObject = JSONObject().apply {
         put("id", "profile"); put("type", "profile"); put("ts", System.currentTimeMillis())
         put("sex", p.sex); put("born", p.born ?: JSONObject.NULL); put("height", p.height ?: JSONObject.NULL); put("sub", p.sub)
         put("since", p.since ?: JSONObject.NULL); put("dx", arr(p.dx)); put("dxo", p.dxo); put("done", arr(p.done))
         put("fam", arr(p.fam)); put("sym", arr(p.sym)); put("meds", p.meds); put("intol", p.intol)
-        put("enzName", p.enzName); put("enzUnits", p.enzUnits ?: JSONObject.NULL); put("enzPerG", p.enzPerG ?: JSONObject.NULL)
+        // Für ältere Versionen und den Web-Prototyp: erstes Medikament nach Fett als Enzym
+        val enz = p.mealMeds.firstOrNull { it.basis == "fett" && it.unitsPiece != null }
+        put("enzName", enz?.name ?: ""); put("enzUnits", enz?.unitsPiece ?: JSONObject.NULL); put("enzPerG", enz?.unitsPerG?.toInt() ?: JSONObject.NULL)
         if (p.plan.isNotEmpty()) put("plan", org.json.JSONArray(MedPlan.toJson(p.plan)))
         if (p.reintro.isNotEmpty()) put("reintro", Reintro.toJson(p.reintro))
+        put("mealMeds", MealMeds.toJson(p.mealMeds))
     }
 }

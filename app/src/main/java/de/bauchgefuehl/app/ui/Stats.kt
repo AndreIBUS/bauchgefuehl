@@ -58,17 +58,17 @@ fun StatsScreen(a: Analysis, onReintro: () -> Unit = {}) {
             }
         }
         item { ReintroResults(a.profile, onReintro) }
-        a.enzyme?.let { e ->
+        a.mealMedStats.forEach { (mm, e) ->
             item {
-                SectionCard("${a.profile.enzName}: Dosis-Abgleich") {
+                SectionCard("${mm.name}: Dosis-Abgleich") {
                     Row {
                         Kpi("${e.logged}/${e.fatMeals}", "Mahlzeiten mit Einnahme", Modifier.weight(1f))
                         Kpi(pct(e.coverage), "der Empfehlung im Schnitt", Modifier.weight(1f))
                     }
-                    Muted("${e.under}-mal weniger, ${e.over}-mal mehr als empfohlen. ${e.fatMeals - e.logged} fetthaltige Mahlzeiten ohne Eintrag.", Modifier.padding(vertical = 8.dp))
+                    Muted("${e.under}-mal weniger, ${e.over}-mal mehr als empfohlen. ${e.fatMeals - e.logged} Mahlzeiten mit ${mm.b.label} ohne Eintrag.", Modifier.padding(vertical = 8.dp))
                     BarRow("Unterdosiert oder vergessen", null, e.badUnder.r, a.badShare, (e.badUnder.r ?: 0.0) - (e.badOk.r ?: 0.0) >= 0.15, pct(e.badUnder.r))
                     BarRow("Wie empfohlen", null, e.badOk.r, a.badShare, false, pct(e.badOk.r))
-                    Muted("Auffällige Stuhlgänge 2–24 h nach der Mahlzeit. Fettstuhl danach: ${e.fattyUnder}-mal unterdosiert, ${e.fattyOk}-mal passend.", Modifier.padding(top = 6.dp))
+                    Muted("Auffällige Stuhlgänge 2–24 h nach der Mahlzeit." + if (mm.basis == "fett") " Fettstuhl danach: ${e.fattyUnder}-mal unterdosiert, ${e.fattyOk}-mal passend." else "", Modifier.padding(top = 6.dp))
                 }
             }
         }

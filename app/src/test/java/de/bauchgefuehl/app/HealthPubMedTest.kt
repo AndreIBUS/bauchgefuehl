@@ -72,7 +72,7 @@ class HealthPubMedTest {
     }
 
     @Test fun topicsFromOwnData() {
-        val p = Profile(meds = "Buscopan", enzName = "Pangrol 40000", enzUnits = 40000, enzPerG = 2000)
+        val p = Profile(meds = "Buscopan", mealMeds = listOf(MealMed("enzym", "Pangrol 40000", "fett", 40000, 2000.0)))
         val t = Literature.topics(Analysis(emptyList(), emptyList(), p))
         assertTrue(t.any { it.label == "Buscopan" }); assertTrue(t.any { it.query.contains("pancrea") })
         assertTrue(t.size <= 6)

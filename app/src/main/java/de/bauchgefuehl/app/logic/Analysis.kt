@@ -172,24 +172,29 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     data class EnzymeStats(val fatMeals: Int, val logged: Int, val under: Int, val over: Int, val coverage: Double?,
                            val badUnder: Rate, val badOk: Rate, val fattyUnder: Int, val fattyOk: Int)
 
-    /** Enzymersatz: Abgleich empfohlene vs. eingenommene Dosis und Beschwerden 2–24 h danach. */
-    val enzyme: EnzymeStats? by lazy {
-        if (!profile.enzymeOn) return@lazy null
-        val enz = meds.filter { it.mealId != null && it.units != null }.associateBy { it.mealId }
-        val fatMeals = healthyMeals.filter { (it.fat ?: 0.0) >= 1 }
-        val pairs = fatMeals.mapNotNull { m -> enz[m.id]?.let { m to it } }
-        val withRec = pairs.filter { (it.second.recUnits ?: 0) > 0 }
-        val under = withRec.filter { it.second.units!! < it.second.recUnits!! * 0.9 }
-        val over = withRec.filter { it.second.units!! > it.second.recUnits!! * 1.1 }
-        val ok = withRec - under.toSet()
-        val missed = fatMeals.filter { enz[it.id] == null || enz[it.id]!!.units == 0L }
-        val underAll = under.map { it.first } + missed
-        fun w(m: Meal) = winHealthy(m.ts, 2 * H, 24 * H)
-        EnzymeStats(fatMeals.size, pairs.size, under.size, over.size,
-            withRec.takeIf { it.isNotEmpty() }?.map { it.second.units!!.toDouble() / it.second.recUnits!! }?.average(),
-            rate(underAll.map(::w)), rate(ok.map { w(it.first) }),
-            underAll.sumOf { m -> w(m).count { "fettig" in it.flags } }, ok.sumOf { p -> w(p.first).count { "fettig" in it.flags } })
+    /** Medikamente zur Mahlzeit mit Empfehlung: Abgleich empfohlene vs. eingenommene Menge und Beschwerden 2–24 h danach. */
+    val mealMedStats: List<Pair<MealMed, EnzymeStats>> by lazy {
+        profile.dosedMeds.mapNotNull { mm ->
+            val taken = meds.filter { mm.matches(it) }.associateBy { it.mealId }
+            val rel = healthyMeals.mapNotNull { m -> mm.piecesFor(MealMeds.amount(mm.basis, m))?.takeIf { it > 0 }?.let { m to it } }
+            if (rel.isEmpty() && taken.isEmpty()) return@mapNotNull null
+            // Empfehlung zum Zeitpunkt der Einnahme (gespeichert), sonst mit heutigen Angaben gerechnet
+            val pairs = rel.mapNotNull { (m, r) -> taken[m.id]?.let { md -> Triple(m, mm.taken(md) ?: 0, md.recCount ?: md.recUnits?.let { u -> mm.unitsPiece?.let { (u / it).toInt() } } ?: r) } }
+            val withRec = pairs.filter { it.third > 0 }
+            val under = withRec.filter { it.second < it.third * 0.9 }
+            val over = withRec.filter { it.second > it.third * 1.1 }
+            val ok = withRec - under.toSet()
+            val missed = rel.map { it.first }.filter { m -> pairs.none { it.first.id == m.id && it.second > 0 } }
+            val underAll = (under.map { it.first } + missed).distinctBy { it.id }
+            fun w(m: Meal) = winHealthy(m.ts, 2 * H, 24 * H)
+            mm to EnzymeStats(rel.size, pairs.size, under.size, over.size,
+                withRec.takeIf { it.isNotEmpty() }?.map { it.second.toDouble() / it.third }?.average(),
+                rate(underAll.map(::w)), rate(ok.map { w(it.first) }),
+                underAll.sumOf { m -> w(m).count { "fettig" in it.flags } }, ok.sumOf { p -> w(p.first).count { "fettig" in it.flags } })
+        }
     }
+    /** Erstes Medikament nach Fett (Enzymersatz), für ältere Stellen. */
+    val enzyme: EnzymeStats? get() = mealMedStats.firstOrNull { it.first.basis == "fett" }?.second
 
     fun medNames(): List<String> = (profile.meds.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() } +
         meds.sortedByDescending { it.ts }.map { it.name }).distinctBy { it.lowercase() }
@@ -298,9 +303,14 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             sb.appendLine("FODMAP nach Menge (auffällige Stuhlgänge nach Mahlzeiten mit mittlerer/großer vs. kleiner/keiner Menge):")
             fodmapRows.forEach { sb.appendLine("  ${it.group.label}: ${pct(it.high.r)} vs. ${pct(it.low.r)} (${it.meals} Mahlzeiten, davon ${it.redMeals} mit viel)") }
         }
-        enzyme?.let { e ->
-            sb.appendLine("Enzymersatz ${profile.enzName} (${profile.enzPerG} Einheiten/g Fett): ${e.logged} von ${e.fatMeals} fetthaltigen Mahlzeiten mit Einnahme, ${e.under} unter Empfehlung, Abdeckung im Schnitt ${pct(e.coverage)}")
+        mealMedStats.forEach { (mm, e) ->
+            val how = if (mm.unitsPerG != null) "${mm.unitsPerG.toInt()} Einheiten/${mm.b.noun}" else "1 ${mm.form} je ${mm.perPiece?.de()} ${mm.b.noun}"
+            sb.appendLine("Zur Mahlzeit: ${mm.name} ($how): ${e.logged} von ${e.fatMeals} Mahlzeiten mit ${mm.b.label} mit Einnahme, ${e.under} unter Empfehlung, Abdeckung im Schnitt ${pct(e.coverage)}")
             sb.appendLine("  Auffällige Stuhlgänge 2–24 h danach: unterdosiert/vergessen ${pct(e.badUnder.r)}, passend ${pct(e.badOk.r)}")
+        }
+        profile.mealMeds.filter { !it.recommends }.forEach { mm ->
+            val n = meds.count { mm.matches(it) }
+            if (n > 0) sb.appendLine("Zur Mahlzeit: ${mm.name} – ${n}-mal eingetragen")
         }
         outing?.let { o ->
             sb.appendLine("Toilettengänge ohne Erfolg: ${o.emptyTotal}")

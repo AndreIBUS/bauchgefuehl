@@ -144,7 +144,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                     Text(e.meal + if (e.kcal > 0) " · ${e.kcal.roundToInt()} kcal" else "", fontWeight = FontWeight.Bold)
                     Text(e.items.joinToString(", ") { i -> Portions.describe(i.name, i.g)?.let { "${i.name} ($it)" } ?: i.name }.ifEmpty { e.note }, fontSize = 14.sp)
                     val fat = e.fat
-                    val taken = all.filterIsInstance<Med>().firstOrNull { it.mealId == e.id }?.units
+                    val mealMedsTaken = all.filterIsInstance<Med>().filter { it.mealId == e.id }
                     val mac = e.macros
                     val line = listOfNotNull(mac.carb?.let { "KH ${it.roundToInt()} g" + (mac.sugar?.takeIf { s -> s >= 1 }?.let { s -> " (Zucker ${s.roundToInt()})" } ?: "") },
                         mac.protein?.let { "E ${it.roundToInt()} g" }, fat?.let { "F ${it.roundToInt()} g" + if (e.fatUnknown.isNotEmpty()) "*" else "" })
@@ -154,9 +154,14 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                         FodmapDot(fm.maxOf { it.level }, 9.dp)
                         Muted(" FODMAP: " + fm.joinToString(", ") { "${it.group.label} ${it.level.label}" })
                     }
-                    if (profile.enzymeOn && fat != null && fat >= 1) {
-                        val rec = profile.capsulesFor(fat); val tk = taken?.let { (it / profile.enzUnits!!).toInt() }
-                        Muted("${profile.enzName}: " + when { tk == null -> "$rec empfohlen · nicht eingetragen"; tk == rec -> "$tk genommen ✓"; else -> "$tk genommen ($rec empfohlen)" })
+                    profile.mealMeds.forEach { mm ->
+                        val rec = mm.piecesFor(MealMeds.amount(mm.basis, e))
+                        val tk = mealMedsTaken.firstOrNull { mm.matches(it) }?.let { mm.taken(it) }
+                        if ((rec ?: 0) > 0 || tk != null) Muted("${mm.name}: " + when {
+                            rec == null -> "${mm.pieces(tk!!)} genommen"
+                            tk == null -> "$rec empfohlen · nicht eingetragen"
+                            tk == rec -> "$tk genommen ✓"
+                            else -> "$tk genommen ($rec empfohlen)" })
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { e.tags.forEach { Pill(K.TAGS[it] ?: it, hot = true) } }
                 }
@@ -236,11 +241,13 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
             if (it.sweetener.isNotEmpty()) "Süßstoff: ${it.sweetener.joinToString(", ")}" else null,
         )
         if (extra.isNotEmpty()) Muted(extra.joinToString(" · "), Modifier.padding(top = 6.dp))
-        if (profile.enzymeOn && meals.isNotEmpty()) {
-            val rec = meals.sumOf { m -> m.fat?.let { profile.capsulesFor(it) } ?: 0 }
+        if (meals.isNotEmpty()) profile.mealMeds.forEach { mm ->
             val ids = meals.map { it.id }.toSet()
-            val taken = all.filterIsInstance<Med>().filter { it.mealId in ids }.sumOf { (it.units ?: 0L) / profile.enzUnits!! }
-            Muted("${profile.enzName}: $rec Kapseln empfohlen · $taken eingetragen", Modifier.padding(top = 2.dp))
+            val taken = all.filterIsInstance<Med>().filter { it.mealId in ids && mm.matches(it) }.sumOf { mm.taken(it) ?: 0 }
+            if (mm.recommends) {
+                val rec = meals.sumOf { m -> mm.piecesFor(MealMeds.amount(mm.basis, m)) ?: 0 }
+                if (rec > 0 || taken > 0) Muted("${mm.name}: ${mm.pieces(rec)} empfohlen · $taken eingetragen", Modifier.padding(top = 2.dp))
+            } else if (taken > 0) Muted("${mm.name}: ${mm.pieces(taken)} eingetragen", Modifier.padding(top = 2.dp))
         }
         if (!isToday) hd?.kcalTotal?.let { Muted("Gesamtverbrauch laut Health Connect: %,d kcal".format(DE, it.roundToInt()), Modifier.padding(top = 2.dp)) }
         if (goal == null) Muted("Für ein Kalorienziel Geschlecht, Geburtsjahr und Größe im Profil eintragen (Gewicht kommt aus Health Connect) – oder ein Ziel in den Einstellungen festlegen.", Modifier.padding(top = 6.dp))

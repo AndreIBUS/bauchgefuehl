@@ -24,12 +24,10 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
     var sym by remember(p) { mutableStateOf(p.sym.toSet()) }
     var meds by remember(p) { mutableStateOf(p.meds) }
     var intol by remember(p) { mutableStateOf(p.intol) }
-    var enzName by remember(p) { mutableStateOf(p.enzName) }
-    var enzUnits by remember(p) { mutableStateOf(p.enzUnits?.toString() ?: "") }
-    var enzPerG by remember(p) { mutableStateOf(p.enzPerG?.toString() ?: "") }
+    var mealMeds by remember(p) { mutableStateOf(p.mealMeds) }
     var plan by remember(p) { mutableStateOf(p.plan) }
     fun current() = Profile(sex, born.toIntOrNull(), height.toIntOrNull(), sub, since.toIntOrNull(), dx.toList(), dxo.trim(), done.toList(), fam.toList(), sym.toList(),
-        meds.trim(), intol.trim(), enzName.trim(), enzUnits.toLongOrNull(), enzPerG.toIntOrNull(), plan, reintro = p.reintro)
+        meds.trim(), intol.trim(), plan = plan, reintro = p.reintro, mealMeds = mealMeds)
     fun Set<String>.tog(k: String) = if (k in this) this - k else this + k
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -66,16 +64,7 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             if (plan.isEmpty()) Muted("Den quadratischen Code oben rechts auf dem bundeseinheitlichen Medikationsplan scannen – die Medikamente stehen dann beim Eintragen zur Auswahl.", Modifier.padding(top = 4.dp))
             OutlinedTextField(intol, { intol = it }, label = { Text("Bekannte Unverträglichkeiten / Allergien") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
-        SectionCard("Enzym zu den Mahlzeiten") {
-            Muted("Z. B. Pangrol oder Kreon. Die App schlägt dann bei jeder Mahlzeit die Kapselzahl nach Fettgehalt vor und gleicht sie mit deiner Einnahme ab.")
-            OutlinedTextField(enzName, { enzName = it }, label = { Text("Präparat, z. B. Pangrol 40000") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                NumField("Lipase-Einheiten pro Kapsel", enzUnits, { enzUnits = it }, Modifier.weight(1f), decimal = false)
-                NumField("Einheiten pro g Fett", enzPerG, { enzPerG = it }, Modifier.weight(1f), decimal = false)
-            }
-            if (enzUnits.isEmpty()) Regex("(\\d{4,6})").find(enzName)?.let { m -> TextButton(onClick = { enzUnits = m.value }) { Text("${m.value} Einheiten pro Kapsel übernehmen") } }
-            Muted("Den Faktor pro Gramm Fett legt deine Ärztin oder dein Arzt fest (häufig 1.000–2.000). Leer lassen, wenn du ihn nicht kennst.", Modifier.padding(top = 6.dp))
-        }
+        MealMedSection(mealMeds) { mealMeds = it; onSave(current()) }
         Button(onClick = {
             onSave(current())
         }, modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp)) { Text("Profil speichern") }

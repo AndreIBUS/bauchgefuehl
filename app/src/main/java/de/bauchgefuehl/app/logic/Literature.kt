@@ -9,7 +9,8 @@ object Literature {
         val out = mutableListOf<PubMed.Topic>()
         a.triggers.filter { it.hot }.take(3).forEach { t -> PubMed.TAG_TOPICS[t.tag]?.let { out += PubMed.Topic("tag-${t.tag}", K.TAGS[t.tag] ?: t.tag, it) } }
         a.medNames().forEach { n -> PubMed.medQuery(n)?.let { q -> if (out.none { it.query == q }) out += PubMed.Topic("med-$q", n, q) } }
-        if (a.profile.enzymeOn && out.none { it.query.contains("pancrea") }) PubMed.medQuery(a.profile.enzName.ifBlank { "pankreatin" })?.let { out += PubMed.Topic("enzym", a.profile.enzName, it) }
+        a.profile.mealMeds.forEach { mm -> PubMed.medQuery(mm.name)?.let { q -> if (out.none { it.query == q }) out += PubMed.Topic("mm-${mm.id}", mm.name, q) } }
+        a.profile.mealMeds.firstOrNull { it.basis == "fett" }?.let { mm -> if (out.none { it.query.contains("pancrea") }) PubMed.medQuery("pankreatin")?.let { out += PubMed.Topic("enzym", mm.name, it) } }
         val m = a.mind
         if (m.headToGut.any { it.notable && it.factor != "Schlaf" } || a.life.any { it.label.startsWith("Stress hoch") && (it.rate.r ?: 0.0) - (a.badShare ?: 0.0) >= 0.15 })
             out += PubMed.Topic("stress", "Stress und Bauch", "psychological stress OR anxiety OR gut-brain axis")

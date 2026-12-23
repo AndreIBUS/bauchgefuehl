@@ -54,7 +54,7 @@
   <li><a href="#tagebuch">Das Tagebuch</a></li>
   <li><a href="#mahlzeit">Mahlzeit eintragen</a></li>
   <li><a href="#gerichte">Eigene Gerichte</a></li>
-  <li><a href="#enzym">Enzym (z. B. Pangrol)</a></li>
+  <li><a href="#enzym">Medikamente zur Mahlzeit (z. B. Pangrol)</a></li>
   <li><a href="#getraenke">Getränke</a></li>
   <li><a href="#stuhl">Stuhlgang</a></li>
   <li><a href="#befinden">Befinden</a></li>
@@ -71,7 +71,7 @@
 <h2 id="start">1. Erste Schritte</h2>
 <ol>
   <li><b>Profil ausfüllen</b> (unten <span class="k">Profil</span>): Geschlecht, Geburtsjahr, Größe, Reizdarm-Typ, Vorerkrankungen (auch Bauchspeicheldrüsen-Unterfunktion), Erkrankungen in der Familie (z. B. Darm-, Magen- oder Bauchspeicheldrüsenkrebs, Diabetes Typ 1 oder 2, Zöliakie), regelmäßige Medikamente (oder den Medikationsplan scannen). Aus der Familiengeschichte leitet die Auswertung passende Hinweise ab, etwa zu Vorsorge oder Zöliakie-Test. Daraus berechnet die App dein Kalorienziel und ordnet die Auswertung ein.</li>
-  <li><b>Enzym eintragen</b>, falls du eines nimmst (z. B. „Pangrol 40000“, Einheiten pro Kapsel und den ärztlich festgelegten Faktor pro g Fett).</li>
+  <li><b>Medikamente zur Mahlzeit</b> eintragen, falls du welche nimmst – z. B. „Pangrol 40000“ nach Fett oder Laktase nach Laktose (siehe <a href="#enzym">Kapitel 5</a>). Optional: ohne Eintrag erscheint nichts davon.</li>
   <li><b>Health Connect verbinden</b> (<span class="k">Einstellungen → Health Connect → Verbinden</span>): Schritte, Schlaf, Gewicht, Puls und verbrauchte Kalorien kommen dann automatisch.</li>
   <li><b>Automatische Sicherung</b> einschalten (<span class="k">Einstellungen → Automatische Sicherung</span>), z. B. in Google Drive.</li>
   <li>Dann einfach loslegen: Mahlzeiten, Stuhlgang und Befinden eintragen. Aussagekräftig wird die Auswertung nach etwa 2–3 Wochen.</li>
@@ -197,14 +197,30 @@
   <li><span class="k">Löschen</span> neben dem Eintrag entfernt ein Gericht oder eigenes Lebensmittel (mit Rückfrage). Bereits eingetragene Mahlzeiten bleiben unverändert.</li>
 </ul>
 
-<h2 id="enzym">5. Enzym zur Mahlzeit (z. B. Pangrol)</h2>
-<p>Ist im Profil ein Enzym eingetragen, zeigt jede Mahlzeit eine Karte mit der <b>empfohlenen Kapselzahl</b>: Fett der Mahlzeit × Einheiten pro g Fett ÷ Einheiten pro Kapsel, aufgerundet ab einer Viertel Kapsel.</p>
-<ul>
-  <li>Mit <span class="k">−</span> / <span class="k">+</span> trägst du ein, wie viele du <b>tatsächlich genommen</b> hast, oder tippst „Wie empfohlen genommen“.</li>
-  <li>Im Tagebuch steht bei der Mahlzeit z. B. „1 genommen ✓“ oder „2 genommen (1 empfohlen)“.</li>
-  <li>Die Auswertung vergleicht Beschwerden bei passender und zu niedriger Dosis.</li>
-</ul>
-<div class="warn">Die Dosis legt deine Ärztin oder dein Arzt fest. Die App rechnet nur mit dem Faktor aus deinem Profil.</div>
+<h2 id="enzym">5. Medikamente zur Mahlzeit (z. B. Pangrol)</h2>
+<p>Manche Mittel richten sich nach dem, was du isst: <b>Pankreatin</b> (Pangrol, Kreon) nach dem Fett, <b>Laktase</b> nach dem Milchzucker, <b>Xylose-Isomerase</b> nach der Fruktose, <b>Alpha-Galactosidase</b> nach Hülsenfrüchten. Die App schlägt bei jeder Mahlzeit die Menge vor und zählt, was du genommen hast. Das ist ganz <b>optional</b> – ohne Eintrag im Profil erscheint nichts davon.</p>
+<div class="shot"><img src="mahlzeit-medis.jpg" alt="Medikamente zur Mahlzeit im Profil"><div>
+  <p><b>Anlegen:</b> <span class="k">Profil → Medikamente zur Mahlzeit → + Medikament zur Mahlzeit</span>. Du gibst an:</p>
+  <ul>
+    <li><b>Name</b>, z. B. „Pangrol 40000“ oder „Laktase 6.000“.</li>
+    <li><b>Richtet sich nach:</b> Fett, Laktose, Fruktose, Hülsenfrüchte, Kohlenhydrate oder „Jede Mahlzeit“.</li>
+    <li><b>Darreichung:</b> Kapsel, Tablette, Einheit, Beutel, Tropfen oder Hub.</li>
+    <li><b>Menge:</b> entweder mit Einheiten (z. B. 40.000 Lipase-Einheiten pro Kapsel und 2.000 Einheiten pro g Fett) oder einfach „1 Tablette reicht für 12 g Laktose“, wie es oft auf der Packung steht. Leer lassen, wenn du es nicht weißt – dann zählst du nur.</li>
+  </ul>
+  <p>Du kannst mehrere Mittel gleichzeitig eintragen. Ein bisher eingetragenes Enzym wurde automatisch übernommen.</p>
+</div></div>
+<div class="shot"><img src="mahlzeit-karten.jpg" alt="Karten bei der Mahlzeit"><div>
+  <p><b>Bei der Mahlzeit</b> steht für jedes Mittel eine Karte mit der <b>Empfehlung</b>: Menge in der Mahlzeit ÷ was ein Stück abdeckt, aufgerundet ab einem Viertel Stück. Mit <span class="k">−</span> / <span class="k">+</span> trägst du ein, was du <b>tatsächlich genommen</b> hast, oder tippst „Wie empfohlen genommen“.</p>
+  <ul>
+    <li><b>Fett</b> kommt aus den Nährwerten; du kannst es in der Karte auch selbst eintragen.</li>
+    <li><b>Laktose</b> und <b>Fruktose</b> sind <b>geschätzt</b>: aus dem Zucker der Milchprodukte bzw. etwa der Hälfte des Zuckers von Obst, Honig und Säften (mit der FODMAP-Ampel erkannt). Laktosefreie Produkte und Hartkäse zählen nicht.</li>
+    <li><b>Hülsenfrüchte:</b> das Gewicht von Bohnen, Linsen, Kichererbsen usw.</li>
+    <li><b>Kohlenhydrate</b> (z. B. Insulin): Die App zeigt nur die Kohlenhydrate und zählt die Einnahme – sie <b>rechnet keine Insulin-Dosis</b> aus. Dafür gibt es zugelassene Diabetes-Apps und deinen Behandlungsplan.</li>
+    <li><b>Jede Mahlzeit:</b> ohne Rechnung, nur zählen (z. B. Simeticon).</li>
+  </ul>
+  <p>Im <b>Tagebuch</b> steht bei der Mahlzeit z. B. „1 genommen ✓“ oder „2 genommen (1 empfohlen)“, unter den Tagessummen die Empfehlung des Tages und was eingetragen ist. Die <b>Auswertung</b> zeigt je Mittel einen Dosis-Abgleich: Beschwerden bei passender und bei zu niedriger Menge.</p>
+</div></div>
+<div class="warn">Die Dosis legt deine Ärztin oder dein Arzt fest. Die App rechnet nur mit deinen Angaben aus dem Profil.</div>
 
 <h2 id="getraenke">6. Getränke</h2>
 <ul>

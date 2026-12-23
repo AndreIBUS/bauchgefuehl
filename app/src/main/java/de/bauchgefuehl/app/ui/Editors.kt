@@ -37,6 +37,7 @@ import android.content.Intent
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import de.bauchgefuehl.app.data.*
+import kotlin.math.roundToLong
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -44,7 +45,7 @@ import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private fun fmtUnits(u: Long) = "%,d".format(Locale.GERMANY, u)
+internal fun fmtUnits(u: Long) = "%,d".format(Locale.GERMANY, u)
 private fun Double.g() = if (this >= 10) "${roundToInt()}" else "%.1f".format(Locale.GERMANY, this)
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -69,9 +70,10 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     var busy by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf<String?>(null) }
 
-    // Enzym zur Mahlzeit
-    val linked = remember { existing?.let { m -> entries.filterIsInstance<Med>().firstOrNull { it.mealId == m.id } } }
-    var enzCaps by remember { mutableStateOf(linked?.units?.let { u -> profile.enzUnits?.let { (u / it).toInt() } }) }
+    // Medikamente zur Mahlzeit (z. B. Pankreatin, Laktase)
+    val linkedAll = remember { existing?.let { m -> entries.filterIsInstance<Med>().filter { it.mealId == m.id } } ?: emptyList() }
+    fun linkedOf(mm: MealMed) = linkedAll.firstOrNull { mm.matches(it) }
+    val takenMap = remember { mutableStateMapOf<String, Int>().apply { profile.mealMeds.forEach { mm -> linkedOf(mm)?.let { mm.taken(it) }?.let { put(mm.id, it) } } } }
     // Optional: Medikament + Befinden
     var medOpen by remember { mutableStateOf(false) }
     var medName by remember { mutableStateOf("") }
@@ -188,7 +190,6 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     var editIdx by remember { mutableStateOf<Int?>(null) }
     var saveDish by remember { mutableStateOf(false) }
     val fat = fatManual.toDoubleDe() ?: fatCalc
-    val recCaps = fat?.let { profile.capsulesFor(it) }
 
     // Tippfehler korrigieren (außer, die Eingabe soll genau so gesucht werden)
     val vocab = remember(dishes) { FoodSearch.vocab(dishes) }
@@ -228,7 +229,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     var galleryMenu by remember { mutableStateOf(false) }
 
     EditorScaffold(if (dishMode) (if (dish == null) "Neues Gericht" else "Gericht bearbeiten") else if (existing == null) "Mahlzeit" else "Mahlzeit bearbeiten", onDone,
-        onDelete = if (dishMode) dish?.let { { scope.launch { repo.delete(it.id); onDone() } } } else existing?.let { { scope.launch { repo.delete(it.id); linked?.let { l -> repo.delete(l.id) }; onDone() } } },
+        onDelete = if (dishMode) dish?.let { { scope.launch { repo.delete(it.id); onDone() } } } else existing?.let { { scope.launch { repo.delete(it.id); linkedAll.forEach { l -> repo.delete(l.id) }; onDone() } } },
         onSave = {
             if (dishMode) {
                 if (items.isEmpty()) { Toast.makeText(ctx, "Füge mindestens eine Zutat hinzu", Toast.LENGTH_SHORT).show(); return@EditorScaffold }
@@ -240,11 +241,16 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 val m = Meal(existing?.id ?: newId(), ts, meal, items.toList(), tags.filter { meal == "Getränk" || it !in K.DRINK_TAGS }, ean.trim(), note.trim(), fatManual.toDoubleDe())
                 repo.save(m)
                 InputLog.meal(m, de.bauchgefuehl.app.logic.Intake.day(listOf(m)))
-                if (profile.enzymeOn && enzCaps != null) {
-                    val caps = enzCaps!!
-                    repo.save(Med(linked?.id ?: newId(), ts, profile.enzName, "$caps × ${fmtUnits(profile.enzUnits!!)}", "zur Mahlzeit",
-                        mealId = m.id, units = caps * profile.enzUnits, recUnits = recCaps?.let { it * profile.enzUnits }))
-                } else if (linked != null) repo.delete(linked.id)
+                for (mm in profile.mealMeds) {
+                    val n = takenMap[mm.id]; val old = linkedOf(mm)
+                    if (n != null) {
+                        val rec = mm.piecesFor(MealMeds.amount(mm.basis, m))
+                        repo.save(Med(old?.id ?: newId(), ts, mm.name, mm.unitsPiece?.let { "$n × ${fmtUnits(it)}" } ?: mm.pieces(n), "zur Mahlzeit",
+                            mealId = m.id, units = mm.unitsPiece?.let { n * it }, recUnits = rec?.let { r -> mm.unitsPiece?.let { r * it } },
+                            medId = mm.id, count = n, recCount = rec))
+                    } else if (old != null) repo.delete(old.id)
+                }
+                // Einträge zu Medikamenten, die nicht mehr im Profil stehen, bleiben erhalten
                 if (medOpen && medName.isNotBlank()) repo.save(Med(ts = ts, name = medName.trim(), dose = medDose.trim(), kind = "bei Bedarf"))
                 if (moodOpen) repo.save(Mood(ts = ts, stress = stress, mood = mood, sleepQ = null, note = if (bloat > 0) "Blähungen $bloat/10" else ""))
                 onDone()
@@ -473,7 +479,9 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         if (aiHidden.isNotEmpty()) Muted("Vielleicht versteckt enthalten (zum Übernehmen antippen): " + aiHidden.joinToString(", ") { K.TAGS[it] ?: it }, Modifier.padding(top = 6.dp).clickable { tags = tags + aiHidden; aiHidden = emptyList() })
 
         if (dishMode) { Spacer(Modifier.height(24.dp)); return@EditorScaffold }
-        if (profile.enzymeOn) EnzymeCard(profile, fat, fatCalc, fatManual, { fatManual = it }, recCaps, enzCaps) { enzCaps = it }
+        profile.mealMeds.forEach { mm ->
+            MealMedCard(mm, items.toList(), fatCalc, fatManual, { fatManual = it }, takenMap[mm.id]) { n -> if (n == null) takenMap.remove(mm.id) else takenMap[mm.id] = n }
+        }
 
         Section("Medikament dazu", medOpen) { medOpen = it }
         if (medOpen) {
@@ -730,28 +738,37 @@ private fun SaveDishDialog(items: List<Item>, onDismiss: () -> Unit, onSave: (St
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } })
 }
 
+/** Karte je Medikament zur Mahlzeit: Empfehlung (falls es eine gibt) und Zähler für die Einnahme. */
 @Composable
-private fun EnzymeCard(p: Profile, fat: Double?, fatCalc: Double?, fatManual: String, onFat: (String) -> Unit, rec: Int?, caps: Int?, onCaps: (Int?) -> Unit) {
+private fun MealMedCard(mm: MealMed, items: List<Item>, fatCalc: Double?, fatManual: String, onFat: (String) -> Unit, taken: Int?, onTaken: (Int?) -> Unit) {
+    val b = mm.b
+    val amount = MealMeds.amount(mm.basis, items, fatManual.toDoubleDe())
+    val rec = mm.piecesFor(amount)
+    val on = MaterialTheme.colorScheme.onPrimaryContainer
     Card(Modifier.fillMaxWidth().padding(top = 16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.padding(14.dp)) {
-            Text(p.enzName, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            if (fat == null) Text("Fettmenge unbekannt. Trage sie unten ein, dann rechne ich die Dosis aus.", color = MaterialTheme.colorScheme.onPrimaryContainer)
-            else {
-                val units = (fat * p.enzPerG!!).roundToInt()
-                Text("Empfehlung: ${rec ?: 0} Kapsel${if (rec == 1) "" else "n"}", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text("${fat.g()} g Fett × ${fmtUnits(p.enzPerG.toLong())} Einheiten = ${fmtUnits(units.toLong())} Lipase-Einheiten", fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(mm.name, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = on)
+            when {
+                mm.recommends && amount == null -> Text("${b.label}menge unbekannt." + if (mm.basis == "fett") " Trage sie unten ein, dann rechne ich die Dosis aus." else "", color = on)
+                mm.recommends -> {
+                    Text("Empfehlung: ${mm.pieces(rec ?: 0)}", fontWeight = FontWeight.Bold, fontSize = 22.sp, color = on)
+                    val calc = if (mm.unitsPerG != null && mm.unitsPiece != null) "${amount!!.g()} ${b.noun} × ${fmtUnits(mm.unitsPerG.roundToLong())} Einheiten = ${fmtUnits((amount * mm.unitsPerG).roundToLong())} Einheiten"
+                        else "${amount!!.g()} ${b.noun} ÷ ${mm.perPiece!!.g()} g pro ${mm.form}"
+                    Text(calc + if (b.estimated) " (geschätzt)" else "", fontSize = 14.sp, color = on)
+                    if (rec == 0) Text("Unter ${b.min.g()} ${b.noun} – keine Einnahme nötig.", fontSize = 14.sp, color = on)
+                }
+                mm.basis == "kh" && amount != null -> Text("${amount.g()} g Kohlenhydrate in dieser Mahlzeit (nur zur Info, keine Dosis-Empfehlung).", fontSize = 14.sp, color = on)
             }
-            NumField(if (fatCalc != null) "Fett gesamt (g), berechnet ${fatCalc.g()}" else "Fett gesamt (g)", fatManual, onFat, Modifier.fillMaxWidth().padding(top = 8.dp))
-            Text("Eingenommen", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
+            if (mm.basis == "fett") NumField(if (fatCalc != null) "Fett gesamt (g), berechnet ${fatCalc.g()}" else "Fett gesamt (g)", fatManual, onFat, Modifier.fillMaxWidth().padding(top = 8.dp))
+            Text("Eingenommen", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp), color = on)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onCaps(((caps ?: rec ?: 0) - 1).coerceAtLeast(0)) }) { Text("−", fontSize = 20.sp) }
-                Text(caps?.let { "$it Kapsel${if (it == 1) "" else "n"}" } ?: "nicht eingetragen", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer)
-                OutlinedButton(onClick = { onCaps((caps ?: rec ?: 0) + 1) }) { Text("+", fontSize = 20.sp) }
+                OutlinedButton(onClick = { onTaken(((taken ?: rec ?: 0) - 1).takeIf { it >= 0 }) }) { Text("−", fontSize = 20.sp) }
+                Text(taken?.let { mm.pieces(it) } ?: "nicht eingetragen", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), color = on)
+                OutlinedButton(onClick = { onTaken((taken ?: rec ?: 0) + 1) }) { Text("+", fontSize = 20.sp) }
             }
-            if (caps == null && rec != null) TextButton(onClick = { onCaps(rec) }) { Text("Wie empfohlen genommen ($rec)") }
-            if (caps != null && rec != null && caps != rec) Text(if (caps < rec) "Weniger als empfohlen." else "Mehr als empfohlen.", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 14.sp)
-            Text("Berechnet mit deinem Faktor aus dem Profil. Die Dosis legt deine Ärztin oder dein Arzt fest.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(top = 6.dp))
+            if (taken == null && rec != null && rec > 0) TextButton(onClick = { onTaken(rec) }) { Text("Wie empfohlen genommen ($rec)") }
+            if (taken != null && rec != null && taken != rec) Text(if (taken < rec) "Weniger als empfohlen." else "Mehr als empfohlen.", color = on, fontSize = 14.sp)
+            if (mm.recommends) Text("Berechnet mit deinen Angaben im Profil. Die Dosis legt deine Ärztin oder dein Arzt fest.", fontSize = 12.sp, color = on, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

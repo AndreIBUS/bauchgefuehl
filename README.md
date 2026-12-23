@@ -10,10 +10,11 @@ Kostenloses Verdauungstagebuch für Android, gedacht für Menschen mit Reizdarm 
 - **Schlaue Suche** mit Tippfehler-Korrektur und mehreren Wörtern (auch in den Zutaten), bevorzugte Läden (Lidl, REWE, Aldi …).
 - **FODMAP-Ampel mit Mengen-Schwellen** für Lebensmittel und ganze Mahlzeiten (kleine Mengen werden zusammengerechnet), Auswertung „FODMAP nach Menge“.
 - **FODMAP wieder einführen:** geführter 6-Tage-Test je Gruppe (steigende Testportion, Bauch bewerten, Pause), Ergebnisse in Auswertung und Arztbericht. Ampel abschaltbar.
+- **Medikamente zur Mahlzeit:** Pankreatin nach Fett, Laktase nach Laktose, Xylose-Isomerase nach Fruktose, Alpha-Galactosidase nach Hülsenfrüchten (Mengenvorschlag und Zähler), Insulin und andere nur protokolliert. Mehrere Mittel möglich, optional.
 - **Erinnerung ans Trinken und Essen**, Stoppuhr „Ruhe im Bauch“ in der Statusleiste.
 - **KI-Anbieter wählbar**: Claude, OpenAI, Google Gemini, Mistral, OpenRouter oder eigene OpenAI-kompatible Adresse.
 - **Medikationsplan scannen**: liest den Data-Matrix-Code des bundeseinheitlichen Medikationsplans und bietet die Mittel beim Eintragen an.
-- **Enzymersatz** (z. B. Pangrol, Kreon): Die App schlägt pro Mahlzeit die Kapselzahl vor (Fett × ärztlicher Faktor ÷ Einheiten pro Kapsel) und gleicht sie mit der tatsächlichen Einnahme ab.
+- **Enzymersatz** (z. B. Pangrol, Kreon) als eines der Medikamente zur Mahlzeit: Kapselzahl nach Fett × ärztlichem Faktor ÷ Einheiten pro Kapsel, Abgleich mit der tatsächlichen Einnahme.
 - **Stuhlgang** nach Bristol-Skala mit Dringlichkeit, Schmerz, Blähungen, Blut und Fettstuhl.
 - **Befinden**: Stress, Stimmung und Schlaf. Medikament und Befinden lassen sich auch direkt in der Mahlzeit-Eingabe erfassen.
 - **Medikamente** mit Hinweisen zu bekannten Wirkungen auf die Verdauung.

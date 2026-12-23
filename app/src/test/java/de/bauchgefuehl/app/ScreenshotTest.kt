@@ -33,7 +33,7 @@ class ScreenshotTest {
         val today = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         repo.saveDish(de.bauchgefuehl.app.data.Dish(name = "Fischstäbchen mit Kartoffelpüree", items = listOf(Item("Fischstäbchen", 200.0, 150.0, 10.0, 18.0, 1.0, 12.0), Item("Kartoffelpüree", 80.0, 250.0, 3.0, 12.0, 1.0, 2.0))))
         repo.saveProfile(Profile(sex = "w", born = 1982, height = 168, sub = "M", since = 2018, dx = listOf("rds"), meds = "L-Thyroxin 50",
-            enzName = "Pangrol 40000", enzUnits = 40000, enzPerG = 2000))
+            mealMeds = listOf(MealMed("enzym", "Pangrol 40000", "fett", 40000, 2000.0))))
         for (start in listOf(53, 25)) repo.save(Menses(ts = today - start * 24 * H, end = today - (start - 4) * 24 * H, flow = 2, cramps = 6))
         for (d in 30 downTo 0) {
             val b = today - d * 24 * H
@@ -166,6 +166,30 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/11b-wiedereinfuehren.png")
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Fruktane: Weizen")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/11c-wiedereinfuehren-tests.png")
+    }
+
+    @Test fun mealMeds() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx)
+        val pg = MealMed("enzym", "Pangrol 40000", "fett", 40000, 2000.0)
+        val la = MealMed("l", "Laktase 6.000", "laktose", gPerPiece = 12.0, form = "Tablette")
+        val sim = MealMed("s", "Simeticon", "keine", form = "Kapsel")
+        val p = Profile(mealMeds = listOf(pg, la, sim))
+        val meal = Meal(ts = System.currentTimeMillis(), meal = "Frühstück", items = listOf(Item("Milchkaffee", 40.0, 300.0, 1.6, 4.8, 4.8, 3.4),
+            Item("Croissant", 406.0, 60.0, 21.0, 45.0, 10.0, 8.0)), tags = emptyList())
+        val screen = mutableStateOf(0)
+        rule.setContent { BauchTheme("light") {
+            when (screen.value) {
+                0 -> androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 8.dp)) { de.bauchgefuehl.app.ui.MealMedSection(p.mealMeds) {} }
+                1 -> de.bauchgefuehl.app.ui.MealMedDialog(la, {}, {}) {}
+                else -> de.bauchgefuehl.app.ui.MealEditor(meal, listOf(meal), p, repo) {}
+            }
+        } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/12a-mahlzeit-medis.png")
+        screen.value = 2; rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Laktase 6.000")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/12c-mahlzeit-karten.png")
     }
 
     @Test fun glossary() {
