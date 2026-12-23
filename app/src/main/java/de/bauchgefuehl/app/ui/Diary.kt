@@ -33,6 +33,8 @@ sealed interface Edit {
     data class P(val e: Menses?) : Edit
     /** Eigenes Gericht anlegen (null) oder bearbeiten. */
     data class G(val d: Dish?) : Edit
+    /** Geführtes Wiedereinführen der FODMAPs. */
+    data object R : Edit
 }
 
 private val DE = Locale.GERMANY
@@ -44,7 +46,8 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                 onCalm: (Stool, Int) -> Unit = { _, _ -> }, waterGoal: Int = 2000, glassMl: Int = 250, kcalGoal: Int = 0,
                 onWater: (LocalDate, Double) -> Unit = { _, _ -> }, repairCount: Int = 0, repairBusy: Boolean = false,
                 onRepair: () -> Unit = {}, onHideRepair: () -> Unit = {}, cycleWorse: Boolean = false,
-                onPeriodStart: () -> Unit = {}, onPeriodEnd: (Menses) -> Unit = {}, onEdit: (Edit) -> Unit) {
+                onPeriodStart: () -> Unit = {}, onPeriodEnd: (Menses) -> Unit = {},
+                onReintro: (Reintro.Challenge, Meal?) -> Unit = { _, _ -> }, onEdit: (Edit) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     CalmTimer.load(ctx)
     val calm = CalmTimer.state.value
@@ -67,6 +70,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
             }
         }
         feverAlarm(entries, days = days)?.let { t -> item { FeverCard(t) } }
+        item { ReintroCard(profile, entries, onReintro) { onEdit(Edit.R) } }
         if (calm != null) item { CalmCard(calm, entries.filterIsInstance<Stool>().firstOrNull { it.id == calm.stoolId }, onCalm, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -146,7 +150,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                         mac.protein?.let { "E ${it.roundToInt()} g" }, fat?.let { "F ${it.roundToInt()} g" + if (e.fatUnknown.isNotEmpty()) "*" else "" })
                     if (line.isNotEmpty()) Muted(line.joinToString(" · "))
                     val fm = remember(e.items) { Fodmap.meal(e.items).filter { it.level > Fodmap.Level.GREEN } }
-                    if (fm.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (fm.isNotEmpty() && Flags.fodmap.value) Row(verticalAlignment = Alignment.CenterVertically) {
                         FodmapDot(fm.maxOf { it.level }, 9.dp)
                         Muted(" FODMAP: " + fm.joinToString(", ") { "${it.group.label} ${it.level.label}" })
                     }

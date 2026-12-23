@@ -23,7 +23,7 @@ import de.bauchgefuehl.app.logic.*
 import java.time.LocalDate
 
 @Composable
-fun StatsScreen(a: Analysis) {
+fun StatsScreen(a: Analysis, onReintro: () -> Unit = {}) {
     val ex = LocalExtra.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -45,18 +45,19 @@ fun StatsScreen(a: Analysis) {
         }
         item {
             SectionCard("Mögliche Auslöser") {
-                Muted("Anteil auffälliger Stuhlgänge (Bristol 1–2 oder 6–7, oder Schmerz ab 5) 6 bis 48 Stunden nach Mahlzeiten mit dem Auslöser. Der Strich zeigt den Wert ohne ihn.")
+                Muted("Anteil auffälliger Stuhlgänge (Bristol 1–2 oder 6–7, oder Schmerz ab 5) 6 bis 48 Stunden nach Mahlzeiten mit dem Auslöser. Der Strich zeigt den Wert ohne ihn. Tippe auf einen Begriff mit ⓘ für eine Erklärung.")
                 if (a.triggers.isEmpty()) Muted("Zu wenige Daten. Jeder Auslöser braucht mindestens 3 Mahlzeiten.", Modifier.padding(top = 8.dp))
                 a.triggers.forEach { BarRow(K.TAGS[it.tag] ?: it.tag, "${it.meals} Mahlz.", it.with.r, it.without.r, it.hot, pct(it.with.r), "ohne ${pct(it.without.r)}") }
                 if (a.sickMealsSkipped > 0) Muted("${a.sickMealsSkipped} Mahlzeiten an Infekt- oder Fiebertagen (und dem Tag danach) nicht mitgezählt.", Modifier.padding(top = 6.dp))
             }
         }
-        if (a.fodmapRows.isNotEmpty()) item {
+        if (a.fodmapRows.isNotEmpty() && de.bauchgefuehl.app.data.Flags.fodmap.value) item {
             SectionCard("FODMAP nach Menge") {
-                Muted("Laut FODMAP-Ampel: Anteil auffälliger Stuhlgänge 6 bis 48 Stunden nach Mahlzeiten mit mittlerer oder großer Menge. Der Strich zeigt den Wert bei kleiner oder keiner Menge. Ist der Unterschied klein, verträgst du die Gruppe in üblichen Mengen vermutlich.")
+                Muted("Laut FODMAP-Ampel: Anteil auffälliger Stuhlgänge 6 bis 48 Stunden nach Mahlzeiten mit mittlerer oder großer Menge. Der Strich zeigt den Wert bei kleiner oder keiner Menge. Ist der Unterschied klein, verträgst du die Gruppe in üblichen Mengen vermutlich. Tippe auf einen Begriff mit ⓘ für eine Erklärung.")
                 a.fodmapRows.forEach { BarRow(it.group.label, "${it.meals} Mahlz." + if (it.redMeals > 0) ", ${it.redMeals}× viel" else "", it.high.r, it.low.r, it.hot, pct(it.high.r), "wenig ${pct(it.low.r)}") }
             }
         }
+        item { ReintroResults(a.profile, onReintro) }
         a.enzyme?.let { e ->
             item {
                 SectionCard("${a.profile.enzName}: Dosis-Abgleich") {

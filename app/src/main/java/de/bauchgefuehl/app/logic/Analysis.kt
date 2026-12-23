@@ -290,6 +290,10 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         sb.appendLine("Mögliche Auslöser (auffällige Stuhlgänge 6–48 h danach, mit vs. ohne):")
         if (triggers.isEmpty()) sb.appendLine("  zu wenige Daten")
         triggers.take(6).forEach { sb.appendLine("  ${K.TAGS[it.tag]}: ${pct(it.with.r)} vs. ${pct(it.without.r)} (${it.meals} Mahlzeiten)") }
+        de.bauchgefuehl.app.data.Reintro.latest(profile.reintro).takeIf { it.isNotEmpty() }?.let { l ->
+            sb.appendLine("FODMAP-Wiedereinführung (geführter Test, eigene Bewertung):")
+            de.bauchgefuehl.app.data.Reintro.TESTS.forEach { t -> l[t.key]?.let { c -> sb.appendLine("  ${t.title} (${t.food}): ${de.bauchgefuehl.app.data.Reintro.result(c)}") } }
+        }
         if (fodmapRows.isNotEmpty()) {
             sb.appendLine("FODMAP nach Menge (auffällige Stuhlgänge nach Mahlzeiten mit mittlerer/großer vs. kleiner/keiner Menge):")
             fodmapRows.forEach { sb.appendLine("  ${it.group.label}: ${pct(it.high.r)} vs. ${pct(it.low.r)} (${it.meals} Mahlzeiten, davon ${it.redMeals} mit viel)") }

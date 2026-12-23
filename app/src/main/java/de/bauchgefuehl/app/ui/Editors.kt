@@ -379,14 +379,14 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                     TextButton(onClick = { exactQ = t }) { Text("Original suchen") }
                 }
                 if (myHits.isNotEmpty()) { ListHeader("Meine Gerichte & Lebensmittel"); myHits.forEach { d -> DishRow(d) { addItem(d.asItem(), d.tags) } } }
-                if (baseHits.isNotEmpty()) { ListHeader("Lebensmittel"); baseHits.forEach { f -> ResultRow(f.name, per100(f.item()) + "\n" + (Fodmap.hint(f.name, f.tags) ?: "FODMAP-arm")) { addItem(f.item(), f.tags) } } }
+                if (baseHits.isNotEmpty()) { ListHeader("Lebensmittel"); baseHits.forEach { f -> ResultRow(f.name, per100(f.item()) + if (Flags.fodmap.value) "\n" + (Fodmap.hint(f.name, f.tags) ?: "FODMAP-arm") else "") { addItem(f.item(), f.tags) } } }
                 ListHeader("Online · Open Food Facts" + if (searching) " …" else "")
                 if (searching) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
                 else if (online.isEmpty() && t.length >= 3) Muted("Nichts gefunden.", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 else if (t.length < 3) Muted("Ab 3 Buchstaben wird online gesucht.", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 online.take(15).forEach { p ->
                     ResultRow(p.name, listOf(p.brand, p.store).filter { it.isNotBlank() }.distinct().joinToString(" · ").let { if (it.isBlank()) per100(p.item()) else "$it\n${per100(p.item())}" } +
-                        (Fodmap.hint(p.name, p.tags)?.let { "\n$it" } ?: "") + (p.warning?.let { w -> "\n⚠ $w – Werte prüfen" } ?: "")) {
+                        (Fodmap.hint(p.name, p.tags)?.takeIf { Flags.fodmap.value }?.let { "\n$it" } ?: "") + (p.warning?.let { w -> "\n⚠ $w – Werte prüfen" } ?: "")) {
                         InputLog.product("Online-Suche „$t“", p); addItem(p.item(), p.tags, "Aus der Online-Suche übernommen"); ean = p.code
                     }
                 }
@@ -425,7 +425,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                         IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, "Entfernen") }
                     }
                     PortionRow(it) { g -> items[i] = it.copy(g = g) }
-                    FodmapItemLine(it)
+                    if (Flags.fodmap.value) FodmapItemLine(it)
                     dishes.firstOrNull { d -> d.items.size > 1 && d.name == it.name }?.let { d ->
                         TextButton(onClick = {
                             val f = if (d.grams > 0) it.g / d.grams else 1.0
@@ -446,7 +446,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 }
                 HorizontalDivider(Modifier.padding(top = 8.dp, end = 8.dp))
                 MacroSummary(Macros.of(items), Modifier.padding(top = 8.dp, end = 8.dp))
-                FodmapMealCard(items.toList())
+                if (Flags.fodmap.value) FodmapMealCard(items.toList())
                 if (fatMissing.isNotEmpty()) Muted("Ohne Fettangabe: ${fatMissing.joinToString(", ")} – antippen zum Ergänzen.", Modifier.padding(top = 4.dp))
                 if (!dishMode) TextButton(onClick = { saveDish = true }) { Text(if (items.size >= 2) "Zu Gericht zusammenfassen und speichern …" else "Als eigenes Lebensmittel speichern …") }
             }
@@ -617,7 +617,24 @@ private fun FodmapMealCard(items: List<Item>) {
             }
         }
         Muted("Richtwerte, gerundet; je nach Sorte, Reife und Zubereitung verschieden. Was du verträgst, zeigt die Auswertung.", Modifier.padding(top = 4.dp))
+        var info by remember { mutableStateOf(false) }
+        TextButton(onClick = { info = true }, contentPadding = PaddingValues(0.dp)) { Text("Was ist FODMAP?") }
+        if (info) FodmapInfoDialog { info = false }
     }
+}
+
+/** Kurze Erklärung, was FODMAPs sind und was die Ampel zeigt. */
+@Composable
+fun FodmapInfoDialog(onDismiss: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, confirmButton = { TextButton(onClick = onDismiss) { Text("Verstanden") } },
+        title = { Text("Was ist FODMAP?") },
+        text = { Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+            Text("FODMAP steht für bestimmte Zucker und Ballaststoffe, die der Dünndarm schlecht aufnimmt. Im Dickdarm vergären sie – ein Reizdarm reagiert darauf oft mit Blähungen, Bauchschmerz oder Durchfall.")
+            Text("• Fruktane: Weizen, Roggen, Zwiebel, Knoblauch\n• GOS: Hülsenfrüchte, manche Nüsse\n• Laktose: Milch, Joghurt, Quark\n• Fruktose (im Überschuss): Apfel, Birne, Honig\n• Polyole: Sorbit, Xylit, Steinobst, Pilze, Blumenkohl", Modifier.padding(top = 8.dp))
+            Text("Oft entscheidet die Menge: Eine Scheibe Weizenbrot geht meist, drei eher nicht. Die Ampel zeigt das – grün wenig, gelb mittel, rot viel, grau „enthält, Menge unbekannt“. Kleine Mengen in einer Mahlzeit zählen zusammen.", Modifier.padding(top = 8.dp))
+            Text("Die FODMAP-arme Ernährung ist nur für einige Wochen gedacht, danach führt man die Gruppen einzeln wieder ein (Auswertung → FODMAP wieder einführen). Am besten mit einer Ernährungsfachkraft.", Modifier.padding(top = 8.dp))
+            Text("Abschalten: Einstellungen → Lebensmittelsuche → FODMAP-Ampel.", Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } })
 }
 
 @Composable
@@ -626,7 +643,7 @@ private fun DishRow(d: Dish, onClick: () -> Unit) {
     val fm = remember(d) { Fodmap.meal(d.items).filter { r -> r.level > Fodmap.Level.GREEN } }
     ResultRow(d.name, "${it.g.roundToInt()} g · ${it.kcal.roundToInt()} kcal" + (it.fat?.let { f -> " · F ${f.g()} g" } ?: "") +
         (if (d.items.size > 1) " · ${d.items.size} Zutaten" else "") +
-        (if (fm.isNotEmpty()) "\nFODMAP: " + fm.joinToString(", ") { r -> "${r.group.label} ${r.level.label}" } else ""), onClick = onClick)
+        (if (fm.isNotEmpty() && Flags.fodmap.value) "\nFODMAP: " + fm.joinToString(", ") { r -> "${r.group.label} ${r.level.label}" } else ""), onClick = onClick)
 }
 
 @Composable

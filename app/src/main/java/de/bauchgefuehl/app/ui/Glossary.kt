@@ -1,0 +1,73 @@
+package de.bauchgefuehl.app.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+/** Kurze Erklärungen zu Begriffen in der Auswertung (Antippen öffnet ein Info-Fenster). */
+object Glossary {
+    data class Entry(val title: String, val what: String, val where: String, val tip: String? = null)
+
+    private val FRUKTAN = Entry("Fruktane",
+        "Ketten aus Fruchtzucker, die der Mensch nicht verdauen kann. Sie gelangen unverdaut in den Dickdarm und werden dort von Bakterien vergoren – das macht Gase und kann Blähungen, Schmerz oder Durchfall auslösen. Häufigster FODMAP-Auslöser.",
+        "Weizen, Roggen, Gerste (Brot, Nudeln, Pizza), Zwiebel, Knoblauch, Lauch, Artischocke, Inulin in Fertigprodukten.",
+        "Dinkel-Sauerteigbrot, Hafer, Reis und Kartoffeln sind meist verträglicher. Fruktane lösen sich in Wasser, nicht in Öl: Knoblauchöl ist FODMAP-arm.")
+    private val GOS = Entry("GOS (Galakto-Oligosaccharide)",
+        "Mehrfachzucker, für deren Abbau dem Menschen das Enzym fehlt. Sie werden im Dickdarm vergoren und machen vor allem Blähungen.",
+        "Hülsenfrüchte (Bohnen, Linsen, Kichererbsen, Erbsen), Sojamilch aus ganzen Bohnen, Cashew, Pistazien.",
+        "Aus der Dose und gut abgespült enthalten Hülsenfrüchte deutlich weniger GOS.")
+    private val LAKTOSE = Entry("Laktose (Milchzucker)",
+        "Zweifachzucker aus Milch. Wer wenig vom Enzym Laktase hat, verdaut sie nur teilweise – der Rest vergärt im Dickdarm und macht Blähungen oder Durchfall.",
+        "Milch, Joghurt, Quark, Frischkäse, Sahne, Eis, Milchschokolade.",
+        "Hartkäse (Gouda, Emmentaler, Parmesan) und Butter sind fast laktosefrei. Laktosefreie Produkte und Laktase-Tabletten helfen.")
+    private val FRUKTOSE = Entry("Fruktose (Fruchtzucker)",
+        "Einfachzucker. Problematisch ist Fruktose im Überschuss, also wenn ein Lebensmittel mehr Fruktose als Traubenzucker enthält: Dann nimmt der Dünndarm sie schlecht auf, und sie zieht Wasser in den Darm oder vergärt.",
+        "Apfel, Birne, Mango, Wassermelone, Honig, Agavendicksaft, Fruchtsäfte, Trockenobst.",
+        "Banane (nicht überreif), Beeren, Zitrusfrüchte und Kiwi sind meist verträglicher. Kleine Portionen über den Tag verteilen.")
+    private val POLYOLE = Entry("Polyole (Zuckeralkohole)",
+        "Zuckerähnliche Stoffe, die der Dünndarm nur langsam und unvollständig aufnimmt. Sie ziehen Wasser in den Darm (abführend) und werden im Dickdarm vergoren. Wichtig sind Sorbit und Mannit.",
+        "Sorbit: Steinobst (Pflaume, Kirsche, Pfirsich), Avocado, Brombeeren. Mannit: Pilze, Blumenkohl, Sellerie, Süßkartoffel. Als Süßstoff in „zuckerfreien“ Kaugummis, Bonbons und Diätprodukten (E 420 Sorbit, E 421 Mannit, E 953 Isomalt, E 965 Maltit, E 966 Lactit, E 967 Xylit).",
+        "Achte bei zuckerfreien Produkten auf die Zutatenliste – die App erkennt diese Stoffe dort.")
+
+    private val MAP: Map<String, Entry> = mapOf(
+        "Fruktane" to FRUKTAN, "Zwiebel/Knoblauch" to FRUKTAN.copy(title = "Zwiebel/Knoblauch (Fruktane)"),
+        "Weizen/Roggen" to FRUKTAN.copy(title = "Weizen/Roggen (Fruktane)", what = FRUKTAN.what + " Bei Weizen kann auch Gluten eine Rolle spielen – Zöliakie sollte ärztlich ausgeschlossen sein."),
+        "GOS" to GOS, "Hülsenfrüchte" to GOS.copy(title = "Hülsenfrüchte (GOS)"),
+        "Laktose" to LAKTOSE, "Fruktose" to FRUKTOSE,
+        "Polyole" to POLYOLE, "Zuckeralkohole" to POLYOLE,
+        "Sehr fettig" to Entry("Sehr fettig",
+            "Fett regt die Darmbewegung an (gastrokolischer Reflex) und wird bei Bauchspeicheldrüsen-Unterfunktion ohne genug Enzyme schlecht verdaut – das macht fettige, helle, schwimmende Stühle und Durchfall.",
+            "Frittiertes, Pommes, Sahnesoßen, fettes Fleisch, Wurst, Käse, Gebäck, Fast Food.",
+            "Bei Enzymersatz (z. B. Pangrol) die Kapseln passend zur Fettmenge nehmen – die Auswertung zeigt den Dosis-Abgleich."),
+        "Scharf" to Entry("Scharf", "Capsaicin aus Chili reizt Schmerzfühler in der Darmwand und kann den Darm beschleunigen. Bei Reizdarm sind diese Fühler oft empfindlicher.", "Chili, Peperoni, scharfe Currys, Tabasco, Sriracha."),
+        "Kaffee" to Entry("Kaffee", "Kaffee regt die Darmbewegung schon wenige Minuten nach dem Trinken an – auch entkoffeiniert, wenn auch schwächer. Bei Durchfall-Neigung ein häufiger Auslöser.", "Kaffee, Espresso, Cappuccino; Koffein auch in Cola, Energydrinks, schwarzem und grünem Tee."),
+        "Alkohol" to Entry("Alkohol", "Reizt die Darmschleimhaut, beschleunigt den Darm und stört die Aufnahme von Wasser. Bier enthält zudem Kohlensäure und Getreide, Rum und süße Weine Fruktose.", "Bier, Wein, Sekt, Spirituosen, Cocktails."),
+        "Kohlensäure" to Entry("Kohlensäure", "Das gelöste Gas landet im Magen und Darm und kann Blähungen und Druck verstärken.", "Sprudelwasser, Limo, Cola, Bier, Sekt."),
+        "Süßstoff" to Entry("Süßstoff", "Zuckerersatz. Zuckeralkohole (Sorbit, Xylit …) wirken abführend und vergären, siehe Polyole. Andere Süßstoffe (Sucralose, Aspartam, Stevia) sind FODMAP-frei, stehen aber im Verdacht, bei manchen die Darmflora zu verändern.", "Zuckerfreie Kaugummis und Bonbons, Light-Getränke, Diät- und Proteinprodukte."),
+        "Viel Ballaststoffe" to Entry("Viel Ballaststoffe", "Ballaststoffe sind grundsätzlich gut für den Darm. Unlösliche (Kleie, Schalen) und große Mengen auf einmal können bei Reizdarm aber Blähungen und Schmerz machen. Lösliche (Flohsamenschalen, Hafer) sind meist besser verträglich.", "Vollkorn, Kleie, Müsli, Hülsenfrüchte, Rohkost, Nüsse.", "Langsam steigern und viel dazu trinken."),
+        "Gekühlt" to Entry("Gekühlt", "Sehr kalte Speisen und Getränke können bei manchen Krämpfe oder einen schnellen Stuhldrang auslösen. Die Daten dazu sind dünn – die Auswertung zeigt, ob es bei dir so ist.", "Kalte Getränke direkt aus dem Kühlschrank, Speiseeis, kalte Salate."),
+        "Mit Eiswürfeln" to Entry("Mit Eiswürfeln", "Wie „Gekühlt“, nur noch kälter: Eisgekühlte Getränke können den Darm reizen.", "Eistee, Cola mit Eis, Eiskaffee, Cocktails."),
+    )
+
+    fun of(term: String) = MAP[term]
+}
+
+@Composable
+fun GlossaryDialog(e: Glossary.Entry, onDismiss: () -> Unit) {
+    AlertDialog(onDismissRequest = onDismiss, confirmButton = { TextButton(onClick = onDismiss) { Text("Schließen") } },
+        title = { Text(e.title) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text(e.what)
+            Text("Steckt z. B. in", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+            Text(e.where)
+            e.tip?.let { Text("Tipp", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp)); Text(it) }
+        } })
+}

@@ -119,6 +119,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
             is Edit.O -> MoodEditor(e.e, profile, repo, done)
             is Edit.D -> MedEditor(e.e, entries, profile, repo, done)
             is Edit.P -> PeriodEditor(e.e, repo, done)
+            Edit.R -> ReintroScreen(profile, entries, onSave = { l -> scope.launch { repo.saveProfile(profile.copy(reintro = l)) } }, onClose = done)
             is Edit.G -> MealEditor(null, entries, profile, repo, dishes.filter { it.id != e.d?.id }, dishMode = true, dish = e.d, onDone = done)
         }
         return
@@ -144,7 +145,9 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
     ) { pad ->
         Box(Modifier.padding(pad)) {
             when (tab) {
-                0 -> DiaryScreen(entries, days, update, profile = profile, onCalm = { st, m -> scope.launch { repo.save(st.copy(duration = m)) } },
+                0 -> DiaryScreen(entries, days, update, profile = profile,
+                    onReintro = { c, m -> scope.launch { m?.let { repo.save(it) }; repo.saveProfile(profile.copy(reintro = profile.reintro.map { if (it.id == c.id) c else it })) } },
+                    onCalm = { st, m -> scope.launch { repo.save(st.copy(duration = m)) } },
                     waterGoal = prefs.waterGoal, glassMl = prefs.glassMl, kcalGoal = prefs.kcalGoal, onWater = { d, ml -> if (ml > 0) Nudges.drank(ctx); scope.launch { Water.add(repo, entries, d, ml) } },
                     cycleWorse = analysis.cycle.worseAround(analysis.cycleStats),
                     onPeriodStart = { scope.launch {
@@ -169,7 +172,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
                     } }, onSkipUpdate = {
                     ctx.getSharedPreferences("update", android.content.Context.MODE_PRIVATE).edit().putString("skipped", update?.version).apply(); update = null
                 }) { edit = it }
-                1 -> StatsScreen(analysis)
+                1 -> StatsScreen(analysis) { edit = Edit.R }
                 2 -> ProfileScreen(profile, dishes, { id -> scope.launch { repo.delete(id) } }, entries.filterIsInstance<de.bauchgefuehl.app.data.Med>()) { p -> scope.launch { repo.saveProfile(p); Toast.makeText(ctx, "Profil gespeichert", Toast.LENGTH_SHORT).show() } }
                 else -> SettingsScreen(repo, prefs, dishes, onEditDish = { edit = Edit.G(it) }) { analysis }
             }

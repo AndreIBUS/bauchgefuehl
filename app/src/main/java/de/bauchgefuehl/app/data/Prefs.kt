@@ -5,6 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/** Schalter, die überall in der Oberfläche gelesen werden (ohne Prefs durchzureichen). */
+object Flags {
+    /** FODMAP-Ampel anzeigen (Standard: an). */
+    val fodmap = mutableStateOf(true)
+}
+
 /** Einfache Einstellungen; als Compose-State, damit die Oberfläche sofort reagiert. */
 class Prefs(c: Context) {
     private val sp = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -30,6 +36,9 @@ class Prefs(c: Context) {
     fun changeLock(on: Boolean = lockOn, timeout: Int = lockTimeout) { lockOn = on; lockTimeout = timeout; sp.edit().putBoolean("lock_on", on).putInt("lock_timeout", timeout).apply() }
     var kcalGoal by mutableStateOf(sp.getInt("kcal_goal", 0)); private set
     fun changeKcalGoal(v: Int) { kcalGoal = v; sp.edit().putInt("kcal_goal", v).apply() }
+
+    init { Flags.fodmap.value = sp.getBoolean("fodmap_on", true) }
+    fun changeFodmap(on: Boolean) { Flags.fodmap.value = on; sp.edit().putBoolean("fodmap_on", on).apply() }
 
     /** Bevorzugte Läden für die Online-Suche (Schlüssel aus [Shops]). */
     var shops by mutableStateOf(sp.getStringSet("shops", emptySet())!!.toSet()); private set

@@ -240,6 +240,16 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
             Muted("Produkte aus diesen Läden stehen in der Online-Suche oben (erkannt am Laden oder an der Eigenmarke, z. B. Milbona → Lidl). Andere Treffer bleiben darunter sichtbar.")
             Spacer(Modifier.height(6.dp))
             ChipsMulti(Shops.ALL.associate { it.key to it.name }, prefs.shops) { k -> prefs.changeShops(if (k in prefs.shops) prefs.shops - k else prefs.shops + k) }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("FODMAP-Ampel", fontWeight = FontWeight.SemiBold)
+                    Muted("Zeigt bei Lebensmitteln und Mahlzeiten, ab welcher Menge FODMAPs (schwer verdauliche Zucker) viel werden.")
+                }
+                Switch(Flags.fodmap.value, { prefs.changeFodmap(it) })
+            }
+            var fInfo by remember { mutableStateOf(false) }
+            TextButton(onClick = { fInfo = true }, contentPadding = PaddingValues(0.dp)) { Text("Was ist FODMAP?") }
+            if (fInfo) FodmapInfoDialog { fInfo = false }
             Muted("Die Suche versteht auch mehrere Wörter („Bratkartoffeln mit Speck und Zwiebel“), schaut dabei in die Zutaten und korrigiert kleine Tippfehler.", Modifier.padding(top = 6.dp))
         }
 
@@ -266,6 +276,27 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
         SectionCard("Datenschutz") {
             Muted("Alle Daten bleiben auf deinem Gerät. Ins Internet gehen nur: die Lebensmittelsuche (Barcode oder Suchbegriff an Open Food Facts), die Update-Prüfung, das einmalige Laden der Offline-Fotoerkennung (GitHub) und – nur wenn du sie nutzt – KI-Anfragen an den gewählten Anbieter (Claude API oder einen anderen; Foto, Beschreibung oder Auswertung, ohne Namen). Health-Connect-Daten werden nur gelesen.")
             Muted("Lebensmitteldaten: Open Food Facts (ODbL)", Modifier.padding(top = 8.dp))
+        }
+
+        SectionCard("Lizenzen und Quellen") {
+            var open by remember { mutableStateOf(false) }
+            Muted("Bauchgefühl ist kostenlos und nicht kommerziell. Alle Texte, Bilder, das Logo, die Nährwert-Richtwerte und die FODMAP-Mengen sind selbst erstellt; die FODMAP-Mengen sind eigene gerundete Schätzungen und keine Daten der Monash University.")
+            TextButton(onClick = { open = !open }, contentPadding = PaddingValues(0.dp)) { Text(if (open) "Weniger" else "Verwendete Bausteine anzeigen") }
+            if (open) listOf(
+                "Open Food Facts – Lebensmitteldatenbank, © Open Food Facts contributors, Open Database License (ODbL); Bilder CC BY-SA",
+                "Google AIY Vision Classifier Food V1 – Apache License 2.0",
+                "Google ML Kit (Barcode, Texterkennung, Bildklassifizierung) – Google ML Kit Terms",
+                "AndroidX, Jetpack Compose, Room, Health Connect, WorkManager – Apache License 2.0",
+                "Kotlin, kotlinx.coroutines – Apache License 2.0",
+                "Anthropic Java SDK – MIT License",
+                "OkHttp, Okio – Apache License 2.0",
+                "Jackson – Apache License 2.0",
+                "ZXing – Apache License 2.0",
+                "Guava, Error Prone, J2ObjC Annotations – Apache License 2.0",
+                "OpenTelemetry, Swagger Core, victools jsonschema-generator, JSpecify – Apache License 2.0",
+                "SLF4J, Checker Framework Annotations, Standard Webhooks – MIT License",
+                "JSR-305 Annotations – BSD License",
+            ).forEach { Muted("• $it", Modifier.padding(top = 2.dp)) }
         }
 
         InputLogSection()

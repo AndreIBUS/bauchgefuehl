@@ -163,7 +163,13 @@ fun EditorScaffold(title: String, onClose: () -> Unit, onDelete: (() -> Unit)?, 
 fun BarRow(label: String, sub: String?, value: Double?, base: Double?, hot: Boolean, valueText: String, valueSub: String? = null) {
     val ex = LocalExtra.current
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.width(120.dp)) { Text(label, fontSize = 15.sp); if (sub != null) Muted(sub) }
+        val info = Glossary.of(label)
+        var show by remember { mutableStateOf(false) }
+        Column(Modifier.width(120.dp).then(if (info != null) Modifier.clickable { show = true } else Modifier)) {
+            Text(if (info != null) "$label ⓘ" else label, fontSize = 15.sp, color = if (info != null) Apricot else Color.Unspecified)
+            if (sub != null) Muted(sub)
+        }
+        if (show && info != null) GlossaryDialog(info) { show = false }
         Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(6.dp)).background(ex.soft)) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(((value ?: 0.0).coerceIn(0.0, 1.0)).toFloat()).clip(RoundedCornerShape(6.dp)).background(if (hot) Apricot else ex.good))
             if (base != null) Canvas(Modifier.matchParentSize()) {

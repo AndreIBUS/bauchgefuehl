@@ -29,7 +29,7 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
     var enzPerG by remember(p) { mutableStateOf(p.enzPerG?.toString() ?: "") }
     var plan by remember(p) { mutableStateOf(p.plan) }
     fun current() = Profile(sex, born.toIntOrNull(), height.toIntOrNull(), sub, since.toIntOrNull(), dx.toList(), dxo.trim(), done.toList(), fam.toList(), sym.toList(),
-        meds.trim(), intol.trim(), enzName.trim(), enzUnits.toLongOrNull(), enzPerG.toIntOrNull(), plan)
+        meds.trim(), intol.trim(), enzName.trim(), enzUnits.toLongOrNull(), enzPerG.toIntOrNull(), plan, reintro = p.reintro)
     fun Set<String>.tog(k: String) = if (k in this) this - k else this + k
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {

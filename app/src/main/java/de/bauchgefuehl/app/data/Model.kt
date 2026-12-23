@@ -121,6 +121,8 @@ data class Profile(
     val enzName: String = "", val enzUnits: Long? = null, val enzPerG: Int? = null,
     /** Aus dem Medikationsplan übernommen (Data-Matrix-Code). */
     val plan: List<PlanMed> = emptyList(),
+    /** Geführtes Wiedereinführen der FODMAPs (laufender und abgeschlossene Tests). */
+    val reintro: List<Reintro.Challenge> = emptyList(),
 ) {
     val enzymeOn get() = enzName.isNotBlank() && (enzUnits ?: 0) > 0 && (enzPerG ?: 0) > 0
     /** Empfohlene Kapseln für [fat] g Fett: aufgerundet ab einem Viertel Kapsel. */
@@ -202,7 +204,8 @@ object Codec {
 
     fun parseProfile(o: JSONObject) = Profile(o.s("sex"), o.iOrNull("born"), o.iOrNull("height"), o.s("sub"), o.iOrNull("since"),
         o.strs("dx"), o.s("dxo"), o.strs("done"), o.strs("fam"), o.strs("sym"), o.s("meds"), o.s("intol"),
-        o.s("enzName"), o.lOrNull("enzUnits"), o.iOrNull("enzPerG"), MedPlan.fromJson(o.optJSONArray("plan")?.toString() ?: "[]"))
+        o.s("enzName"), o.lOrNull("enzUnits"), o.iOrNull("enzPerG"), MedPlan.fromJson(o.optJSONArray("plan")?.toString() ?: "[]"),
+        Reintro.fromJson(o.optJSONArray("reintro")))
 
     fun profileJson(p: Profile): JSONObject = JSONObject().apply {
         put("id", "profile"); put("type", "profile"); put("ts", System.currentTimeMillis())
@@ -211,5 +214,6 @@ object Codec {
         put("fam", arr(p.fam)); put("sym", arr(p.sym)); put("meds", p.meds); put("intol", p.intol)
         put("enzName", p.enzName); put("enzUnits", p.enzUnits ?: JSONObject.NULL); put("enzPerG", p.enzPerG ?: JSONObject.NULL)
         if (p.plan.isNotEmpty()) put("plan", org.json.JSONArray(MedPlan.toJson(p.plan)))
+        if (p.reintro.isNotEmpty()) put("reintro", Reintro.toJson(p.reintro))
     }
 }

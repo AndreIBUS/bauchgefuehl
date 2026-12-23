@@ -147,6 +147,33 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/4g-medplan.png")
     }
 
+    @Test fun reintro() {
+        val today = LocalDate.now()
+        val done = Reintro.Challenge(test = "laktose", start = today.minusDays(14).toEpochDay(), ratings = listOf(0, 0, 1))
+        val sorb = Reintro.Challenge(test = "sorbit", start = today.minusDays(8).toEpochDay(), ratings = listOf(0, 2, null))
+        val run = Reintro.Challenge(test = "fruktose", start = today.minusDays(1).toEpochDay(), ratings = listOf(0, null, null), meals = listOf("a", "b", null))
+        val p = Profile(reintro = listOf(done, sorb, run))
+        val meal = Meal("b", System.currentTimeMillis(), "Snack", listOf(Item("Honig", 304.0, 14.0, 0.0)), listOf("fruktose"))
+        val screen = mutableStateOf(0)
+        rule.setContent { BauchTheme("light") {
+            if (screen.value == 0) androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 8.dp)) {
+                de.bauchgefuehl.app.ui.ReintroCard(p, listOf(meal), { _, _ -> }) {} }
+            else de.bauchgefuehl.app.ui.ReintroScreen(p, emptyList(), {}) {}
+        } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/11a-wiedereinfuehren-karte.png")
+        screen.value = 1; rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/11b-wiedereinfuehren.png")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Fruktane: Weizen")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/11c-wiedereinfuehren-tests.png")
+    }
+
+    @Test fun glossary() {
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.GlossaryDialog(de.bauchgefuehl.app.ui.Glossary.of("Polyole")!!) {} } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/3c-begriff.png")
+    }
+
     @Test fun vision() {
         val hits = FoodMap.suggest(listOf("Lasagne" to 0.62f, "Moussaka" to 0.12f, "Cannelloni" to 0.07f, "Pastitsio" to 0.05f, "Spaghetti" to 0.04f))
         rule.setContent {
