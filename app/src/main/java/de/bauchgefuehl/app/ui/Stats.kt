@@ -23,7 +23,7 @@ import de.bauchgefuehl.app.logic.*
 import java.time.LocalDate
 
 @Composable
-fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onReintro: () -> Unit = {}) {
+fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQuestions: ((List<de.bauchgefuehl.app.data.DocQuestion>) -> Unit)? = null, onReintro: () -> Unit = {}) {
     val ex = LocalExtra.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -123,7 +123,7 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onRe
                 fx.forEach { (n, t) -> Text("• $n: $t", modifier = Modifier.padding(vertical = 3.dp)) }
             }
         }
-        prefs?.let { p -> item { DoctorReportCard(a, p) } }
+        prefs?.let { p -> item { DoctorReportCard(a, p, onQuestions) } }
         item { StudiesCard(a) }
         item { AiAssessment(a) }
         item { Muted("Die Auswertung zeigt Zusammenhänge, keine Ursachen. Ernährungsumstellungen und Dosisänderungen bitte ärztlich besprechen.", Modifier.padding(16.dp)) }

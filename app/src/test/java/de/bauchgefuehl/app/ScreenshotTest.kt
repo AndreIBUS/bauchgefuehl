@@ -19,6 +19,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.verticalScroll
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -227,7 +228,8 @@ class ScreenshotTest {
         val repo = Repo(ctx); seed(repo)
         val entries = runBlocking { repo.entries.first() }; val days = runBlocking { repo.days.first() }
         val p = runBlocking { repo.profile.first() }.copy(plan = listOf(PlanMed("L-Thyroxin", "50 µg", "1-0-0-0", note = "nüchtern"), PlanMed("Pantoprazol", "20 mg", "1-0-0-0"), PlanMed("Buscopan", "10 mg", kind = "bei Bedarf")),
-            done = listOf("blut", "ultra"), fam = listOf("krebs"), intol = "Laktose (leicht)")
+            done = listOf("blut", "ultra"), fam = listOf("krebs"), intol = "Laktose (leicht)",
+            questions = listOf(DocQuestion("Passt meine Dosis von Pangrol 40000, oder soll sie angepasst werden?"), DocQuestion("Sollte ich auf Zöliakie getestet werden?"), DocQuestion("Ich schlafe schlecht wegen Bauchkrämpfen – was hilft?"), DocQuestion("Alte Frage", on = false)))
         val r = de.bauchgefuehl.app.report.DoctorReport(entries, days, p, 90, "Erika Mustermann", version = "test")
         val pages = de.bauchgefuehl.app.report.ReportExport.bitmaps(r)
         java.io.File(out).mkdirs()
@@ -235,9 +237,9 @@ class ScreenshotTest {
         org.junit.Assert.assertTrue(pages.size >= 2)
         val prefs = Prefs(ctx); prefs.changeReport(days = 90, name = "Erika Mustermann")
         val an = de.bauchgefuehl.app.logic.Analysis(entries, days, p)
-        rule.setContent { BauchTheme("light") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 8.dp)) { de.bauchgefuehl.app.ui.DoctorReportCard(an, prefs) } } }
+        rule.setContent { BauchTheme("light") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 8.dp).verticalScroll(androidx.compose.foundation.rememberScrollState(1500))) { de.bauchgefuehl.app.ui.DoctorReportCard(an, prefs) {} } } }
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("$out/14-bericht-karte.png")
+        rule.onRoot().captureRoboImage("$out/14-bericht-fragen.png")
     }
 
     @Test fun glossary() {

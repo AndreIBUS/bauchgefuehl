@@ -267,7 +267,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
             OutlinedButton(onClick = { openDoc.launch(arrayOf("application/json", "text/plain", "*/*")) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Backup einlesen (auch aus der Web-Version)") }
         }
 
-        DoctorReportCard(analysis(), prefs)
+        DoctorReportCard(analysis(), prefs) { q -> scope.launch { repo.saveProfile(analysis().profile.copy(questions = q)) } }
 
         VisionSection()
 

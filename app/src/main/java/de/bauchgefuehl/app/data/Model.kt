@@ -127,6 +127,8 @@ data class Profile(
     val reintro: List<Reintro.Challenge> = emptyList(),
     /** Medikamente zur Mahlzeit (z. B. Pankreatin nach Fett, Laktase nach Laktose). Ersetzt die Enzym-Felder. */
     val mealMeds: List<MealMed> = emptyList(),
+    /** Eigene Fragen fürs Arztgespräch (optional, erscheinen im Arztbericht). */
+    val questions: List<DocQuestion> = emptyList(),
 ) {
     /** Medikamente zur Mahlzeit, die eine Menge vorschlagen. */
     val dosedMeds get() = mealMeds.filter { it.recommends }
@@ -210,7 +212,8 @@ object Codec {
         "", null, null, MedPlan.fromJson(o.optJSONArray("plan")?.toString() ?: "[]"),
         Reintro.fromJson(o.optJSONArray("reintro")),
         // Ab 0.22: Medikamente zur Mahlzeit; ältere Profile haben nur das Enzym
-        o.optJSONArray("mealMeds")?.let { MealMeds.fromJson(it) } ?: listOfNotNull(MealMeds.fromLegacy(o.s("enzName"), o.lOrNull("enzUnits"), o.iOrNull("enzPerG"))))
+        o.optJSONArray("mealMeds")?.let { MealMeds.fromJson(it) } ?: listOfNotNull(MealMeds.fromLegacy(o.s("enzName"), o.lOrNull("enzUnits"), o.iOrNull("enzPerG"))),
+        Questions.fromJson(o.optJSONArray("questions")))
 
     fun profileJson(p: Profile): JSONObject = JSONObject().apply {
         put("id", "profile"); put("type", "profile"); put("ts", System.currentTimeMillis())
@@ -223,5 +226,6 @@ object Codec {
         if (p.plan.isNotEmpty()) put("plan", org.json.JSONArray(MedPlan.toJson(p.plan)))
         if (p.reintro.isNotEmpty()) put("reintro", Reintro.toJson(p.reintro))
         put("mealMeds", MealMeds.toJson(p.mealMeds))
+        if (p.questions.isNotEmpty()) put("questions", Questions.toJson(p.questions))
     }
 }

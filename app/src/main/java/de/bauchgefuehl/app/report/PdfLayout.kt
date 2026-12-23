@@ -122,6 +122,19 @@ class BoxBlock(private val title: String, private val lines: List<Pair<Int, Stri
     }
 }
 
+/** Frage mit Kästchen und einer Linie für Notizen. */
+class QuestionBlock(private val n: Int, private val text: String) : Block() {
+    private fun lay(w: Float) = Pdf.layout("$n. $text", Pdf.paint(9.5f, true), w - 18f)
+    override fun measure(w: Float) = lay(w).height + 22f
+    override fun draw(c: Canvas, x: Float, y: Float, w: Float) {
+        val box = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Pdf.PLUM; style = Paint.Style.STROKE; strokeWidth = 0.9f }
+        c.drawRoundRect(RectF(x, y + 2f, x + 9f, y + 11f), 1.5f, 1.5f, box)
+        val l = lay(w); Pdf.drawLayout(c, l, x + 16f, y + 1f)
+        val ly = y + l.height + 16f
+        c.drawLine(x + 16f, ly, x + w, ly, Paint().apply { color = Pdf.LINE; strokeWidth = 0.6f; pathEffect = android.graphics.DashPathEffect(floatArrayOf(2f, 2f), 0f) })
+    }
+}
+
 /** Kennzahlen als Kacheln (Wert groß, Beschriftung klein). */
 class Tiles(private val tiles: List<Triple<String, String, Int?>>) : Block() {
     private val gap = 6f

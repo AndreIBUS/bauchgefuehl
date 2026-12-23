@@ -88,6 +88,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
             ))
         }
         if (a.firstTs != null) findings().takeIf { it.isNotEmpty() }?.let { b += BoxBlock("Kernaussagen aus dem Tagebuch", it, Pdf.PLUM) }
+        questions(b)
         // Profil als zweispaltige Tabelle
         val sx = mapOf("w" to "weiblich", "m" to "männlich", "d" to "divers")[p.sex]
         val weight = (a.moods.mapNotNull { m -> m.weight?.let { m.ts to it } } + days.mapNotNull { d -> d.weight?.let { LocalDate.parse(d.date).startMs() to it } }).maxByOrNull { it.first }?.second
@@ -131,6 +132,14 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         val flags = a.redFlags()
         val col = when (flags.maxOfOrNull { it.first }) { 2 -> Pdf.BAD; 1 -> Pdf.WARN; else -> Pdf.GOOD }
         b += BoxBlock("Warnzeichen und Hinweise (S3-Leitlinie Reizdarm, vereinfacht)", flags.map { (l, t) -> l to t.replace("Deine ", "Die ").replace(" deine ", " die ").replace(" dein ", " das ") }, col)
+    }
+
+    /** Eigene Fragen mit Kästchen zum Abhaken und Platz für Notizen; fehlt, wenn keine gewählt sind. */
+    private fun questions(b: MutableList<Block>) {
+        val q = profile.questions.filter { it.on }
+        if (q.isEmpty()) return
+        b += Heading("Meine Fragen für das Gespräch", "Von der Patientin / dem Patienten vorbereitet. Platz für kurze Notizen.")
+        q.forEachIndexed { i, it -> b += QuestionBlock(i + 1, it.text) }
     }
 
     /** Die wichtigsten Beobachtungen in wenigen Sätzen (Stufe wie bei den Warnzeichen). */
