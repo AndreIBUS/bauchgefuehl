@@ -192,6 +192,36 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/12c-mahlzeit-karten.png")
     }
 
+    @Test fun routine() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx)
+        val prefs = Prefs(ctx); prefs.changeMed(on = true, times = MedRoutine.DEFAULT_TIMES)
+        val plan = listOf(PlanMed("Candesartancilexetil", "8mg", "1/2-0-0-0"), PlanMed("Vitamgamma D3", "2000 I.E.", "1-0-0-0"),
+            PlanMed("Gingobeta", "240mg"), PlanMed("Avitale Q10 Coenzym Komplex"))
+        val p = Profile(plan = plan)
+        val z = ZoneId.systemDefault(); val today = LocalDate.now()
+        fun at(d: LocalDate, h: Int) = d.atStartOfDay(z).toInstant().toEpochMilli() + h * 3_600_000L
+        val bf = listOf(Item("Brötchen", 270.0, 60.0, 2.0), Item("Butter", 740.0, 10.0, 82.0), Item("Erdbeermarmelade", 250.0, 25.0, 0.0), Item("Kaffee", 2.0, 200.0, 0.0))
+        val entries: List<Entry> = (1..9).map { Meal(ts = at(today.minusDays(it.toLong()), 8), meal = "Frühstück", items = bf, tags = listOf("kaffee")) } +
+            Meal(ts = at(today.minusDays(7), 12), meal = "Mittagessen", items = listOf(Item("Hefeklöße mit Vanillesoße", 220.0, 350.0, 5.0)), tags = emptyList())
+        val screen = mutableStateOf(0)
+        rule.setContent { BauchTheme("light") {
+            when (screen.value) {
+                0 -> androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 8.dp)) {
+                    de.bauchgefuehl.app.ui.MedTodayCard(p, entries, listOf(0 to 1, 12 to 30, 18 to 0, 22 to 0), emptyMap(), {}) {}
+                    de.bauchgefuehl.app.ui.UsualMealCard(entries, true, {}) {} }
+                1 -> androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 8.dp)) { de.bauchgefuehl.app.ui.MedReminderSection(prefs, p) }
+                else -> de.bauchgefuehl.app.ui.MealEditor(null, entries, p, repo, preset = "Mittagessen") {}
+            }
+        } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/13a-routine-tagebuch.png")
+        screen.value = 1; rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/13b-medikamente-erinnerung.png")
+        screen.value = 2; rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/13c-mahlzeit-wie-sonst.png")
+    }
+
     @Test fun glossary() {
         rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.GlossaryDialog(de.bauchgefuehl.app.ui.Glossary.of("Polyole")!!) {} } }
         rule.waitForIdle()

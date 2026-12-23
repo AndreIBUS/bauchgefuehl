@@ -44,6 +44,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         Reminders.createChannel(this)
         Reminders.schedule(this)
         Nudges.schedule(this)
+        MedReminder.schedule(this)
         CalmNotify.restore(this)
         AutoBackup.schedule(this)
         handle(intent)
@@ -114,7 +115,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
         BackHandler { edit = null }
         val done = { edit = null }
         when (e) {
-            is Edit.M -> MealEditor(e.e, entries, profile, repo, dishes, e.preset, e.ts, onDone = done)
+            is Edit.M -> MealEditor(e.e, entries, profile, repo, dishes, e.preset, e.ts, template = e.template, onDone = done)
             is Edit.S -> StoolEditor(e.e, repo, done)
             is Edit.O -> MoodEditor(e.e, profile, repo, done)
             is Edit.D -> MedEditor(e.e, entries, profile, repo, done)
@@ -146,6 +147,8 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
         Box(Modifier.padding(pad)) {
             when (tab) {
                 0 -> DiaryScreen(entries, days, update, profile = profile,
+                    medOn = prefs.medOn, medTimes = prefs.medTimes, medSlots = prefs.medSlots,
+                    onSaveAll = { l -> scope.launch { l.forEach { repo.save(it) }; Toast.makeText(ctx, if (l.firstOrNull() is de.bauchgefuehl.app.data.Meal) "Mahlzeit eingetragen" else "${l.size} Medikamente eingetragen", Toast.LENGTH_SHORT).show() } },
                     onReintro = { c, m -> scope.launch { m?.let { repo.save(it) }; repo.saveProfile(profile.copy(reintro = profile.reintro.map { if (it.id == c.id) c else it })) } },
                     onCalm = { st, m -> scope.launch { repo.save(st.copy(duration = m)) } },
                     waterGoal = prefs.waterGoal, glassMl = prefs.glassMl, kcalGoal = prefs.kcalGoal, onWater = { d, ml -> if (ml > 0) Nudges.drank(ctx); scope.launch { Water.add(repo, entries, d, ml) } },

@@ -57,6 +57,16 @@ class Prefs(c: Context) {
             .putInt("active_from", from).putInt("active_to", to).apply()
     }
 
+    /** Erinnerung an regelmäßige Medikamente: an/aus, Uhrzeit je Einnahmezeit, eigene Zuordnung Medikament → Zeiten. */
+    var medOn by mutableStateOf(sp.getBoolean("med_on", false)); private set
+    var medTimes by mutableStateOf(medTimesFrom(sp)); private set
+    var medSlots by mutableStateOf(MedRoutine.overridesFromJson(sp.getString("med_slots", null))); private set
+    fun changeMed(on: Boolean = medOn, times: List<Pair<Int, Int>> = medTimes, slots: Map<String, Set<Int>> = medSlots) {
+        medOn = on; medTimes = times; medSlots = slots
+        sp.edit().putBoolean("med_on", on).putString("med_times", times.joinToString(",") { "%02d:%02d".format(it.first, it.second) })
+            .putString("med_slots", MedRoutine.overridesToJson(slots)).apply()
+    }
+
     fun changePortrait(on: Boolean) { portrait = on; sp.edit().putBoolean("portrait", on).apply() }
     fun changeTheme(v: String) { theme = v; sp.edit().putString("theme", v).apply() }
     fun changeReminders(on: Boolean) { remindersOn = on; sp.edit().putBoolean("rem_on", on).apply() }
@@ -68,6 +78,7 @@ class Prefs(c: Context) {
         fun parseTimes(s: String) = s.split(",").mapNotNull { p -> p.split(":").takeIf { it.size == 2 }?.let { (h, m) -> h.toIntOrNull()?.let { hh -> m.toIntOrNull()?.let { mm -> hh to mm } } } }
         fun timesFrom(c: Context) = parseTimes(c.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("rem_times", null) ?: "09:00,13:00,18:00,21:30")
         fun shopsFrom(c: Context): Set<String> = c.getSharedPreferences("settings", Context.MODE_PRIVATE).getStringSet("shops", emptySet())!!.toSet()
+        fun medTimesFrom(sp: android.content.SharedPreferences) = parseTimes(sp.getString("med_times", null) ?: "").takeIf { it.size == 4 } ?: MedRoutine.DEFAULT_TIMES
         fun remindersOn(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("rem_on", false)
     }
 }

@@ -51,20 +51,20 @@ private fun Double.g() = if (this >= 10) "${roundToInt()}" else "%.1f".format(Lo
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Repo, dishes: List<Dish> = emptyList(), preset: String? = null, presetTs: Long? = null,
-               dishMode: Boolean = false, dish: Dish? = null, onDone: () -> Unit) {
+               dishMode: Boolean = false, dish: Dish? = null, template: Meal? = null, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val time = remember { TimeState(existing?.ts ?: presetTs) }
     val h = LocalTime.now().hour
     var meal by remember { mutableStateOf(existing?.meal ?: preset ?: when { h < 10 -> "Frühstück"; h < 15 -> "Mittagessen"; h < 21 -> "Abendessen"; else -> "Snack" }) }
-    val items = remember { mutableStateListOf<Item>().apply { addAll(existing?.items ?: dish?.items ?: emptyList()) } }
-    var tags by remember { mutableStateOf(existing?.tags?.toSet() ?: dish?.tags?.toSet() ?: emptySet()) }
+    val items = remember { mutableStateListOf<Item>().apply { addAll(existing?.items ?: dish?.items ?: template?.items ?: emptyList()) } }
+    var tags by remember { mutableStateOf(existing?.tags?.toSet() ?: dish?.tags?.toSet() ?: template?.tags?.toSet() ?: emptySet()) }
     // Gericht anlegen oder bearbeiten (ohne Mahlzeit): Name wird beim Speichern abgefragt
     var dishName by remember { mutableStateOf(dish?.name ?: "") }
     var askDishName by remember { mutableStateOf(false) }
     var ean by remember { mutableStateOf(existing?.ean ?: "") }
     var note by remember { mutableStateOf(existing?.note ?: "") }
-    var fatManual by remember { mutableStateOf(existing?.fatManual?.g() ?: "") }
+    var fatManual by remember { mutableStateOf((existing?.fatManual ?: template?.fatManual)?.g() ?: "") }
     var q by remember { mutableStateOf("") }
     var online by remember { mutableStateOf<List<OpenFoodFacts.Product>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
@@ -258,6 +258,18 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         }) {
         if (dishMode) Muted("Zutaten suchen, scannen oder fotografieren und Mengen anpassen. Beim Speichern gibst du dem Gericht einen Namen – danach steht es beim Eintragen unter „Meine Gerichte“.", Modifier.padding(top = 4.dp))
         else { MealTypeRow(meal) { meal = it }; TimeButton(time) }
+        if (!dishMode && existing == null && items.isEmpty()) {
+            val usual = remember(meal) { Usual.suggestions(entries.filterIsInstance<Meal>(), meal) }
+            if (usual.isNotEmpty()) {
+                Label("Schnell wie sonst")
+                usual.forEach { sg ->
+                    OutlinedCard(onClick = { items.addAll(sg.meal.items); tags = tags + sg.meal.tags; sg.meal.fatManual?.let { fatManual = it.g() } },
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                        Column(Modifier.padding(10.dp)) { Text(sg.label, fontWeight = FontWeight.SemiBold); Muted(sg.text, maxLines = 2) }
+                    }
+                }
+            }
+        }
         if (askDishName) AlertDialog(onDismissRequest = { askDishName = false },
             title = { Text(if (items.size >= 2) "Name des Gerichts" else "Name des Lebensmittels") },
             text = { Column {
@@ -793,8 +805,10 @@ private fun ResultRow(title: String, sub: String, icon: Boolean = true, onClick:
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun MedSuggestions(entries: List<Entry>, profile: Profile, current: String, onPick: (String, String?) -> Unit) {
-    val recent = entries.filterIsInstance<Med>().filter { it.mealId == null }.sortedByDescending { it.ts }.distinctBy { it.name.lowercase() }.take(5)
+private fun MedSuggestions(entries: List<Entry>, profile: Profile, current: String, hidePlan: Boolean = false, onPick: (String, String?) -> Unit) {
+    // Was oben schon „Aus deinem Medikationsplan“ steht, nicht noch einmal anbieten
+    fun inPlan(n: String) = hidePlan && profile.plan.any { it.name.equals(n, true) }
+    val recent = entries.filterIsInstance<Med>().filter { it.mealId == null && !inPlan(it.name) }.sortedByDescending { it.ts }.distinctBy { it.name.lowercase() }.take(5)
     val regular = profile.meds.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() && profile.plan.none { p -> p.name.equals(it, true) } }
     val common = if (current.length >= 2) K.COMMON_MEDS.filter { it.contains(current, true) } else emptyList()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1002,7 +1016,7 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
             }
         }
         Label("Name")
-        MedSuggestions(entries, profile, name) { n, d -> name = n; if (d != null) dose = d
+        MedSuggestions(entries, profile, name, hidePlan = true) { n, d -> name = n; if (d != null) dose = d
             if (pzn.isBlank()) known.firstOrNull { it.name.equals(n, true) }?.let { pzn = it.pzn } }
         OutlinedTextField(name, { name = it }, label = { Text("z. B. Buscopan, Loperamid, Flohsamen") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(dose, { dose = it }, label = { Text("Dosis, z. B. 10 mg oder 1 Tablette") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))

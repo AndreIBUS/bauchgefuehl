@@ -131,6 +131,9 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
             }
         }
 
+        val profileNow by repo.profile.collectAsState(initial = de.bauchgefuehl.app.data.Profile())
+        MedReminderSection(prefs, profileNow)
+
         val nudgeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             if (!ok) { prefs.changeNudges(drink = false, meal = false); toast("Ohne Erlaubnis keine Erinnerungen") }
             Nudges.schedule(ctx)

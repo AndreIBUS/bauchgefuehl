@@ -26,7 +26,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 sealed interface Edit {
-    data class M(val e: Meal?, val preset: String? = null, val ts: Long? = null) : Edit
+    data class M(val e: Meal?, val preset: String? = null, val ts: Long? = null, val template: Meal? = null) : Edit
     data class S(val e: Stool?) : Edit
     data class O(val e: Mood?) : Edit
     data class D(val e: Med?) : Edit
@@ -47,7 +47,9 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                 onWater: (LocalDate, Double) -> Unit = { _, _ -> }, repairCount: Int = 0, repairBusy: Boolean = false,
                 onRepair: () -> Unit = {}, onHideRepair: () -> Unit = {}, cycleWorse: Boolean = false,
                 onPeriodStart: () -> Unit = {}, onPeriodEnd: (Menses) -> Unit = {},
-                onReintro: (Reintro.Challenge, Meal?) -> Unit = { _, _ -> }, onEdit: (Edit) -> Unit) {
+                onReintro: (Reintro.Challenge, Meal?) -> Unit = { _, _ -> },
+                medOn: Boolean = false, medTimes: List<Pair<Int, Int>> = MedRoutine.DEFAULT_TIMES, medSlots: Map<String, Set<Int>> = emptyMap(),
+                onSaveAll: (List<Entry>) -> Unit = {}, onEdit: (Edit) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     CalmTimer.load(ctx)
     val calm = CalmTimer.state.value
@@ -71,6 +73,8 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
         }
         feverAlarm(entries, days = days)?.let { t -> item { FeverCard(t) } }
         item { ReintroCard(profile, entries, onReintro) { onEdit(Edit.R) } }
+        if (day == today && medOn) item { MedTodayCard(profile, entries, medTimes, medSlots, onSaveAll) { onEdit(Edit.D(null)) } }
+        if (day == today) item { UsualMealCard(entries, profile.mealMeds.isEmpty(), { onSaveAll(listOf(it)) }) { onEdit(Edit.M(null, it.meal, template = it)) } }
         if (calm != null) item { CalmCard(calm, entries.filterIsInstance<Stool>().firstOrNull { it.id == calm.stoolId }, onCalm, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

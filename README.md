@@ -11,6 +11,7 @@ Kostenloses Verdauungstagebuch für Android, gedacht für Menschen mit Reizdarm 
 - **FODMAP-Ampel mit Mengen-Schwellen** für Lebensmittel und ganze Mahlzeiten (kleine Mengen werden zusammengerechnet), Auswertung „FODMAP nach Menge“.
 - **FODMAP wieder einführen:** geführter 6-Tage-Test je Gruppe (steigende Testportion, Bauch bewerten, Pause), Ergebnisse in Auswertung und Arztbericht. Ampel abschaltbar.
 - **Medikamente zur Mahlzeit:** Pankreatin nach Fett, Laktase nach Laktose, Xylose-Isomerase nach Fruktose, Alpha-Galactosidase nach Hülsenfrüchten (Mengenvorschlag und Zähler), Insulin und andere nur protokolliert. Mehrere Mittel möglich, optional.
+- **Erinnerung an Medikamente** zu festen Einnahmezeiten (aus dem Medikationsplan), Bestätigung mit einem Tipp; **Schnell wie sonst:** übliche Mahlzeiten, „wie letzten Donnerstag“, „wie gestern“.
 - **Erinnerung ans Trinken und Essen**, Stoppuhr „Ruhe im Bauch“ in der Statusleiste.
 - **KI-Anbieter wählbar**: Claude, OpenAI, Google Gemini, Mistral, OpenRouter oder eigene OpenAI-kompatible Adresse.
 - **Medikationsplan scannen**: liest den Data-Matrix-Code des bundeseinheitlichen Medikationsplans und bietet die Mittel beim Eintragen an.
