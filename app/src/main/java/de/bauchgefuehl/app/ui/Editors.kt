@@ -37,6 +37,7 @@ import android.content.Intent
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import de.bauchgefuehl.app.data.*
+import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.time.LocalTime
@@ -378,14 +379,14 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                     TextButton(onClick = { exactQ = t }) { Text("Original suchen") }
                 }
                 if (myHits.isNotEmpty()) { ListHeader("Meine Gerichte & Lebensmittel"); myHits.forEach { d -> DishRow(d) { addItem(d.asItem(), d.tags) } } }
-                if (baseHits.isNotEmpty()) { ListHeader("Lebensmittel"); baseHits.forEach { f -> ResultRow(f.name, per100(f.item())) { addItem(f.item(), f.tags) } } }
+                if (baseHits.isNotEmpty()) { ListHeader("Lebensmittel"); baseHits.forEach { f -> ResultRow(f.name, per100(f.item()) + "\n" + (Fodmap.hint(f.name, f.tags) ?: "FODMAP-arm")) { addItem(f.item(), f.tags) } } }
                 ListHeader("Online · Open Food Facts" + if (searching) " …" else "")
                 if (searching) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
                 else if (online.isEmpty() && t.length >= 3) Muted("Nichts gefunden.", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 else if (t.length < 3) Muted("Ab 3 Buchstaben wird online gesucht.", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 online.take(15).forEach { p ->
                     ResultRow(p.name, listOf(p.brand, p.store).filter { it.isNotBlank() }.distinct().joinToString(" · ").let { if (it.isBlank()) per100(p.item()) else "$it\n${per100(p.item())}" } +
-                        (p.warning?.let { w -> "\n⚠ $w – Werte prüfen" } ?: "")) {
+                        (Fodmap.hint(p.name, p.tags)?.let { "\n$it" } ?: "") + (p.warning?.let { w -> "\n⚠ $w – Werte prüfen" } ?: "")) {
                         InputLog.product("Online-Suche „$t“", p); addItem(p.item(), p.tags, "Aus der Online-Suche übernommen"); ean = p.code
                     }
                 }
@@ -424,6 +425,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                         IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, "Entfernen") }
                     }
                     PortionRow(it) { g -> items[i] = it.copy(g = g) }
+                    FodmapItemLine(it)
                     dishes.firstOrNull { d -> d.items.size > 1 && d.name == it.name }?.let { d ->
                         TextButton(onClick = {
                             val f = if (d.grams > 0) it.g / d.grams else 1.0
@@ -444,6 +446,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 }
                 HorizontalDivider(Modifier.padding(top = 8.dp, end = 8.dp))
                 MacroSummary(Macros.of(items), Modifier.padding(top = 8.dp, end = 8.dp))
+                FodmapMealCard(items.toList())
                 if (fatMissing.isNotEmpty()) Muted("Ohne Fettangabe: ${fatMissing.joinToString(", ")} – antippen zum Ergänzen.", Modifier.padding(top = 4.dp))
                 if (!dishMode) TextButton(onClick = { saveDish = true }) { Text(if (items.size >= 2) "Zu Gericht zusammenfassen und speichern …" else "Als eigenes Lebensmittel speichern …") }
             }
@@ -560,11 +563,70 @@ private fun per100(i: Item) = listOfNotNull("${i.kcal100.roundToInt()} kcal", i.
 @Composable
 private fun ListHeader(t: String) { Text(t, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 2.dp)) }
 
+/** Farbe der FODMAP-Ampel. */
+@Composable
+fun fodmapColor(l: Fodmap.Level) = when (l) {
+    Fodmap.Level.GREEN -> androidx.compose.ui.graphics.Color(0xFF4E9A5B)
+    Fodmap.Level.UNKNOWN -> androidx.compose.ui.graphics.Color(0xFF9A8F98)
+    Fodmap.Level.YELLOW -> androidx.compose.ui.graphics.Color(0xFFE0A21B)
+    Fodmap.Level.RED -> androidx.compose.ui.graphics.Color(0xFFD0473A)
+}
+
+@Composable
+fun FodmapDot(l: Fodmap.Level, size: androidx.compose.ui.unit.Dp = 10.dp) =
+    Box(Modifier.size(size).background(fodmapColor(l), androidx.compose.foundation.shape.CircleShape))
+
+/** Ampel eines Lebensmittels in der Auswahl, z. B. „● Fruktane mittel – wenig bis 25 g, viel ab 50 g“. */
+@Composable
+private fun FodmapItemLine(it: Item) {
+    val parts = remember(it.name, it.g, it.sweet) { Fodmap.of(it) }
+    if (parts.isEmpty()) return
+    Column(Modifier.padding(top = 2.dp, end = 8.dp)) {
+        parts.forEach { p ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FodmapDot(p.level, 9.dp)
+                Text(" ${p.group.label} ${p.level.label}" + when {
+                    p.level == Fodmap.Level.UNKNOWN -> " (Menge nicht bekannt)"
+                    p.ok == 0 -> " – schon wenig zählt, viel ab ${p.high} g"
+                    else -> " – wenig bis ${p.ok} g, viel ab ${p.high} g"
+                }, fontSize = 13.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** FODMAP-Ampel der ganzen Mahlzeit; kleine Mengen derselben Gruppe addieren sich. */
+@Composable
+private fun FodmapMealCard(items: List<Item>) {
+    val res = remember(items) { Fodmap.meal(items) }
+    Column(Modifier.padding(top = 10.dp, end = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("FODMAP-Ampel", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            val top = res.maxOfOrNull { it.level } ?: Fodmap.Level.GREEN
+            FodmapDot(top, 14.dp)
+            Text(" " + when (top) { Fodmap.Level.GREEN -> "FODMAP-arm"; Fodmap.Level.UNKNOWN -> "unklar"; Fodmap.Level.YELLOW -> "mittel"; Fodmap.Level.RED -> "viel" }, fontWeight = FontWeight.SemiBold)
+        }
+        if (res.isEmpty()) Muted("Nichts gefunden, was viele FODMAPs enthält.")
+        res.forEach { r ->
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 4.dp)) {
+                Box(Modifier.padding(top = 5.dp)) { FodmapDot(r.level, 10.dp) }
+                Column(Modifier.padding(start = 8.dp)) {
+                    Text("${r.group.label}: ${r.level.label}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Muted(r.sources.joinToString(" + ") + if (r.sources.size > 1 && r.load > 0) " – zusammen gerechnet" else "")
+                }
+            }
+        }
+        Muted("Richtwerte, gerundet; je nach Sorte, Reife und Zubereitung verschieden. Was du verträgst, zeigt die Auswertung.", Modifier.padding(top = 4.dp))
+    }
+}
+
 @Composable
 private fun DishRow(d: Dish, onClick: () -> Unit) {
     val it = d.asItem()
+    val fm = remember(d) { Fodmap.meal(d.items).filter { r -> r.level > Fodmap.Level.GREEN } }
     ResultRow(d.name, "${it.g.roundToInt()} g · ${it.kcal.roundToInt()} kcal" + (it.fat?.let { f -> " · F ${f.g()} g" } ?: "") +
-        if (d.items.size > 1) " · ${d.items.size} Zutaten" else "", onClick = onClick)
+        (if (d.items.size > 1) " · ${d.items.size} Zutaten" else "") +
+        (if (fm.isNotEmpty()) "\nFODMAP: " + fm.joinToString(", ") { r -> "${r.group.label} ${r.level.label}" } else ""), onClick = onClick)
 }
 
 @Composable

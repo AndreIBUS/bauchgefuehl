@@ -51,6 +51,12 @@ fun StatsScreen(a: Analysis) {
                 if (a.sickMealsSkipped > 0) Muted("${a.sickMealsSkipped} Mahlzeiten an Infekt- oder Fiebertagen (und dem Tag danach) nicht mitgezählt.", Modifier.padding(top = 6.dp))
             }
         }
+        if (a.fodmapRows.isNotEmpty()) item {
+            SectionCard("FODMAP nach Menge") {
+                Muted("Laut FODMAP-Ampel: Anteil auffälliger Stuhlgänge 6 bis 48 Stunden nach Mahlzeiten mit mittlerer oder großer Menge. Der Strich zeigt den Wert bei kleiner oder keiner Menge. Ist der Unterschied klein, verträgst du die Gruppe in üblichen Mengen vermutlich.")
+                a.fodmapRows.forEach { BarRow(it.group.label, "${it.meals} Mahlz." + if (it.redMeals > 0) ", ${it.redMeals}× viel" else "", it.high.r, it.low.r, it.hot, pct(it.high.r), "wenig ${pct(it.low.r)}") }
+            }
+        }
         a.enzyme?.let { e ->
             item {
                 SectionCard("${a.profile.enzName}: Dosis-Abgleich") {

@@ -145,6 +145,11 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                     val line = listOfNotNull(mac.carb?.let { "KH ${it.roundToInt()} g" + (mac.sugar?.takeIf { s -> s >= 1 }?.let { s -> " (Zucker ${s.roundToInt()})" } ?: "") },
                         mac.protein?.let { "E ${it.roundToInt()} g" }, fat?.let { "F ${it.roundToInt()} g" + if (e.fatUnknown.isNotEmpty()) "*" else "" })
                     if (line.isNotEmpty()) Muted(line.joinToString(" · "))
+                    val fm = remember(e.items) { Fodmap.meal(e.items).filter { it.level > Fodmap.Level.GREEN } }
+                    if (fm.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                        FodmapDot(fm.maxOf { it.level }, 9.dp)
+                        Muted(" FODMAP: " + fm.joinToString(", ") { "${it.group.label} ${it.level.label}" })
+                    }
                     if (profile.enzymeOn && fat != null && fat >= 1) {
                         val rec = profile.capsulesFor(fat); val tk = taken?.let { (it / profile.enzUnits!!).toInt() }
                         Muted("${profile.enzName}: " + when { tk == null -> "$rec empfohlen · nicht eingetragen"; tk == rec -> "$tk genommen ✓"; else -> "$tk genommen ($rec empfohlen)" })

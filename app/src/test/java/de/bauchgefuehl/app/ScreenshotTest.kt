@@ -72,6 +72,8 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/1c-verlauf.png")
         rule.onNodeWithText("Auswertung").performClick(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/2-auswertung.png")
+        runCatching { rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("FODMAP nach Menge")); rule.waitForIdle()
+            rule.onRoot().captureRoboImage("$out/3b-fodmap-auswertung.png") }
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Pangrol 40000: Dosis-Abgleich")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/3-auswertung-enzym.png")
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Befinden im Verlauf")); rule.waitForIdle()
@@ -113,6 +115,8 @@ class ScreenshotTest {
         rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("Fisch"); rule.waitForIdle()
         rule.onNodeWithText("Fischstäbchen mit Kartoffelpüree").performClick(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/4c-auswahl.png")
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("FODMAP-Ampel")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/4h-fodmap.png")
         rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("Vollkornbrot"); rule.waitForIdle()
         rule.onAllNodesWithText("Vollkornbrot")[1].performClick(); rule.waitForIdle()
         rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("Honig"); rule.waitForIdle()

@@ -76,6 +76,23 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
 
     val topTrigger by lazy { triggers.firstOrNull { it.hot } }
 
+    /**
+     * FODMAP nach Menge: Mahlzeiten mit „mittel“ oder „viel“ einer Gruppe (laut Ampel) gegen solche mit „wenig“ oder ohne.
+     * So zeigt sich, ob erst größere Mengen Beschwerden machen.
+     */
+    data class FodmapRow(val group: de.bauchgefuehl.app.data.Fodmap.Group, val meals: Int, val high: Rate, val low: Rate, val redMeals: Int) {
+        val hot get() = high.r != null && low.r != null && high.r!! - low.r!! >= 0.15
+    }
+    val fodmapRows: List<FodmapRow> by lazy {
+        val lv = healthyMeals.associateWith { m -> de.bauchgefuehl.app.data.Fodmap.meal(m.items).associate { it.group to it.level } }
+        de.bauchgefuehl.app.data.Fodmap.Group.entries.map { g ->
+            val hi = healthyMeals.filter { (lv[it]?.get(g) ?: de.bauchgefuehl.app.data.Fodmap.Level.GREEN) >= de.bauchgefuehl.app.data.Fodmap.Level.YELLOW }
+            val lo = healthyMeals.filter { (lv[it]?.get(g) ?: de.bauchgefuehl.app.data.Fodmap.Level.GREEN) == de.bauchgefuehl.app.data.Fodmap.Level.GREEN }
+            FodmapRow(g, hi.size, rate(hi.map { winHealthy(it.ts, 6 * H, 48 * H) }), rate(lo.map { winHealthy(it.ts, 6 * H, 48 * H) }),
+                hi.count { lv[it]?.get(g) == de.bauchgefuehl.app.data.Fodmap.Level.RED })
+        }.filter { it.meals >= 3 && it.high.n > 0 && it.low.n > 0 }.sortedByDescending { (it.high.r ?: 0.0) - (it.low.r ?: 0.0) }
+    }
+
     /** Vertiefte Auswertung von Befinden und Sorgen. */
     val mind by lazy { Mind(this) }
 
@@ -273,6 +290,10 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         sb.appendLine("Mögliche Auslöser (auffällige Stuhlgänge 6–48 h danach, mit vs. ohne):")
         if (triggers.isEmpty()) sb.appendLine("  zu wenige Daten")
         triggers.take(6).forEach { sb.appendLine("  ${K.TAGS[it.tag]}: ${pct(it.with.r)} vs. ${pct(it.without.r)} (${it.meals} Mahlzeiten)") }
+        if (fodmapRows.isNotEmpty()) {
+            sb.appendLine("FODMAP nach Menge (auffällige Stuhlgänge nach Mahlzeiten mit mittlerer/großer vs. kleiner/keiner Menge):")
+            fodmapRows.forEach { sb.appendLine("  ${it.group.label}: ${pct(it.high.r)} vs. ${pct(it.low.r)} (${it.meals} Mahlzeiten, davon ${it.redMeals} mit viel)") }
+        }
         enzyme?.let { e ->
             sb.appendLine("Enzymersatz ${profile.enzName} (${profile.enzPerG} Einheiten/g Fett): ${e.logged} von ${e.fatMeals} fetthaltigen Mahlzeiten mit Einnahme, ${e.under} unter Empfehlung, Abdeckung im Schnitt ${pct(e.coverage)}")
             sb.appendLine("  Auffällige Stuhlgänge 2–24 h danach: unterdosiert/vergessen ${pct(e.badUnder.r)}, passend ${pct(e.badOk.r)}")
