@@ -251,6 +251,16 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/14-bericht-fragen.png")
     }
 
+    @Test fun mixedStool() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx)
+        val st = de.bauchgefuehl.app.data.Stool(ts = System.currentTimeMillis(), bristol = 3, urgency = 6, pain = 3, bloating = 4, flags = emptyList(), bristolEnd = 6)
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.StoolEditor(st, repo) {} } }
+        rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Zum Schluss")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/16-stuhl-wechsel.png")
+    }
+
     @Test fun favorites() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = Repo(ctx); seed(repo)

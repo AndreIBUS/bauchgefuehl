@@ -65,11 +65,19 @@ data class Stool(
     val flags: List<String>, val note: String = "",
     /** Minuten vom Toilettengang, bis wieder Ruhe im Bauch ist. */
     val duration: Int? = null,
+    /** Form am Ende, wenn sie sich während des Stuhlgangs ändert (z. B. Beginn 3, Ende 6); sonst null. */
+    val bristolEnd: Int? = null,
 ) : Entry() {
     override val type get() = "stool"
     /** Toilettengang ohne Erfolg (nur Drang). */
     val empty get() = "ohne" in flags
-    val bad get() = !empty && (bristol <= 2 || bristol >= 6 || pain >= 5)
+    /** Form wechselt während des Stuhlgangs. */
+    val mixed get() = bristolEnd != null && bristolEnd != bristol
+    val bMin get() = minOf(bristol, bristolEnd ?: bristol)
+    val bMax get() = maxOf(bristol, bristolEnd ?: bristol)
+    /** Kurzform, z. B. „3“ oder „3 → 6“. */
+    val bLabel get() = if (mixed) "$bristol → $bristolEnd" else "$bristol"
+    val bad get() = !empty && (bMin <= 2 || bMax >= 6 || pain >= 5)
 }
 
 data class Mood(
@@ -168,7 +176,7 @@ object Codec {
                 (o.optJSONArray("items") ?: JSONArray()).let { a ->
                     (0 until a.length()).map { a.getJSONObject(it) }.map(::item)
                 }, o.strs("tags"), o.s("ean"), o.s("note"), o.dOrNull("fatManual"))
-            "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration") ?: o.iOrNull("calm"))
+            "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration") ?: o.iOrNull("calm"), o.iOrNull("bristolEnd"))
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
                 o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"), o.dOrNull("temp"))
             "period" -> Menses(id, ts, o.lOrNull("end"), o.iOrNull("flow"), o.iOrNull("cramps"), o.s("note"), o.s("src"))
@@ -187,7 +195,7 @@ object Codec {
                 put("fatManual", e.fatManual ?: JSONObject.NULL); put("fat", e.fat ?: JSONObject.NULL)
             }
             is Stool -> { put("bristol", e.bristol); put("urgency", e.urgency); put("pain", e.pain); put("bloating", e.bloating); put("flags", arr(e.flags)); put("note", e.note)
-                put("duration", e.duration ?: JSONObject.NULL) }
+                put("duration", e.duration ?: JSONObject.NULL); e.bristolEnd?.let { put("bristolEnd", it) } }
             is Mood -> {
                 put("stress", e.stress); put("mood", e.mood); put("sleepQ", e.sleepQ ?: JSONObject.NULL)
                 put("sleepH", e.sleepH ?: JSONObject.NULL); put("steps", e.steps ?: JSONObject.NULL); put("hr", e.hr ?: JSONObject.NULL)

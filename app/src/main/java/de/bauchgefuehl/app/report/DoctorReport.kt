@@ -188,6 +188,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         val facts = mutableListOf<String>()
         a.stools.count { "blut" in it.flags }.takeIf { it > 0 }?.let { facts += "**Blut im Stuhl** notiert: $it-mal" }
         K.SFLAGS.filterKeys { it != "ohne" && it != "blut" }.forEach { (k, l) -> a.stools.count { k in it.flags }.takeIf { it > 0 }?.let { facts += "$l: $it-mal" } }
+        a.mixed?.let { m -> facts += "**Wechselnde Form** während des Stuhlgangs: ${m.n}-mal (${pct(m.share)}), meist ${m.top.joinToString(", ") { "${it.first} (${it.second}×)" }}; erst fest, dann weich/flüssig ${m.firmToLoose}-mal" + (if (m.hardToLiquid > 0) ", davon erst hart ${m.hardToLiquid}-mal" else "") + ". In der Verteilung oben zählt die Form am Anfang." }
         val urgent = a.stools.count { it.urgency >= 7 }
         if (a.stools.isNotEmpty()) facts += "Starker Drang (≥ 7/10): $urgent von ${a.stools.size} (${pct(urgent.toDouble() / a.stools.size)})"
         a.stools.map { it.bloating }.takeIf { it.isNotEmpty() }?.average()?.let { facts += "Blähungen im Schnitt ${it.de()}/10" }
@@ -256,9 +257,9 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         ds.forEachIndexed { i, d ->
             val x = plotL + i * step; var y = bottom
             val seg = (bottom - top) / maxCount
-            val list = (byDay[d] ?: emptyList()).sortedBy { it.bristol }
+            val list = (byDay[d] ?: emptyList()).sortedBy { it.bMax }
             fun seg(col: Int) { c.drawRect(x + step * 0.15f, y - seg + 0.6f, x + step * 0.85f, y, Paint().apply { color = col }); y -= seg }
-            list.forEach { s -> seg(when { s.bristol <= 2 -> Pdf.WARN; s.bristol >= 6 -> Pdf.BAD; else -> Pdf.GOOD }) }
+            list.forEach { s -> seg(when { s.bMax >= 6 -> Pdf.BAD; s.bMin <= 2 -> Pdf.WARN; else -> Pdf.GOOD }) }
             repeat(emptyDay[d]?.size ?: 0) { seg(Pdf.LINE) }
             // Datumsbeschriftung: Montag bzw. jeder 7. Tag
             val label = n <= 21 || d.dayOfWeek == java.time.DayOfWeek.MONDAY
@@ -426,7 +427,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
             val drinks = if (ml > 0) "\nGetrunken: ${(ml / 1000).de()} l" else ""
             val stools = es.filterIsInstance<Stool>().joinToString("\n") { s ->
                 if (s.empty) "${s.ts.hm()} ohne Erfolg"
-                else "${s.ts.hm()} B${s.bristol} S${s.pain}" + s.flags.filter { it != "ohne" }.takeIf { it.isNotEmpty() }?.let { f -> " " + f.joinToString(", ") { K.SFLAGS[it] ?: it } }.orEmpty()
+                else "${s.ts.hm()} B${s.bLabel.replace(" ", "")} S${s.pain}" + s.flags.filter { it != "ohne" }.takeIf { it.isNotEmpty() }?.let { f -> " " + f.joinToString(", ") { K.SFLAGS[it] ?: it } }.orEmpty()
             }
             val moods = es.filterIsInstance<Mood>().joinToString("\n") { mo ->
                 "Stimmung ${mo.mood}, Stress ${mo.stress}" + (mo.sleepH?.let { ", Schlaf ${it.de()} h" } ?: "") + (if (mo.sick) ", krank" else "") + (mo.temp?.let { ", ${it.de()} °C" } ?: "")

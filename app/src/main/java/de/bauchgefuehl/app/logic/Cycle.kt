@@ -75,7 +75,7 @@ class Cycle(entries: List<Entry>, private val today: LocalDate = LocalDate.now()
             val ds = byPhase[ph]?.toSet() ?: return@mapNotNull null
             val st = a.stools.filter { it.ts.localDate() in ds }
             val all = a.entries.filterIsInstance<Stool>().filter { it.ts.localDate() in ds }
-            PhaseStats(ph, ds.size, all.size.toDouble() / ds.size, Rate(st.size, st.count { it.bad }), Rate(st.size, st.count { it.bristol >= 6 }),
+            PhaseStats(ph, ds.size, all.size.toDouble() / ds.size, Rate(st.size, st.count { it.bad }), Rate(st.size, st.count { it.bMax >= 6 }),
                 all.map { it.pain }.takeIf { it.isNotEmpty() }?.average(), all.map { it.bloating }.takeIf { it.isNotEmpty() }?.average())
         }
         val p = per.firstOrNull { it.phase == Phase.PERIOD }; val o = per.firstOrNull { it.phase == Phase.OTHER }

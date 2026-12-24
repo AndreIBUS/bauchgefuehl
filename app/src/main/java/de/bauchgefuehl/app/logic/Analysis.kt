@@ -51,8 +51,17 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     val lastTs = entries.maxOfOrNull { it.ts }
     val dayCount = if (firstTs == null) 0 else Duration.between(firstTs.localDate().atStartOfDay(), lastTs!!.localDate().atStartOfDay()).toDays().toInt() + 1
     val badShare: Double? = if (stools.isEmpty()) null else stools.count { it.bad }.toDouble() / stools.size
-    val avgBristol: Double? = if (stools.isEmpty()) null else stools.map { it.bristol }.average()
+    val avgBristol: Double? = if (stools.isEmpty()) null else stools.map { (it.bristol + (it.bristolEnd ?: it.bristol)) / 2.0 }.average()
     val dist = (1..7).map { b -> stools.count { it.bristol == b } }
+
+    /** Wechselnde Form während eines Stuhlgangs (Beginn → Ende). */
+    data class MixedStats(val n: Int, val share: Double, val top: List<Pair<String, Int>>, val firmToLoose: Int, val hardToLiquid: Int, val looseToFirm: Int)
+    val mixed: MixedStats? by lazy {
+        val m = stools.filter { it.mixed }
+        if (m.isEmpty()) null else MixedStats(m.size, m.size.toDouble() / stools.size,
+            m.groupingBy { it.bLabel }.eachCount().entries.sortedByDescending { it.value }.take(3).map { it.key to it.value },
+            m.count { it.bristol <= 4 && it.bristolEnd!! >= 6 }, m.count { it.bristol <= 2 && it.bristolEnd!! >= 6 }, m.count { it.bristolEnd!! < it.bristol })
+    }
     /** Getrunken pro Tag (ml), nur Tage mit Getränke-Einträgen. */
     val drinksByDay: Map<java.time.LocalDate, Double> = meals.filter { it.meal == "Getränk" }.groupBy { it.ts.localDate() }
         .mapValues { (_, ms) -> ms.sumOf { m -> m.items.sumOf { it.g } } }
@@ -60,7 +69,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     /** Getrunken am Vortag von hartem Stuhl (Bristol 1–2) vs. sonst. */
     val drinksBeforeHard: Pair<Double, Double>? = run {
         if (drinksByDay.size < 5) return@run null
-        val hardDays = stools.filter { it.bristol <= 2 }.map { it.ts.localDate() }.toSet()
+        val hardDays = stools.filter { it.bMin <= 2 }.map { it.ts.localDate() }.toSet()
         val (a, b) = drinksByDay.entries.partition { (d, _) -> d.plusDays(1) in hardDays || d in hardDays }
         if (a.size < 2 || b.size < 2) null else a.map { it.value }.average() to b.map { it.value }.average()
     }
@@ -212,7 +221,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         if ("fieber" in p.sym || moods.any { "fieber" in it.flags }) out += 2 to "Fieber zusammen mit Darmbeschwerden passt nicht zum Reizdarm und sollte abgeklärt werden."
         if ("anaemie" in p.sym) out += 2 to "Blutarmut kann auf eine Blutung oder Aufnahmestörung im Darm hinweisen."
         for (k in listOf("schlucken", "erbrechen")) if (k in p.sym) out += 2 to "${K.SYM[k]} sollte ärztlich abgeklärt werden."
-        val night = stools.count { Instant.ofEpochMilli(it.ts).atZone(zone).hour < 5 && it.bristol >= 6 }
+        val night = stools.count { Instant.ofEpochMilli(it.ts).atZone(zone).hour < 5 && it.bMax >= 6 }
         if (night >= 2 || "nacht" in p.sym) out += 2 to "Durchfall, der nachts weckt, ist für Reizdarm untypisch und sollte abgeklärt werden."
         if (a != null && p.since != null && p.born != null && p.since - p.born >= 50) out += 2 to "Die Beschwerden haben nach dem 50. Lebensjahr begonnen. Dann empfiehlt die Leitlinie eine Darmspiegelung."
         else if (a != null && a >= 50 && "spiegel" !in p.done) out += 1 to "Ab 50 wird die Darmkrebs-Vorsorge (Darmspiegelung) empfohlen, unabhängig vom Reizdarm."
@@ -230,6 +239,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         if ("schilddruese" in p.dx) out += 0 to "Schilddrüsenwerte regelmäßig prüfen, sie beeinflussen die Verdauung."
         if ("diabetes" in p.dx) out += 0 to "Diabetes kann die Darmnerven und die Verdauung beeinflussen."
         days.count { (it.spo2Min ?: 100.0) < 90.0 }.takeIf { it >= 3 }?.let { n -> out += 1 to "Die Uhr hat an $n Tagen eine Sauerstoffsättigung unter 90 % gemessen. Uhren messen oft ungenau – bei Schnarchen, Atemaussetzern oder Tagesmüdigkeit trotzdem ärztlich ansprechen (Schlafapnoe)." }
+        mixed?.takeIf { it.hardToLiquid >= 3 }?.let { m -> out += 1 to "${m.hardToLiquid}-mal erst harter (Bristol 1–2), dann flüssiger Stuhl. Das kann bei Verstopfung vorkommen, wenn sich hinter festem Stuhl flüssiger staut (Überlaufstuhl). Ärztlich ansprechen, bevor du Mittel gegen Durchfall nimmst." }
         if (stools.any { "fettig" in it.flags }) out += 1 to "Fettiger, schwimmender Stuhl kann auf eine Verdauungsschwäche der Bauchspeicheldrüse hinweisen."
         if (out.isEmpty()) out += 0 to "Keine Warnzeichen erkannt. Ergänze dein Profil, damit die Prüfung vollständig ist."
         return out.sortedByDescending { it.first }
@@ -275,6 +285,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         sb.appendLine("Stuhlgänge: ${stools.size} (${(stools.size.toDouble() / dayCount).de()} pro Tag), Bristol im Schnitt ${avgBristol?.de() ?: "–"}")
         sb.appendLine("Bristol-Verteilung: " + dist.mapIndexed { i, n -> "Typ ${i + 1}: $n" }.joinToString(", "))
         sb.appendLine("Auffällig (Bristol 1–2/6–7 oder Schmerz ≥5): ${pct(badShare)}")
+        mixed?.let { m -> sb.appendLine("Wechselnde Form während des Stuhlgangs: ${m.n}-mal (${pct(m.share)}), meist ${m.top.joinToString(", ") { "${it.first} (${it.second}x)" }}; erst fest, dann weich/flüssig: ${m.firmToLoose}-mal" + (if (m.hardToLiquid > 0) ", davon erst hart: ${m.hardToLiquid}" else "")) }
         stools.count { "blut" in it.flags }.takeIf { it > 0 }?.let { sb.appendLine("Blut im Stuhl notiert: $it-mal") }
         run {
             val mDays = meals.filter { !it.id.startsWith("water-") && it.items.isNotEmpty() }.groupBy { it.ts.localDate() }
@@ -334,7 +345,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             c[0] = e.ts.dmy(); c[1] = e.ts.hm()
             when (e) {
                 is Meal -> { c[2] = "Mahlzeit"; c[3] = e.meal; c[4] = e.items.joinToString(", ") { "${it.name} ${it.g.roundToInt()}g" }; c[5] = e.kcal.roundToInt(); c[6] = e.tags.joinToString(", ") { K.TAGS[it] ?: it }; c[21] = e.ean; c[22] = e.note }
-                is Stool -> { c[2] = if (e.empty) "Toilettengang ohne Erfolg" else "Stuhlgang"; c[7] = e.bristol; c[8] = e.urgency; c[9] = e.pain; c[10] = e.bloating
+                is Stool -> { c[2] = if (e.empty) "Toilettengang ohne Erfolg" else "Stuhlgang"; c[7] = e.bLabel; c[8] = e.urgency; c[9] = e.pain; c[10] = e.bloating
                     c[18] = (e.flags + listOfNotNull(e.duration?.let { "ruhe nach ${it} min" })).joinToString(", "); c[22] = e.note }
                 is Mood -> { c[2] = "Befinden"; c[11] = e.stress; c[12] = e.mood; c[13] = e.sleepQ; c[14] = e.sleepH?.de(2); c[15] = e.steps; c[16] = e.hr; c[17] = e.weight?.de(1); c[18] = (e.flags + listOfNotNull(e.anx?.let { "sorge_toilette $it/10" }, e.temp?.let { "temperatur ${it.de()} °C" })).joinToString(", "); c[22] = e.note }
                 is Menses -> { c[2] = "Periode"; c[18] = listOfNotNull("bis ${e.end?.dmy() ?: "läuft"}", e.flow?.let { "stärke $it/3" }, e.cramps?.let { "regelschmerz $it/10" }, "health connect".takeIf { e.src == "hc" }).joinToString(", "); c[22] = e.note }

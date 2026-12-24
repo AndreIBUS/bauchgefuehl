@@ -867,6 +867,8 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     val time = remember { TimeState(existing?.ts) }
     var b by remember { mutableIntStateOf(existing?.bristol ?: 4) }
+    var changes by remember { mutableStateOf(existing?.mixed == true) }
+    var bEnd by remember { mutableIntStateOf(existing?.bristolEnd ?: 6) }
     var urg by remember { mutableIntStateOf(existing?.urgency ?: 3) }
     var pain by remember { mutableIntStateOf(existing?.pain ?: 0) }
     var bloat by remember { mutableIntStateOf(existing?.bloating ?: 2) }
@@ -886,7 +888,8 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     EditorScaffold(if (empty) "Toilettengang" else "Stuhlgang", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         scope.launch {
             val id = existing?.id ?: newId()
-            repo.save(Stool(id, time.resolve(), b, urg, pain, bloat, flags.toList(), note.trim(), if (timerStart > 0) null else duration.toIntOrNull()))
+            repo.save(Stool(id, time.resolve(), b, urg, pain, bloat, flags.toList(), note.trim(), if (timerStart > 0) null else duration.toIntOrNull(),
+                bEnd.takeIf { changes && !empty && it != b }))
             if (timerStart > 0) { CalmTimer.attach(ctx, id); Toast.makeText(ctx, "Die Uhr läuft weiter. Tippe im Tagebuch auf „Jetzt ist Ruhe“.", Toast.LENGTH_LONG).show() }
             if ("blut" in flags) Toast.makeText(ctx, "Gespeichert. Blut im Stuhl bitte ärztlich abklären lassen.", Toast.LENGTH_LONG).show()
             onDone()
@@ -903,7 +906,19 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
         if (!empty) {
             Label("Bristol-Stuhlformen-Skala")
             BristolPicker(b) { b = it }
-            K.BRISTOL[b - 1].let { Muted("Typ ${it.first}: ${it.second} (${it.third})", Modifier.padding(top = 6.dp)) }
+            K.BRISTOL[b - 1].let { Muted((if (changes) "Am Anfang: " else "") + "Typ ${it.first}: ${it.second} (${it.third})", Modifier.padding(top = 6.dp)) }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp).clickable { changes = !changes }) {
+                Column(Modifier.weight(1f)) {
+                    Text("Form ändert sich", fontWeight = FontWeight.SemiBold)
+                    Muted("z. B. erst fest (3), dann breiig oder flüssig (6–7)")
+                }
+                Switch(changes, { changes = it })
+            }
+            if (changes) {
+                Label("Zum Schluss")
+                BristolPicker(bEnd) { bEnd = it }
+                K.BRISTOL[bEnd - 1].let { Muted("Am Ende: Typ ${it.first}: ${it.second} (${it.third})", Modifier.padding(top = 6.dp)) }
+            }
         }
         LabeledSlider(if (empty) "Wie stark war der Drang?" else "Dringlichkeit", urg, 0..10, { urg = it })
         Label("Bis wieder Ruhe im Bauch ist")

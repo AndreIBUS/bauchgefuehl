@@ -141,7 +141,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
     val edit = when (e) { is Meal -> Edit.M(e); is Stool -> Edit.S(e); is Mood -> Edit.O(e); is Med -> Edit.D(e); is Menses -> Edit.P(e) }
     Row(Modifier.fillMaxWidth().clickable { onEdit(edit) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(if (e is Menses) "" else e.ts.hm(), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 56.dp).padding(end = 6.dp))
-        if (e is Stool && !e.empty) BristolIcon(e.bristol, Modifier.size(34.dp, 22.dp).padding(end = 6.dp))
+        if (e is Stool && !e.empty) BristolIcon(e.bMax.takeIf { e.mixed } ?: e.bristol, Modifier.size(34.dp, 22.dp).padding(end = 6.dp))
         Column(Modifier.weight(1f)) {
             when (e) {
                 is Meal -> {
@@ -170,7 +170,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { e.tags.forEach { Pill(K.TAGS[it] ?: it, hot = true) } }
                 }
                 is Stool -> {
-                    Text(if (e.empty) "Toilettengang ohne Erfolg" else "Stuhlgang · Bristol ${e.bristol}", fontWeight = FontWeight.Bold)
+                    Text(if (e.empty) "Toilettengang ohne Erfolg" else "Stuhlgang · Bristol ${e.bLabel}", fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Pill((if (e.empty) "Drang " else "Dringlichkeit ") + e.urgency); Pill("Schmerz ${e.pain}"); Pill("Blähungen ${e.bloating}")
                         e.flags.filter { it != "ohne" }.forEach { Pill(K.SFLAGS[it] ?: it, hot = true) }
@@ -415,7 +415,7 @@ fun feverAlarm(entries: List<Entry>, today: LocalDate = LocalDate.now(), days: L
     val hcTemps = days.filter { val d = LocalDate.parse(it.date); !d.isBefore(from) && !d.isAfter(today) }.mapNotNull { it.tempMax }.filter { it >= 38.0 }
     if (moods.isEmpty() && hcTemps.isEmpty()) return null
     val stools = recent.filterIsInstance<Stool>().filter { !it.empty }
-    val diarrhea = stools.any { it.bristol >= 6 }; val blood = stools.any { "blut" in it.flags }
+    val diarrhea = stools.any { it.bMax >= 6 }; val blood = stools.any { "blut" in it.flags }
     if (!diarrhea && !blood) return null
     val t = (moods.mapNotNull { it.temp } + hcTemps).maxOrNull()
     return "Fieber" + (t?.let { " (bis %.1f °C)".format(DE, it) } ?: "") + " zusammen mit " + listOfNotNull("Durchfall".takeIf { diarrhea }, "Blut im Stuhl".takeIf { blood }).joinToString(" und ") +
