@@ -256,6 +256,8 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
             Muted("Die Suche versteht auch mehrere Wörter („Bratkartoffeln mit Speck und Zwiebel“), schaut dabei in die Zutaten und korrigiert kleine Tippfehler.", Modifier.padding(top = 6.dp))
         }
 
+        FavoritesSection(profileNow, analysis().entries) { l -> scope.launch { repo.saveProfile(repo.profileOnce().copy(favs = l)) } }
+
         DishesSection(dishes, onEditDish) { id -> scope.launch { repo.delete(id) } }
 
         AutoBackupSection()
@@ -458,7 +460,7 @@ private fun InputLogSection() {
     TextButton(onClick = { open = !open; count = InputLog.size() }, modifier = Modifier.padding(horizontal = 8.dp)) {
         Text("Für Rückmeldungen: Eingabe-Protokoll " + if (open) "▴" else "▾", color = LocalExtra.current.muted)
     }
-    if (open) Box(Modifier.bringIntoViewRequester(bring)) { SectionCard("Eingabe-Protokoll") {
+    if (open) Box(Modifier.bringIntoViewRequester(bring)) { SectionCard("Eingabe-Protokoll", collapsible = false) {
         Muted("Hält fest, woher Lebensmittel und Medikamente kamen (Barcode, Suche, Foto, Zutatenliste, KI, Medikationsplan) und was die App daraus gemacht hat: Nährwerte, Auslöser und warum, Alkohol, Koffein, Süßstoff. Bleibt auf dem Handy, bis du es selbst teilst – zum Beispiel per WhatsApp zusammen mit einem Foto der Verpackung, wenn etwas falsch erkannt wurde.")
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { on = !on; InputLog.setEnabled(ctx, on) }.padding(top = 8.dp)) {
             Text("Protokoll führen", Modifier.weight(1f))
@@ -482,6 +484,43 @@ private fun InputLogSection() {
         AlertDialog(onDismissRequest = { show = null }, title = { Text("Eingabe-Protokoll") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(t.lines().takeLast(400).joinToString("\n"), fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) } },
             confirmButton = { TextButton(onClick = { show = null }) { Text("Schließen") } })
+    }
+}
+
+/** Favoriten der Lebensmittelsuche: Name und Standardmenge ändern, löschen. */
+@Composable
+private fun FavoritesSection(profile: de.bauchgefuehl.app.data.Profile, entries: List<de.bauchgefuehl.app.data.Entry>, onChange: (List<de.bauchgefuehl.app.data.Fav>) -> Unit) {
+    val favs = profile.favs
+    val use = remember(entries) { de.bauchgefuehl.app.data.FavUse.counts(entries.filterIsInstance<de.bauchgefuehl.app.data.Meal>()) }
+    var edit by remember { mutableStateOf<de.bauchgefuehl.app.data.Fav?>(null) }
+    SectionCard("Favoriten (${favs.size})") {
+        Muted(if (favs.isEmpty()) "Noch keine Favoriten. Beim Eintragen einer Mahlzeit das ♡ neben einem Lebensmittel oder Getränk antippen. Favoriten stehen in der Suche ganz oben – passend zur Mahlzeit sortiert."
+            else "Stehen in der Suche ganz oben, sortiert danach, wozu du sie meist isst. Antippen zum Ändern von Name und Standardmenge.")
+        favs.sortedBy { it.key }.forEach { f ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                Column(Modifier.weight(1f).clickable { edit = f }) {
+                    Text("♥ " + f.item.name, fontWeight = FontWeight.SemiBold)
+                    Muted("${f.item.g.toInt()} g · ${f.item.kcal.toInt()} kcal" + (de.bauchgefuehl.app.data.FavUse.hint(use, f)?.let { " · $it" } ?: ""), maxLines = 2)
+                }
+                TextButton(onClick = { onChange(favs.filter { it.key != f.key }) }) { Text("Entfernen") }
+            }
+        }
+    }
+    edit?.let { f ->
+        var name by remember(f) { mutableStateOf(f.item.name) }
+        var g by remember(f) { mutableStateOf(f.item.g.toInt().toString()) }
+        AlertDialog(onDismissRequest = { edit = null }, title = { Text("Favorit bearbeiten") },
+            text = { Column {
+                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(g, { g = it.filter { c -> c.isDigit() || c == ',' } }, label = { Text("Standardmenge (g bzw. ml)") }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            } },
+            confirmButton = { TextButton(onClick = {
+                val n = name.trim().ifBlank { f.item.name }
+                val grams = g.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 } ?: f.item.g
+                onChange(favs.map { if (it.key == f.key) it.copy(item = it.item.copy(name = n, g = grams)) else it }); edit = null
+            }) { Text("Speichern") } },
+            dismissButton = { TextButton(onClick = { edit = null }) { Text("Abbrechen") } })
     }
 }
 

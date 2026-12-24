@@ -1,5 +1,7 @@
 package de.bauchgefuehl.app.ui
 
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.Canvas
@@ -55,12 +57,25 @@ fun Header(title: String, sub: String? = null, trailing: @Composable RowScope.()
     }
 }
 
+/** In den Einstellungen sind Karten mit Überschrift eingeklappt; nur die Überschrift ist zu sehen. */
+val LocalCollapsibleCards = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable
-fun SectionCard(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = RoundedCornerShape(18.dp),
+fun SectionCard(title: String? = null, modifier: Modifier = Modifier, collapsible: Boolean = LocalCollapsibleCards.current, startOpen: Boolean = false,
+                content: @Composable ColumnScope.() -> Unit) {
+    val fold = collapsible && title != null
+    var open by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(startOpen) }
+    Card(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (fold) 5.dp else 8.dp), shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         border = androidx.compose.foundation.BorderStroke(1.dp, LocalExtra.current.line)) {
-        Column(Modifier.padding(18.dp)) {
+        if (fold) {
+            Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title!!, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Icon(if (open) androidx.compose.material.icons.Icons.Default.KeyboardArrowUp else androidx.compose.material.icons.Icons.Default.KeyboardArrowDown,
+                    if (open) "Zuklappen" else "Aufklappen")
+            }
+            if (open) Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) { content() }
+        } else Column(Modifier.padding(18.dp)) {
             if (title != null) Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
             content()
         }

@@ -48,7 +48,7 @@ fun UpdateSection() {
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<String?>(null) }
     var rel by remember { mutableStateOf<Updater.Release?>(null) }
-    SectionCard("App-Version") {
+    SectionCard("App-Version ${BuildConfig.VERSION_NAME}") {
         Text("Bauchgefühl ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.SemiBold)
         if (!Updater.enabled) { Muted("Diese Version ist ohne Update-Quelle gebaut."); return@SectionCard }
         Muted("Updates kommen direkt von github.com/${Updater.repo}. Die App prüft bei jedem Öffnen.")

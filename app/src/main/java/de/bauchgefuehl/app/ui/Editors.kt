@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -67,6 +70,17 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     var fatManual by remember { mutableStateOf((existing?.fatManual ?: template?.fatManual)?.g() ?: "") }
     var q by remember { mutableStateOf("") }
     var online by remember { mutableStateOf<List<OpenFoodFacts.Product>>(emptyList()) }
+    // Favoriten (Herz): sofort lokal, gespeichert im Profil
+    var favs by remember { mutableStateOf(profile.favs) }
+    val favUse = remember(entries) { FavUse.counts(entries.filterIsInstance<Meal>()) }
+    fun isFav(name: String) = Favorites.has(favs, name)
+    fun toggleFav(it: Item, t: List<String>, code: String = "") {
+        val added = !isFav(it.name)
+        favs = Favorites.toggle(favs, it, t, code)
+        val now = favs
+        scope.launch { repo.saveProfile(repo.profileOnce().copy(favs = now)) }
+        Toast.makeText(ctx, if (added) "♥ „${it.name}“ ist jetzt ein Favorit" else "„${it.name}“ aus den Favoriten entfernt", Toast.LENGTH_SHORT).show()
+    }
     var busy by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf<String?>(null) }
 
@@ -391,23 +405,33 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             val myHits = remember(sq, dishes) { FoodSearch.rank(sq, dishes, { it.name }, { d -> d.items.joinToString(" ") { it.name } }).take(5) }
             val baseHits = remember(sq) { FoodSearch.rank(sq, FoodSearch.LOCAL, { it.name }).take(6) }
             val words = remember(q, corrected) { FoodSearch.contentWords(corrected ?: q) }
+            val favHits = remember(sq, favs, meal) { FoodSearch.rank(sq, FavUse.sorted(favs, favUse, meal), { it.item.name }).take(6) }
+            val shopSet = remember { Prefs.shopsFrom(ctx) }
+            val favKeys = favHits.map { it.key }.toSet()
+            fun shown(n: String) = Favorites.key(n) !in favKeys
+            val (shopHits, otherOnline) = online.take(15).filter { shown(it.name) }.partition { p -> shopSet.isNotEmpty() && p.shops.any { it in shopSet } }
+            @Composable fun OnlineRow(p: OpenFoodFacts.Product) =
+                ResultRow(p.name, listOf(p.brand, p.store).filter { it.isNotBlank() }.distinct().joinToString(" · ").let { if (it.isBlank()) per100(p.item()) else "$it\n${per100(p.item())}" } +
+                    (Fodmap.hint(p.name, p.tags)?.takeIf { Flags.fodmap.value }?.let { "\n$it" } ?: "") + (p.warning?.let { w -> "\n⚠ $w – Werte prüfen" } ?: ""),
+                    fav = isFav(p.name), onFav = { toggleFav(p.item(), p.tags, p.code) }) {
+                    InputLog.product("Online-Suche „$t“", p); addItem(p.item(), p.tags, "Aus der Online-Suche übernommen"); ean = p.code
+                }
             Card(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 if (corrected != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp)) {
                     Muted("Gesucht nach „$corrected“ (Tippfehler korrigiert).", Modifier.weight(1f))
                     TextButton(onClick = { exactQ = t }) { Text("Original suchen") }
                 }
-                if (myHits.isNotEmpty()) { ListHeader("Meine Gerichte & Lebensmittel"); myHits.forEach { d -> DishRow(d) { addItem(d.asItem(), d.tags) } } }
-                if (baseHits.isNotEmpty()) { ListHeader("Lebensmittel"); baseHits.forEach { f -> ResultRow(f.name, per100(f.item()) + if (Flags.fodmap.value) "\n" + (Fodmap.hint(f.name, f.tags) ?: "FODMAP-arm") else "") { addItem(f.item(), f.tags) } } }
-                ListHeader("Online · Open Food Facts" + if (searching) " …" else "")
+                // Reihenfolge: Favoriten, Produkte bevorzugter Märkte, eigene Gerichte, Lebensmittel, übrige Online-Treffer
+                if (favHits.isNotEmpty()) { ListHeader("♥ Favoriten"); favHits.forEach { f -> FavRow(f, FavUse.hint(favUse, f), true, { toggleFav(f.item, f.tags) }) { addItem(f.item, f.tags, "Favorit übernommen"); if (f.ean.isNotBlank()) ean = f.ean } } }
+                if (shopHits.isNotEmpty()) { ListHeader("Aus deinen Märkten"); shopHits.forEach { OnlineRow(it) } }
+                myHits.filter { shown(it.name) }.takeIf { it.isNotEmpty() }?.let { mh -> ListHeader("Meine Gerichte & Lebensmittel"); mh.forEach { d -> DishRow(d, isFav(d.name), { toggleFav(d.asItem(), d.tags) }) { addItem(d.asItem(), d.tags) } } }
+                baseHits.filter { shown(it.name) }.takeIf { it.isNotEmpty() }?.let { bh -> ListHeader("Lebensmittel"); bh.forEach { f -> ResultRow(f.name, per100(f.item()) + if (Flags.fodmap.value) "\n" + (Fodmap.hint(f.name, f.tags) ?: "FODMAP-arm") else "",
+                    fav = isFav(f.name), onFav = { toggleFav(f.item(), f.tags) }) { addItem(f.item(), f.tags) } } }
+                ListHeader((if (shopHits.isNotEmpty()) "Weitere online" else "Online") + " · Open Food Facts" + if (searching) " …" else "")
                 if (searching) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
                 else if (online.isEmpty() && t.length >= 3) Muted("Nichts gefunden.", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 else if (t.length < 3) Muted("Ab 3 Buchstaben wird online gesucht.", Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                online.take(15).forEach { p ->
-                    ResultRow(p.name, listOf(p.brand, p.store).filter { it.isNotBlank() }.distinct().joinToString(" · ").let { if (it.isBlank()) per100(p.item()) else "$it\n${per100(p.item())}" } +
-                        (Fodmap.hint(p.name, p.tags)?.takeIf { Flags.fodmap.value }?.let { "\n$it" } ?: "") + (p.warning?.let { w -> "\n⚠ $w – Werte prüfen" } ?: "")) {
-                        InputLog.product("Online-Suche „$t“", p); addItem(p.item(), p.tags, "Aus der Online-Suche übernommen"); ean = p.code
-                    }
-                }
+                otherOnline.forEach { OnlineRow(it) }
                 HorizontalDivider(Modifier.padding(top = 4.dp))
                 if (words.size >= 2 && ',' !in t) ResultRow("Als einzelne Zutaten eintragen", words.joinToString(", ") + " – jede Zutat mit eigener Menge", icon = false) { q = words.joinToString(", ") }
                 if (t.length >= 3) ResultRow("„${t.take(40)}“ mit KI aufschlüsseln", "Für ganze Mahlzeiten, z. B. „Pasta Bolognese mit Parmesan“", icon = false) {
@@ -420,12 +444,17 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             var recentOpen by remember { mutableStateOf(false) }
             val recent = remember(entries) { entries.filterIsInstance<Meal>().filter { it.id != existing?.id && !it.id.startsWith("water-") }.sortedByDescending { it.ts }
                 .flatMap { it.items }.distinctBy { it.name.lowercase() }.take(12) }
+            var favOpen by remember { mutableStateOf(true) }
+            if (favs.isNotEmpty()) Collapsible("♥ Favoriten" + if (favUse.isNotEmpty()) " · passend zu: $meal" else "", favs.size, favOpen, { favOpen = it }) {
+                FavUse.sorted(favs, favUse, meal).forEach { f -> FavRow(f, FavUse.hint(favUse, f), true, { toggleFav(f.item, f.tags) }) { addItem(f.item, f.tags, "Favorit übernommen"); if (f.ean.isNotBlank()) ean = f.ean } }
+            }
             if (dishes.isNotEmpty()) Collapsible("Meine Gerichte & Lebensmittel", dishes.size, myOpen, { myOpen = it }) {
-                dishes.forEach { d -> DishRow(d) { addItem(d.asItem(), d.tags) } }
+                dishes.forEach { d -> DishRow(d, isFav(d.name), { toggleFav(d.asItem(), d.tags) }) { addItem(d.asItem(), d.tags) } }
             }
             if (recent.isNotEmpty()) Collapsible("Zuletzt gegessen", recent.size, recentOpen, { recentOpen = it }) {
-                recent.forEach { r -> ResultRow(r.name, (Portions.describe(r.name, r.g)?.let { "$it · " } ?: "") + "${r.g.roundToInt()} g · ${r.kcal.roundToInt()} kcal") {
-                    addItem(r, K.FOODS.firstOrNull { f -> f.name == r.name }?.tags ?: K.tagsFromText(r.name)) } }
+                recent.forEach { r -> val rt = K.FOODS.firstOrNull { f -> f.name == r.name }?.tags ?: K.tagsFromText(r.name)
+                    ResultRow(r.name, (Portions.describe(r.name, r.g)?.let { "$it · " } ?: "") + "${r.g.roundToInt()} g · ${r.kcal.roundToInt()} kcal",
+                        fav = isFav(r.name), onFav = { toggleFav(r, rt) }) { addItem(r, rt) } }
             }
         }
 
@@ -440,6 +469,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                             Muted("${it.kcal.roundToInt()} kcal" + (it.fat?.let { f -> " · F ${f.g()} g" } ?: " · Fett ?") + " · ✎")
                         }
                         key(i, it.name) { GramField("g", it.g, { g -> items[i] = items[i].copy(g = g) }, Modifier.width(84.dp)) }
+                        HeartButton(isFav(it.name)) { toggleFav(it, K.FOODS.firstOrNull { f -> f.name == it.name }?.tags ?: K.tagsFromText(it.name), if (items.size == 1) ean else "") }
                         IconButton(onClick = { items.removeAt(i) }) { Icon(Icons.Default.Close, "Entfernen") }
                     }
                     PortionRow(it) { g -> items[i] = it.copy(g = g) }
@@ -658,12 +688,26 @@ fun FodmapInfoDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun DishRow(d: Dish, onClick: () -> Unit) {
+private fun DishRow(d: Dish, fav: Boolean? = null, onFav: () -> Unit = {}, onClick: () -> Unit) {
     val it = d.asItem()
     val fm = remember(d) { Fodmap.meal(d.items).filter { r -> r.level > Fodmap.Level.GREEN } }
     ResultRow(d.name, "${it.g.roundToInt()} g · ${it.kcal.roundToInt()} kcal" + (it.fat?.let { f -> " · F ${f.g()} g" } ?: "") +
         (if (d.items.size > 1) " · ${d.items.size} Zutaten" else "") +
-        (if (fm.isNotEmpty() && Flags.fodmap.value) "\nFODMAP: " + fm.joinToString(", ") { r -> "${r.group.label} ${r.level.label}" } else ""), onClick = onClick)
+        (if (fm.isNotEmpty() && Flags.fodmap.value) "\nFODMAP: " + fm.joinToString(", ") { r -> "${r.group.label} ${r.level.label}" } else ""), fav = fav, onFav = onFav, onClick = onClick)
+}
+
+/** Herz zum Merken als Favorit. */
+@Composable
+fun HeartButton(fav: Boolean, onClick: () -> Unit) = IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
+    Icon(if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (fav) "Aus Favoriten entfernen" else "Als Favorit merken",
+        tint = if (fav) Color(0xFFD0473A) else LocalExtra.current.muted)
+}
+
+@Composable
+private fun FavRow(f: Fav, hint: String?, fav: Boolean, onFav: () -> Unit, onClick: () -> Unit) {
+    val it = f.item
+    ResultRow(it.name, (Portions.describe(it.name, it.g)?.let { d -> "$d · " } ?: "") + "${it.g.roundToInt()} g · ${it.kcal.roundToInt()} kcal" +
+        (it.fat?.let { x -> " · F ${x.g()} g" } ?: "") + (hint?.let { h -> "\n$h" } ?: ""), fav = fav, onFav = onFav, onClick = onClick)
 }
 
 @Composable
@@ -794,9 +838,10 @@ private fun Section(title: String, open: Boolean, onToggle: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun ResultRow(title: String, sub: String, icon: Boolean = true, onClick: () -> Unit) {
+private fun ResultRow(title: String, sub: String, icon: Boolean = true, fav: Boolean? = null, onFav: () -> Unit = {}, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 12.dp, end = 8.dp, top = 9.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.Medium, maxLines = 2); Muted(sub) }
+        if (fav != null) HeartButton(fav, onFav)
         if (icon) Surface(shape = androidx.compose.foundation.shape.CircleShape, color = LocalExtra.current.soft, modifier = Modifier.size(32.dp)) {
             Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, "Hinzufügen", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
         }

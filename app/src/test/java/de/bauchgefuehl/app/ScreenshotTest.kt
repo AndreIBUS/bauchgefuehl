@@ -57,6 +57,14 @@ class ScreenshotTest {
         }
     }
 
+    /** Einstellungen: eingeklappten Abschnitt öffnen (falls nötig) und bis [target] scrollen. */
+    private fun openSection(header: String, target: String) {
+        if (rule.onAllNodes(hasText(target)).fetchSemanticsNodes().isEmpty()) {
+            rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(header)); rule.onNodeWithText(header).performClick(); rule.waitForIdle()
+        }
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(target)); rule.waitForIdle()
+    }
+
     @Test fun screens() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = Repo(ctx); val prefs = Prefs(ctx)
@@ -91,16 +99,16 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/9-studien.png")
         rule.onNodeWithText("Einstellungen").performClick(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/5-einstellungen.png")
-        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("+ Neues Gericht")); rule.waitForIdle()
+        openSection("Meine Gerichte & Lebensmittel", "+ Neues Gericht")
         rule.onRoot().captureRoboImage("$out/5b-gerichte.png")
-        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Bevorzugte Läden")); rule.waitForIdle()
+        openSection("Lebensmittelsuche", "Bevorzugte Läden")
         rule.onNodeWithText("Lidl").performClick(); rule.onNodeWithText("REWE").performClick(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/5d-laeden.png")
-        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Bitte trinken")); rule.waitForIdle()
+        openSection("Erinnerung ans Trinken und Essen", "Bitte trinken")
         rule.onRoot().captureRoboImage("$out/5e-trinken.png")
-        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Anbieter")); rule.waitForIdle()
+        openSection("KI-Funktionen (optional)", "Anbieter")
         rule.onRoot().captureRoboImage("$out/5f-ki-anbieter.png")
-        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("+ Neues Gericht")); rule.waitForIdle()
+        openSection("Meine Gerichte & Lebensmittel", "+ Neues Gericht")
         rule.onNodeWithText("Fischstäbchen mit Kartoffelpüree").performClick(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/5c-gericht-bearbeiten.png")
         rule.onNodeWithText("Abbrechen").performClick(); rule.waitForIdle()
@@ -122,6 +130,7 @@ class ScreenshotTest {
         rule.onAllNodesWithText("Vollkornbrot")[1].performClick(); rule.waitForIdle()
         rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("Honig"); rule.waitForIdle()
         rule.onAllNodesWithText("Honig")[1].performClick(); rule.waitForIdle()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("2 TL (ca. 14 g)").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("2 TL (ca. 14 g)").performScrollTo(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/4e-mengen.png")
         rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("4 Kartoffeln, Butter, 250 g Quark"); rule.waitForIdle()
@@ -132,7 +141,7 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/4-mahlzeit.png")
         rule.onNodeWithText("Abbrechen").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Einstellungen").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("Dunkel").performScrollTo().performClick(); rule.waitForIdle()
+        openSection("Darstellung", "Dunkel"); rule.onNodeWithText("Dunkel").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Tagebuch").performClick(); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/6-dunkel.png")
     }
@@ -240,6 +249,36 @@ class ScreenshotTest {
         rule.setContent { BauchTheme("light") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 8.dp).verticalScroll(androidx.compose.foundation.rememberScrollState(1500))) { de.bauchgefuehl.app.ui.DoctorReportCard(an, prefs) {} } } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/14-bericht-fragen.png")
+    }
+
+    @Test fun favorites() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx); seed(repo)
+        val entries = runBlocking { repo.entries.first() }; val days = runBlocking { repo.days.first() }
+        val favs = listOf(Fav(Item("Haferflocken", 370.0, 50.0, 7.0, 59.0, 1.0, 13.5)), Fav(Item("Hafermilch", 45.0, 200.0, 1.5, 6.5, 4.0, 1.0)),
+            Fav(Item("Reis mit Hähnchen", 150.0, 400.0, 3.0, 18.0, 3.0, 8.0)), Fav(Item("Kaffee", 2.0, 200.0, 0.0, 0.3, 0.0, 0.2), listOf("kaffee")))
+        val p = runBlocking { repo.profile.first() }.copy(favs = favs)
+        runBlocking { repo.saveProfile(p) }
+        val prefs = Prefs(ctx)
+        val screen = mutableStateOf(0)
+        rule.setContent { BauchTheme("light") {
+            when (screen.value) {
+                0 -> de.bauchgefuehl.app.ui.MealEditor(null, entries, p, repo, preset = "Frühstück") {}
+                else -> androidx.compose.runtime.CompositionLocalProvider(de.bauchgefuehl.app.ui.LocalCollapsibleCards provides true) {
+                    de.bauchgefuehl.app.ui.SettingsScreen(repo, prefs) { de.bauchgefuehl.app.logic.Analysis(entries, days, p) } }
+            }
+        } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/15a-favoriten-leer.png")
+        rule.onNodeWithText("Lebensmittel, Gericht oder Marke").performTextInput("hafer")
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/15b-favoriten-suche.png")
+        screen.value = 1; rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/15c-einstellungen.png")
+        rule.onNodeWithText("Favoriten (4)").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Meine Gerichte & Lebensmittel").performScrollTo(); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/15d-einstellungen-favoriten.png")
+        runBlocking { repo.saveProfile(p.copy(favs = emptyList())) }
     }
 
     @Test fun glossary() {

@@ -177,7 +177,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
                 }) { edit = it }
                 1 -> StatsScreen(analysis, prefs, { q -> scope.launch { repo.saveProfile(profile.copy(questions = q)) } }) { edit = Edit.R }
                 2 -> ProfileScreen(profile, dishes, { id -> scope.launch { repo.delete(id) } }, entries.filterIsInstance<de.bauchgefuehl.app.data.Med>()) { p -> scope.launch { repo.saveProfile(p); Toast.makeText(ctx, "Profil gespeichert", Toast.LENGTH_SHORT).show() } }
-                else -> SettingsScreen(repo, prefs, dishes, onEditDish = { edit = Edit.G(it) }) { analysis }
+                else -> androidx.compose.runtime.CompositionLocalProvider(de.bauchgefuehl.app.ui.LocalCollapsibleCards provides true) { SettingsScreen(repo, prefs, dishes, onEditDish = { edit = Edit.G(it) }) { analysis } }
             }
         }
     }

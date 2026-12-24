@@ -129,6 +129,8 @@ data class Profile(
     val mealMeds: List<MealMed> = emptyList(),
     /** Eigene Fragen fürs Arztgespräch (optional, erscheinen im Arztbericht). */
     val questions: List<DocQuestion> = emptyList(),
+    /** Favoriten der Lebensmittelsuche (Herz). */
+    val favs: List<Fav> = emptyList(),
 ) {
     /** Medikamente zur Mahlzeit, die eine Menge vorschlagen. */
     val dosedMeds get() = mealMeds.filter { it.recommends }
@@ -213,7 +215,7 @@ object Codec {
         Reintro.fromJson(o.optJSONArray("reintro")),
         // Ab 0.22: Medikamente zur Mahlzeit; ältere Profile haben nur das Enzym
         o.optJSONArray("mealMeds")?.let { MealMeds.fromJson(it) } ?: listOfNotNull(MealMeds.fromLegacy(o.s("enzName"), o.lOrNull("enzUnits"), o.iOrNull("enzPerG"))),
-        Questions.fromJson(o.optJSONArray("questions")))
+        Questions.fromJson(o.optJSONArray("questions")), Favorites.fromJson(o.optJSONArray("favs")))
 
     fun profileJson(p: Profile): JSONObject = JSONObject().apply {
         put("id", "profile"); put("type", "profile"); put("ts", System.currentTimeMillis())
@@ -227,5 +229,6 @@ object Codec {
         if (p.reintro.isNotEmpty()) put("reintro", Reintro.toJson(p.reintro))
         put("mealMeds", MealMeds.toJson(p.mealMeds))
         if (p.questions.isNotEmpty()) put("questions", Questions.toJson(p.questions))
+        if (p.favs.isNotEmpty()) put("favs", Favorites.toJson(p.favs))
     }
 }
