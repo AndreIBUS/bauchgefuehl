@@ -62,6 +62,14 @@ jobs:
             node tools/anleitung-pdf.js "Bauchgefuehl-Anleitung-$APP_VERSION.pdf" "$APP_VERSION" \
             || cp docs/Bauchgefuehl-Anleitung.pdf "Bauchgefuehl-Anleitung-$APP_VERSION.pdf"
 
+      - name: Was ist neu (docs/neu.md)
+        if: steps.v.outputs.skip != 'true'
+        id: notes
+        run: |
+          awk -v v="$APP_VERSION" '/^## /{p=($2==v);next} p' docs/neu.md | sed '/^[[:space:]]*$/d' > notes.md || true
+          if [ -s notes.md ]; then echo "auto=false" >> "$GITHUB_OUTPUT"; else echo "auto=true" >> "$GITHUB_OUTPUT"; fi
+          cat notes.md
+
       - name: GitHub-Release
         if: steps.v.outputs.skip != 'true'
         uses: softprops/action-gh-release@v2
@@ -72,4 +80,5 @@ jobs:
           files: |
             Bauchgefuehl-${{ env.APP_VERSION }}.apk
             Bauchgefuehl-Anleitung-${{ env.APP_VERSION }}.pdf
-          generate_release_notes: true
+          body_path: notes.md
+          generate_release_notes: ${{ steps.notes.outputs.auto == 'true' }}

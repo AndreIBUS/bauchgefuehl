@@ -10,7 +10,7 @@ Jede Änderung, die Bedienung oder Funktionen betrifft, aktualisiert im selben C
 Der Release-Workflow erzeugt die PDF zusätzlich aus der HTML und hängt sie als `Bauchgefuehl-Anleitung-<Version>.pdf` an jedes Release.
 
 ## Release
-- Version in `app/build.gradle.kts` erhöhen (`?: "x.y.z"`), auf `main` pushen. `.github/workflows/release.yml` testet, baut, signiert und veröffentlicht `v<Version>` mit APK und Anleitung.
+- Version in `app/build.gradle.kts` erhöhen (`?: "x.y.z"`) und in `docs/neu.md` einen Abschnitt `## x.y.z` mit 1–3 kurzen Stichpunkten für Nutzer ergänzen (wird Release-Text und erscheint im Update-Hinweis der App), auf `main` pushen. `.github/workflows/release.yml` testet, baut, signiert und veröffentlicht `v<Version>` mit APK und Anleitung.
 - Vorher `./gradlew testDebugUnitTest` laufen lassen.
 
 ## Nie committen

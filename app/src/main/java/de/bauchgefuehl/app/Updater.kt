@@ -17,6 +17,12 @@ import java.net.URL
 object Updater {
     data class Release(val version: String, val notes: String, val apkUrl: String, val size: Long)
 
+    /** Kurze Stichpunkte aus dem Release-Text; Überschriften, Links und GitHub-Zusätze fallen weg. */
+    fun news(body: String): List<String> = body.lines().map { it.trim() }
+        .filter { it.isNotBlank() && !it.startsWith("#") && !it.startsWith("<!--") && "Full Changelog" !in it && "http" !in it }
+        .map { it.removePrefix("- ").removePrefix("* ").removePrefix("• ").replace("**", "").trim() }
+        .filter { it.isNotBlank() }.take(4)
+
     val repo: String get() = BuildConfig.UPDATE_REPO
     val enabled get() = repo.isNotBlank()
 

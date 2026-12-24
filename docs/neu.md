@@ -1,0 +1,16 @@
+# Was ist neu
+
+Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Workflow
+übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
+im Update-Hinweis unter „Neu:“.
+
+## 0.27.1
+- Update-Hinweis zeigt kurz, was neu ist
+- Changelog-Link unter Einstellungen → App-Version
+
+## 0.27.0
+- Stuhlgang: „Form ändert sich“, z. B. erst Bristol 3, dann 6 – mit Auswertung
+
+## 0.26.0
+- Favoriten ♥ bei Lebensmitteln, passend zur Mahlzeit sortiert
+- Einstellungen sind eingeklappt, Antippen öffnet einen Punkt
