@@ -954,7 +954,7 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
         Label("Auffälligkeiten")
         ChipsMulti(K.SFLAGS.filterKeys { it != "ohne" && it !in K.SFLAGS_MORE && (!empty || it in setOf("krampf", "schleim", "blut", "winde", "windegeruch")) }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
         if (!empty) {
-            Section("Mehr Angaben (freiwillig)", more) { more = it }
+            Section("Optionale Angaben", more) { more = it }
             if (more) {
                 Muted("Farbe, Menge, Pressen und Unverdautes – nur, wenn du magst. Fließt in Warnzeichen und Arztbericht ein.")
                 Label("Farbe")

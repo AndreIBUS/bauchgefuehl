@@ -218,7 +218,7 @@ object K {
     val SFLAGS = linkedMapOf("ohne" to "Ohne Erfolg", "blut" to "Blut", "schleim" to "Schleim", "unvollst" to "Unvollständig entleert", "fettig" to "Fettig/schwimmt", "krampf" to "Krämpfe",
         "winde" to "Davor vermehrt Winde", "windegeruch" to "Winde riechen streng",
         "pressen" to "Starkes Pressen", "unverdaut" to "Unverdautes sichtbar")
-    /** Merkmale, die nur unter „Mehr Angaben“ stehen. */
+    /** Merkmale, die nur unter „Optionale Angaben“ stehen. */
     val SFLAGS_MORE = setOf("pressen", "unverdaut")
     val COLOR = linkedMapOf("braun" to "braun", "hell" to "hell/lehmfarben", "gelb" to "gelblich", "gruen" to "grünlich", "schwarz" to "schwarz/teerartig", "rot" to "rötlich")
     val AMOUNT = linkedMapOf(1 to "wenig", 2 to "normal", 3 to "viel")

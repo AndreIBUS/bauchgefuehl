@@ -328,6 +328,7 @@ class ScreenshotTest {
         val st = de.bauchgefuehl.app.data.Stool(ts = System.currentTimeMillis(), bristol = 6, urgency = 5, pain = 2, bloating = 4, flags = listOf("fettig", "unverdaut"), odor = 3, color = "gelb", amount = 3)
         rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.StoolEditor(st, repo) {} } }
         rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/16c-stuhl-oben.png")
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Unverdautes sichtbar")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/16c-stuhl-mehr.png")
     }

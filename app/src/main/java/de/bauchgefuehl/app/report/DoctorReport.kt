@@ -209,7 +209,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         if (a.stools.isNotEmpty()) facts += "Starker Drang (≥ 7/10): $urgent von ${a.stools.size} (${pct(urgent.toDouble() / a.stools.size)})"
         a.stools.map { it.bloating }.takeIf { it.isNotEmpty() }?.average()?.let { facts += "Blähungen im Schnitt ${it.de()}/10" }
         a.odor?.let { facts += it.text() }
-        a.moreText()?.let { facts += "Mehr Angaben: $it" }
+        a.moreText()?.let { facts += "Optionale Angaben: $it" }
         a.windBefore?.let { (b, o) -> facts += "Vorher vermehrt Winde: bei ${pct(b.r)} der auffälligen, ${pct(o.r)} der übrigen Stuhlgänge" }
         val night = a.stools.count { java.time.Instant.ofEpochMilli(it.ts).atZone(java.time.ZoneId.systemDefault()).hour < 5 }
         if (night > 0) facts += "Nachts (0–5 Uhr): $night-mal"

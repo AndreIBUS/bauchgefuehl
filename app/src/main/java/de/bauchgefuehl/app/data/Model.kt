@@ -69,7 +69,7 @@ data class Stool(
     val bristolEnd: Int? = null,
     /** Geruch: 1 wie üblich, 2 deutlich unangenehm, 3 sehr stark/faulig; null = nicht angegeben. */
     val odor: Int? = null,
-    /** Mehr Angaben (freiwillig): Farbe (Schlüssel aus K.COLOR) und Menge (1 wenig, 2 normal, 3 viel). */
+    /** Optionale Angaben: Farbe (Schlüssel aus K.COLOR) und Menge (1 wenig, 2 normal, 3 viel). */
     val color: String? = null,
     val amount: Int? = null,
 ) : Entry() {

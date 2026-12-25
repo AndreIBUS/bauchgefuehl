@@ -4,8 +4,11 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.31.1
+- „Mehr Angaben“ heißt jetzt „Optionale Angaben“
+
 ## 0.31.0
-- Stuhlgang: „Mehr Angaben“ (freiwillig) – Farbe, Menge, starkes Pressen, Unverdautes
+- Stuhlgang: „Optionale Angaben“ – Farbe, Menge, starkes Pressen, Unverdautes
 - Warnhinweis bei schwarzem, rötlichem oder hellem Stuhl; Hinweis bei Zeichen schlechter Fettverdauung
 
 ## 0.30.0

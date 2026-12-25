@@ -160,7 +160,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     val enzymeSigns: Int? by lazy {
         stools.count { s -> listOf("fettig" in s.flags, s.odor == 3, s.amount == 3, s.color == "gelb", "unverdaut" in s.flags).count { it } >= 2 }.takeIf { it > 0 }
     }
-    /** Mehr Angaben als Satz fürs Arztgespräch, null wenn nichts angegeben. */
+    /** Optionale Angaben als Satz fürs Arztgespräch, null wenn nichts angegeben. */
     fun moreText(): String? {
         val parts = mutableListOf<String>()
         stools.mapNotNull { it.color }.takeIf { it.isNotEmpty() }?.let { l -> parts += "Farbe: " + l.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.joinToString(", ") { "${K.COLOR[it.key]} ${it.value}×" } }
