@@ -261,7 +261,10 @@ class ScreenshotTest {
         val bl = listOf(Belief("Zwiebeln und Knoblauch machen meinen Bauch unruhig", "tag", "fruktan"), Belief("Zu wenig Schlaf bekommt mir nicht", "sleep"),
             Belief("Kaffee am Morgen treibt", "food", "Kaffee"), Belief("Vor langen Fahrten esse ich lieber keine Zwiebeln"))
         val p = runBlocking { repo.profile.first() }.copy(beliefs = bl)
-        val an = de.bauchgefuehl.app.logic.Analysis(entries, days, p)
+        // nach Zwiebel-Mahlzeiten öfter Kreislauf / kalter Schweiß
+        val extra = entries.filterIsInstance<Meal>().filter { "fruktan" in it.tags }.mapIndexedNotNull { i, m -> if (i % 4 == 3) null else
+            Mood(ts = m.ts + 2 * 3_600_000L, stress = 4, mood = 5, sleepQ = null, flags = listOf("kreislauf", "kaltschweiss")) }
+        val an = de.bauchgefuehl.app.logic.Analysis(entries + extra, days, p)
         rule.setContent { BauchTheme("light") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             de.bauchgefuehl.app.ui.BeliefSection(bl, an) {} } } }
         rule.waitForIdle()

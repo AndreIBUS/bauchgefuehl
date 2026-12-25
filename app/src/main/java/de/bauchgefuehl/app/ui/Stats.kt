@@ -103,7 +103,7 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
         if (a.mind.body.isNotEmpty()) item {
             SectionCard("Körperliche Beschwerden") {
                 Muted("Aus dem Befinden. Anteil auffälliger Stuhlgänge am selben Tag; der Strich zeigt den Wert an Tagen ohne diese Beschwerde.")
-                a.mind.body.forEach { b -> BarRow(b.label, "${b.n}× eingetragen", b.bad.r ?: 0.0, b.base.r, (b.bad.r ?: 0.0) - (b.base.r ?: 0.0) >= 0.15, pct(b.bad.r)) }
+                a.mind.body.forEach { b -> BarRow(b.label, "${b.n}× eingetragen" + (b.context.takeIf { it.isNotEmpty() }?.let { "\n$it" } ?: ""), b.bad.r ?: 0.0, b.base.r, (b.bad.r ?: 0.0) - (b.base.r ?: 0.0) >= 0.15, pct(b.bad.r)) }
             }
         }
         if (a.cycle.hasData) item { CycleStatsCard(a) }

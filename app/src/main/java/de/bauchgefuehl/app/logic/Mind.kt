@@ -197,7 +197,12 @@ class Mind(private val a: Analysis, private val today: LocalDate = LocalDate.now
     // ---------- Text für Bericht/KI ----------
     // ---------- Körperliche Beschwerden ----------
     /** [bad] = auffällige Stuhlgänge am selben Tag; [base] = an Tagen mit Befinden ohne diese Beschwerde. */
-    data class Body(val key: String, val label: String, val n: Int, val bad: Rate, val base: Rate, val withBadStool: Int)
+    data class Body(val key: String, val label: String, val n: Int, val bad: Rate, val base: Rate, val withBadStool: Int,
+                    /** davon bis 3 Std. nach dem Essen bzw. bis 1 Std. nach einem Stuhlgang; [stress] mit Stress ab 7 */
+                    val afterMeal: Int = 0, val afterStool: Int = 0, val stress: Int = 0) {
+        val context: String get() = listOfNotNull("${afterMeal}× nach dem Essen".takeIf { afterMeal > 0 }, "${afterStool}× nach Stuhlgang".takeIf { afterStool > 0 },
+            "${stress}× bei viel Stress".takeIf { stress > 0 }).joinToString(", ")
+    }
     val body: List<Body> by lazy {
         val stoolsByDay = all.filter { !it.empty }.groupBy { it.ts.localDate() }
         K.BODY.mapNotNull { (k, label) ->
@@ -206,14 +211,16 @@ class Mind(private val a: Analysis, private val today: LocalDate = LocalDate.now
             val days = with.map { it.ts.localDate() }.toSet()
             val other = moods.map { it.ts.localDate() }.toSet() - days
             fun rate(ds: Set<LocalDate>) = ds.flatMap { stoolsByDay[it].orEmpty() }.let { Rate(it.size, it.count { s -> s.bad }) }
-            Body(k, label, with.size, rate(days), rate(other), days.count { d -> stoolsByDay[d].orEmpty().any { it.bad } })
+            val mealTs = a.meals.map { it.ts }; val stoolTs = all.map { it.ts }
+            Body(k, label, with.size, rate(days), rate(other), days.count { d -> stoolsByDay[d].orEmpty().any { it.bad } },
+                with.count { m -> mealTs.any { m.ts - it in 0..3 * H } }, with.count { m -> stoolTs.any { m.ts - it in 0..H } }, with.count { it.stress >= 7 })
         }.sortedByDescending { it.n }
     }
 
     fun report(): String {
         if (!hasData && body.isEmpty()) return ""
         val sb = StringBuilder("Befinden und Sorgen (vertieft):\n")
-        if (body.isNotEmpty()) sb.appendLine("  Körperliche Beschwerden: " + body.joinToString("; ") { b -> "${b.label} ${b.n}-mal" +
+        if (body.isNotEmpty()) sb.appendLine("  Körperliche Beschwerden: " + body.joinToString("; ") { b -> "${b.label} ${b.n}-mal" + (b.context.takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: "") +
             (b.bad.r?.let { r -> ", am selben Tag auffälliger Stuhl ${pct(r)}" + (b.base.r?.let { o -> " (sonst ${pct(o)})" } ?: "") } ?: "") })
         if (!hasData) return sb.toString()
         moods.map { it.mood }.average().let { m -> sb.appendLine("  Stimmung im Schnitt ${m.de()}/10, Stress ${moods.map { it.stress }.average().de()}/10" +

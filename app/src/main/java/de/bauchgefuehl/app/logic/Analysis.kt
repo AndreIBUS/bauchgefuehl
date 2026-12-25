@@ -106,21 +106,33 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
      * Abgleich einer eigenen Erfahrung mit den Einträgen: auffällige Stuhlgänge danach, mit gegenüber ohne.
      * [events] = Anzahl Mahlzeiten bzw. Tage mit dem Merkmal; [verdict] fasst in einem Satz zusammen.
      */
-    data class BeliefCheck(val events: Int, val unit: String, val with: Rate, val without: Rate, val verdict: String, val level: Int)
+    data class BeliefCheck(val events: Int, val unit: String, val with: Rate, val without: Rate, val verdict: String, val level: Int,
+                           val bodyWith: Rate? = null, val bodyWithout: Rate? = null)
+
+    /** Befinden-Einträge mit körperlichen Beschwerden (Kreislauf, kalter Schweiß …). */
+    private val bodyMoods by lazy { moods.filter { m -> m.flags.any { it in K.BODY } }.map { it.ts } }
+    /** Anteil der Ereignisse, nach denen im Fenster körperliche Beschwerden eingetragen wurden. */
+    private fun bodyRate(ts: List<Long>, a: Long, b: Long) = Rate(ts.size, ts.count { t -> bodyMoods.any { it in (t + a)..(t + b) } })
 
     fun check(b: Belief): BeliefCheck? {
-        fun result(n: Int, unit: String, w: Rate, wo: Rate): BeliefCheck {
+        fun result(n: Int, unit: String, w: Rate, wo: Rate, bw: Rate, bwo: Rate): BeliefCheck {
             val d = (w.r ?: 0.0) - (wo.r ?: 0.0)
-            return when {
-                n < 3 || w.n < 2 -> BeliefCheck(n, unit, w, wo, "Noch zu wenig Einträge ($n $unit) – weiter beobachten.", 0)
-                d >= 0.15 -> BeliefCheck(n, unit, w, wo, "Die Einträge stützen das: danach ${pct(w.r)} auffällige Stuhlgänge, sonst ${pct(wo.r)} ($n $unit).", 2)
-                d <= -0.05 -> BeliefCheck(n, unit, w, wo, "Die Einträge zeigen eher das Gegenteil: danach ${pct(w.r)} auffällig, sonst ${pct(wo.r)} ($n $unit).", -1)
-                else -> BeliefCheck(n, unit, w, wo, "Bisher kein deutlicher Unterschied: danach ${pct(w.r)} auffällig, sonst ${pct(wo.r)} ($n $unit).", 1)
+            val hasBody = bodyMoods.isNotEmpty() && bw.n > 0
+            val db = if (hasBody) (bw.r ?: 0.0) - (bwo.r ?: 0.0) else 0.0
+            val detail = "Auffällige Stuhlgänge danach ${pct(w.r)}, sonst ${pct(wo.r)}" +
+                (if (hasBody) "; körperliche Beschwerden danach ${pct(bw.r)}, sonst ${pct(bwo.r)}" else "") + " ($n $unit)."
+            val (txt, lvl) = when {
+                n < 3 || (w.n < 2 && !hasBody) -> "Noch zu wenig Einträge ($n $unit) – weiter beobachten." to 0
+                d >= 0.15 || db >= 0.15 -> "Die Einträge stützen das" + when { d >= 0.15 && db >= 0.15 -> ""; d >= 0.15 -> " beim Stuhlgang"; else -> " bei den körperlichen Beschwerden" } + ". $detail" to 2
+                d <= -0.05 && db <= 0.0 -> "Die Einträge zeigen eher das Gegenteil. $detail" to -1
+                else -> "Bisher kein deutlicher Unterschied. $detail" to 1
             }
+            return BeliefCheck(n, unit, w, wo, txt, lvl, bw.takeIf { hasBody }, bwo.takeIf { hasBody })
         }
         fun mealCheck(f: (Meal) -> Boolean): BeliefCheck {
             val w = healthyMeals.filter(f); val wo = healthyMeals.filterNot(f)
-            return result(w.size, "Mahlzeiten", rate(w.map { winHealthy(it.ts, 2 * H, 24 * H) }), rate(wo.map { winHealthy(it.ts, 2 * H, 24 * H) }))
+            return result(w.size, "Mahlzeiten", rate(w.map { winHealthy(it.ts, 2 * H, 24 * H) }), rate(wo.map { winHealthy(it.ts, 2 * H, 24 * H) }),
+                bodyRate(w.map { it.ts }, 0, 6 * H), bodyRate(wo.map { it.ts }, 0, 6 * H))
         }
         return when (b.kind) {
             "food" -> {
@@ -132,11 +144,13 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
                 val badSleep = (dayValues.filter { (it.value.first ?: 99.0) < 6 }.keys + moods.filter { (it.sleepQ ?: 10) <= 4 }.map { it.ts.localDate() }).toSet() - sickDays
                 val known = (dayValues.filter { it.value.first != null }.keys + moods.filter { it.sleepQ != null }.map { it.ts.localDate() }).toSet() - sickDays
                 val good = known - badSleep
-                result(badSleep.size, "Tage", rate(badSleep.map { win(it.startMs(), 0, 24 * H) }), rate(good.map { win(it.startMs(), 0, 24 * H) }))
+                result(badSleep.size, "Tage", rate(badSleep.map { win(it.startMs(), 0, 24 * H) }), rate(good.map { win(it.startMs(), 0, 24 * H) }),
+                    bodyRate(badSleep.map { it.startMs() }, 0, 24 * H - 1), bodyRate(good.map { it.startMs() }, 0, 24 * H - 1))
             }
             "stress" -> {
                 val hi = moods.filter { it.stress >= 7 && it.ts.localDate() !in sickDays }; val lo = moods.filter { it.stress < 7 && it.ts.localDate() !in sickDays }
-                result(hi.size, "Einträge", rate(hi.map { win(it.ts, 0, 24 * H) }), rate(lo.map { win(it.ts, 0, 24 * H) }))
+                result(hi.size, "Einträge", rate(hi.map { win(it.ts, 0, 24 * H) }), rate(lo.map { win(it.ts, 0, 24 * H) }),
+                    bodyRate(hi.map { it.ts }, 0, 24 * H), bodyRate(lo.map { it.ts }, 0, 24 * H))
             }
             else -> null
         }
