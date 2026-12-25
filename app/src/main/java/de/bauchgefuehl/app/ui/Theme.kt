@@ -5,6 +5,35 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import de.bauchgefuehl.app.R
+
+/** Nunito: rund und freundlich, fest in der App (kein Laden aus dem Netz). */
+val Nunito = FontFamily(
+    Font(R.font.nunito_regular, FontWeight.Normal), Font(R.font.nunito_semibold, FontWeight.Medium),
+    Font(R.font.nunito_semibold, FontWeight.SemiBold), Font(R.font.nunito_bold, FontWeight.Bold), Font(R.font.nunito_extrabold, FontWeight.ExtraBold),
+)
+
+/** Einheitliche Abstände (dp) für die ganze App. */
+object Space { val xs = 4.dp; val s = 8.dp; val m = 12.dp; val l = 16.dp; val xl = 20.dp; val xxl = 28.dp }
+
+private val base = Typography()
+private fun TextStyle.n(w: FontWeight? = null) = copy(fontFamily = Nunito, fontWeight = w ?: fontWeight)
+val BauchType = Typography(
+    displayLarge = base.displayLarge.n(FontWeight.ExtraBold), displayMedium = base.displayMedium.n(FontWeight.ExtraBold), displaySmall = base.displaySmall.n(FontWeight.ExtraBold),
+    headlineLarge = base.headlineLarge.n(FontWeight.ExtraBold), headlineMedium = base.headlineMedium.n(FontWeight.ExtraBold), headlineSmall = base.headlineSmall.n(FontWeight.Bold),
+    titleLarge = base.titleLarge.n(FontWeight.ExtraBold).copy(fontSize = 22.sp), titleMedium = base.titleMedium.n(FontWeight.Bold).copy(fontSize = 18.sp, lineHeight = 24.sp),
+    titleSmall = base.titleSmall.n(FontWeight.Bold).copy(fontSize = 15.sp),
+    bodyLarge = base.bodyLarge.n().copy(fontSize = 16.sp, lineHeight = 23.sp), bodyMedium = base.bodyMedium.n().copy(fontSize = 15.sp, lineHeight = 21.sp), bodySmall = base.bodySmall.n(),
+    labelLarge = base.labelLarge.n(FontWeight.Bold).copy(fontSize = 15.sp), labelMedium = base.labelMedium.n(FontWeight.SemiBold), labelSmall = base.labelSmall.n(FontWeight.SemiBold),
+)
+val BauchShapes = Shapes(extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp))
 
 val Plum = Color(0xFF3D1F38)
 val PlumNight = Color(0xFF2B1428)
@@ -30,14 +59,17 @@ fun BauchTheme(mode: String, content: @Composable () -> Unit) {
     ) else lightColorScheme(
         primary = Apricot, onPrimary = Color(0xFF2A1406), primaryContainer = Color(0xFFFDE3CF), onPrimaryContainer = Color(0xFF7A3309),
         secondary = Sage, onSecondary = Color.White, secondaryContainer = Color(0xFFDDEBDD), onSecondaryContainer = Color(0xFF1C3A20),
-        background = Color(0xFFFBF7F2), onBackground = Color(0xFF2A1D26), surface = Color(0xFFFBF7F2), onSurface = Color(0xFF2A1D26),
-        surfaceContainer = Color.White, surfaceContainerLow = Color(0xFFFFFDFB), surfaceContainerHigh = Color(0xFFF4ECE4),
+        background = Color(0xFFF6EFE7), onBackground = Color(0xFF2A1D26), surface = Color(0xFFF6EFE7), onSurface = Color(0xFF2A1D26),
+        surfaceContainer = Color.White, surfaceContainerLow = Color(0xFFFFFDFB), surfaceContainerHigh = Color(0xFFF0E7DE),
         surfaceVariant = Color(0xFFF4ECE4), onSurfaceVariant = Color(0xFF6F5D68), outline = Color(0xFFCDBFB5), outlineVariant = Color(0xFFEADFD6),
         error = Color(0xFFB3402A),
     )
     val extra = if (dark) Extra(PlumNight, Color(0xFF2C222A), SageLight, Color(0xFFFF8A70), Color(0xFFB5A5AE), Color(0xFF3A2D36))
     else Extra(Plum, Color(0xFFF4ECE4), Sage, Color(0xFFB3402A), Color(0xFF6F5D68), Color(0xFFEADFD6))
     androidx.compose.runtime.CompositionLocalProvider(LocalExtra provides extra) {
-        MaterialTheme(colorScheme = cs, content = content)
+        MaterialTheme(colorScheme = cs, typography = BauchType, shapes = BauchShapes) {
+            // Standardschrift auch für Text ohne eigenen Stil
+            androidx.compose.runtime.CompositionLocalProvider(LocalTextStyle provides BauchType.bodyLarge, content = content)
+        }
     }
 }

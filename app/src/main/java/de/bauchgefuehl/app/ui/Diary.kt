@@ -477,10 +477,11 @@ private fun CycleCard(entries: List<Entry>, worse: Boolean, onStart: () -> Unit,
                     fontSize = 14.sp, lineHeight = 20.sp, color = if (worse) LocalExtra.current.warn else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 4.dp))
             }
         }
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.Center) {
             if (c.ongoing && last != null && last.end == null) Button(onClick = { onEnd(last) }) { Text("Periode beendet") }
             else Button(onClick = onStart) { Text("Periode beginnt heute") }
-            TextButton(onClick = { onEdit(Edit.P(null)) }) { Text("Anderer Tag …") }
+            TextButton(onClick = { onEdit(Edit.P(null)) }) { Text("Anderer Tag") }
         }
     }
 }

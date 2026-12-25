@@ -49,7 +49,7 @@ fun Header(title: String, sub: String? = null, trailing: @Composable RowScope.()
             Modifier.align(Alignment.CenterEnd).size(60.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 56.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color(0xFFFBEEE4), fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
+                Text(title, color = Color(0xFFFBEEE4), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 28.sp, maxLines = 2)
                 if (sub != null) Text(sub, color = Color(0xFFE7CFC3), fontSize = 14.sp)
             }
             trailing()
@@ -65,25 +65,25 @@ fun SectionCard(title: String? = null, modifier: Modifier = Modifier, collapsibl
                 content: @Composable ColumnScope.() -> Unit) {
     val fold = collapsible && title != null
     var open by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(startOpen) }
-    Card(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (fold) 5.dp else 8.dp), shape = RoundedCornerShape(18.dp),
+    Card(modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = if (fold) 5.dp else Space.s), shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = androidx.compose.foundation.BorderStroke(1.dp, LocalExtra.current.line)) {
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)) {
         if (fold) {
             Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title!!, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(title!!, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Icon(if (open) androidx.compose.material.icons.Icons.Default.KeyboardArrowUp else androidx.compose.material.icons.Icons.Default.KeyboardArrowDown,
                     if (open) "Zuklappen" else "Aufklappen")
             }
             if (open) Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) { content() }
-        } else Column(Modifier.padding(18.dp)) {
-            if (title != null) Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
+        } else Column(Modifier.padding(Space.xl)) {
+            if (title != null) Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = Space.m))
             content()
         }
     }
 }
 
 @Composable
-fun Label(t: String) = Text(t, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+fun Label(t: String) = Text(t, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = Space.l, bottom = Space.s))
 
 @Composable
 fun Muted(t: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
@@ -92,23 +92,29 @@ fun Muted(t: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALU
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ChipsMulti(options: Map<String, String>, selected: Set<String>, onToggle: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEach { (k, v) -> FilterChip(selected = k in selected, onClick = { onToggle(k) }, label = { Text(v) }) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        options.forEach { (k, v) -> FilterChip(selected = k in selected, onClick = { onToggle(k) }, label = { Text(v) }, shape = RoundedCornerShape(12.dp), colors = chipColors()) }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ChipsSingle(options: List<String>, selected: String, onSelect: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(o) }) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(o) }, shape = RoundedCornerShape(12.dp), colors = chipColors()) }
     }
 }
+
+/** Gewählte Chips in Apricot-Ton statt Grau-Grün: klarer erkennbar. */
+@Composable
+fun chipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer)
 
 @Composable
 fun LabeledSlider(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit, left: String? = null, right: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
-        Text(label, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         Text("$value", fontWeight = FontWeight.Bold, fontSize = 18.sp)
     }
     Slider(value = value.toFloat(), onValueChange = { onChange(it.toInt()) }, valueRange = range.first.toFloat()..range.last.toFloat(), steps = range.last - range.first - 1)
@@ -151,21 +157,21 @@ fun EditorScaffold(title: String, onClose: () -> Unit, onDelete: (() -> Unit)?, 
         topBar = {
             Row(Modifier.fillMaxWidth().background(LocalExtra.current.header).statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Schließen", tint = Color(0xFFFBEEE4)) }
-                Text(title, color = Color(0xFFFBEEE4), fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(title, color = Color(0xFFFBEEE4), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 if (onDelete != null) IconButton(onClick = { confirm = true }) { Icon(Icons.Default.Delete, "Löschen", tint = Color(0xFFFBEEE4)) }
             }
         },
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f).height(50.dp)) { Text("Abbrechen") }
-                    Button(onClick = onSave, modifier = Modifier.weight(1f).height(50.dp)) { Text("Speichern", fontWeight = FontWeight.Bold) }
+                    OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f).height(54.dp)) { Text("Abbrechen") }
+                    Button(onClick = onSave, modifier = Modifier.weight(1f).height(54.dp)) { Text("Speichern", fontWeight = FontWeight.ExtraBold) }
                 }
             }
         },
         contentWindowInsets = WindowInsets(0),
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), content = content)
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.xl, vertical = Space.l), content = content)
     }
     if (confirm && onDelete != null) AlertDialog(onDismissRequest = { confirm = false },
         confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text("Löschen") } },

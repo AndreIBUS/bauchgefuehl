@@ -138,7 +138,8 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
         bottomBar = {
             NavigationBar {
                 tabs.forEachIndexed { i, (label, icon) ->
-                    NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Icon(icon, null) }, label = { de.bauchgefuehl.app.ui.FitText(label, androidx.compose.material3.MaterialTheme.typography.labelMedium) })
+                    NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Icon(icon, null) },
+                        colors = androidx.compose.material3.NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer), label = { de.bauchgefuehl.app.ui.FitText(label, androidx.compose.material3.MaterialTheme.typography.labelMedium) })
                 }
             }
         },
