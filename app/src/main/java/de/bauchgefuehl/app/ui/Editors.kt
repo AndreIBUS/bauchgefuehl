@@ -74,9 +74,11 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     var favs by remember { mutableStateOf(profile.favs) }
     val favUse = remember(entries) { FavUse.counts(entries.filterIsInstance<Meal>()) }
     fun isFav(name: String) = Favorites.has(favs, name)
-    fun toggleFav(it: Item, t: List<String>, code: String = "") {
+    // Marke übernommener Produkte (Barcode, Online-Suche), damit Favoriten sie behalten
+    val brands = remember { mutableStateMapOf<String, String>() }
+    fun toggleFav(it: Item, t: List<String>, code: String = "", brand: String = brands[it.name].orEmpty()) {
         val added = !isFav(it.name)
-        favs = Favorites.toggle(favs, it, t, code)
+        favs = Favorites.toggle(favs, it, t, code, brand)
         val now = favs
         scope.launch { repo.saveProfile(repo.profileOnce().copy(favs = now)) }
         Toast.makeText(ctx, if (added) "♥ „${it.name}“ ist jetzt ein Favorit" else "„${it.name}“ aus den Favoriten entfernt", Toast.LENGTH_SHORT).show()
@@ -229,7 +231,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             p.onSuccess { prod ->
                 if (prod == null) { info = "Produkt $code nicht in Open Food Facts. Suche nach dem Namen oder fotografiere die Zutatenliste."; InputLog.add("Barcode $code: nicht in Open Food Facts") }
                 else {
-                    InputLog.product("Barcode", prod); addItem(prod.item(), prod.tags, "Vom Barcode übernommen")
+                    InputLog.product("Barcode", prod); if (prod.brand.isNotBlank()) brands[prod.name] = prod.brand; addItem(prod.item(), prod.tags, "Vom Barcode übernommen")
                     // Codes mit 2 am Anfang vergeben Läden selbst (z. B. Lidl, Aldi) – in der Datenbank steht oft ein ganz anderes Produkt
                     val own = code.startsWith("2") && (code.length == 8 || code.length == 13)
                     info = listOfNotNull(
@@ -405,7 +407,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             val myHits = remember(sq, dishes) { FoodSearch.rank(sq, dishes, { it.name }, { d -> d.items.joinToString(" ") { it.name } }).take(5) }
             val baseHits = remember(sq) { FoodSearch.rank(sq, FoodSearch.LOCAL, { it.name }, { Produce.aliases(it.name) }).take(6) }
             val words = remember(q, corrected) { FoodSearch.contentWords(corrected ?: q) }
-            val favHits = remember(sq, favs, meal) { FoodSearch.rank(sq, FavUse.sorted(favs, favUse, meal), { it.item.name }).take(6) }
+            val favHits = remember(sq, favs, meal) { FoodSearch.rank(sq, FavUse.sorted(favs, favUse, meal), { it.item.name }, { it.searchExtra }).take(6) }
             val shopSet = remember { Prefs.shopsFrom(ctx) }
             val favKeys = favHits.map { it.key }.toSet()
             fun shown(n: String) = Favorites.key(n) !in favKeys
@@ -413,8 +415,8 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             @Composable fun OnlineRow(p: OpenFoodFacts.Product) =
                 ResultRow(p.name, listOf(p.brand, p.store).filter { it.isNotBlank() }.distinct().joinToString(" · ").let { if (it.isBlank()) per100(p.item()) else "$it\n${per100(p.item())}" } +
                     (Fodmap.hint(p.name, p.tags)?.takeIf { Flags.fodmap.value }?.let { "\n$it" } ?: "") + (p.warning?.let { w -> "\n⚠ $w – Werte prüfen" } ?: ""),
-                    fav = isFav(p.name), onFav = { toggleFav(p.item(), p.tags, p.code) }) {
-                    InputLog.product("Online-Suche „$t“", p); addItem(p.item(), p.tags, "Aus der Online-Suche übernommen"); ean = p.code
+                    fav = isFav(p.name), onFav = { toggleFav(p.item(), p.tags, p.code, p.brand) }) {
+                    InputLog.product("Online-Suche „$t“", p); if (p.brand.isNotBlank()) brands[p.name] = p.brand; addItem(p.item(), p.tags, "Aus der Online-Suche übernommen"); ean = p.code
                 }
             Card(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 if (corrected != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp)) {
@@ -706,7 +708,7 @@ fun HeartButton(fav: Boolean, onClick: () -> Unit) = IconButton(onClick = onClic
 @Composable
 private fun FavRow(f: Fav, hint: String?, fav: Boolean, onFav: () -> Unit, onClick: () -> Unit) {
     val it = f.item
-    ResultRow(it.name, (Portions.describe(it.name, it.g)?.let { d -> "$d · " } ?: "") + "${it.g.roundToInt()} g · ${it.kcal.roundToInt()} kcal" +
+    ResultRow(it.name, (f.brand.takeIf { b -> b.isNotBlank() }?.let { b -> "$b · " } ?: "") + (Portions.describe(it.name, it.g)?.let { d -> "$d · " } ?: "") + "${it.g.roundToInt()} g · ${it.kcal.roundToInt()} kcal" +
         (it.fat?.let { x -> " · F ${x.g()} g" } ?: "") + (hint?.let { h -> "\n$h" } ?: ""), fav = fav, onFav = onFav, onClick = onClick)
 }
 

@@ -4,24 +4,26 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Favorit: Lebensmittel oder Getränk mit Nährwerten und Standardmenge ([item].g). */
-data class Fav(val item: Item, val tags: List<String> = emptyList(), val ean: String = "") {
+data class Fav(val item: Item, val tags: List<String> = emptyList(), val ean: String = "", val brand: String = "") {
     val key get() = Favorites.key(item.name)
+    /** Für die Suche: Marke, z. B. „Harry“ für „Toast“. */
+    val searchExtra get() = brand
 }
 
 object Favorites {
     fun key(name: String) = name.trim().lowercase()
     fun has(l: List<Fav>, name: String) = l.any { it.key == key(name) }
     /** Fügt hinzu oder entfernt (Herz antippen). */
-    fun toggle(l: List<Fav>, item: Item, tags: List<String>, ean: String = ""): List<Fav> =
-        if (has(l, item.name)) l.filter { it.key != key(item.name) } else l + Fav(item, tags, ean)
+    fun toggle(l: List<Fav>, item: Item, tags: List<String>, ean: String = "", brand: String = ""): List<Fav> =
+        if (has(l, item.name)) l.filter { it.key != key(item.name) } else l + Fav(item, tags, ean, brand.trim())
 
     fun toJson(l: List<Fav>) = JSONArray().apply {
-        l.forEach { put(JSONObject().put("item", Codec.itemJson(it.item)).put("tags", JSONArray(it.tags)).put("ean", it.ean)) }
+        l.forEach { put(JSONObject().put("item", Codec.itemJson(it.item)).put("tags", JSONArray(it.tags)).put("ean", it.ean).apply { if (it.brand.isNotBlank()) put("brand", it.brand) }) }
     }
     fun fromJson(a: JSONArray?): List<Fav> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { i ->
         a.optJSONObject(i)?.let { o ->
             o.optJSONObject("item")?.let { Codec.item(it) }?.takeIf { it.name.isNotBlank() }?.let { item ->
-                Fav(item, o.optJSONArray("tags")?.let { t -> (0 until t.length()).map { t.optString(it) } } ?: emptyList(), o.optString("ean"))
+                Fav(item, o.optJSONArray("tags")?.let { t -> (0 until t.length()).map { t.optString(it) } } ?: emptyList(), o.optString("ean"), o.optString("brand"))
             }
         }
     }

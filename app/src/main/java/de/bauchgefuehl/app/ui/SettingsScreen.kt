@@ -507,7 +507,7 @@ private fun FavoritesSection(profile: de.bauchgefuehl.app.data.Profile, entries:
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                 Column(Modifier.weight(1f).clickable { edit = f }) {
                     Text("♥ " + f.item.name, fontWeight = FontWeight.SemiBold)
-                    Muted("${f.item.g.toInt()} g · ${f.item.kcal.toInt()} kcal" + (de.bauchgefuehl.app.data.FavUse.hint(use, f)?.let { " · $it" } ?: ""), maxLines = 2)
+                    Muted((f.brand.takeIf { it.isNotBlank() }?.let { "$it · " } ?: "") + "${f.item.g.toInt()} g · ${f.item.kcal.toInt()} kcal" + (de.bauchgefuehl.app.data.FavUse.hint(use, f)?.let { " · $it" } ?: ""), maxLines = 2)
                 }
                 TextButton(onClick = { onChange(favs.filter { it.key != f.key }) }) { Text("Entfernen") }
             }
@@ -516,16 +516,18 @@ private fun FavoritesSection(profile: de.bauchgefuehl.app.data.Profile, entries:
     edit?.let { f ->
         var name by remember(f) { mutableStateOf(f.item.name) }
         var g by remember(f) { mutableStateOf(f.item.g.toInt().toString()) }
+        var brand by remember(f) { mutableStateOf(f.brand) }
         AlertDialog(onDismissRequest = { edit = null }, title = { Text("Favorit bearbeiten") },
             text = { Column {
                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(brand, { brand = it }, label = { Text("Marke (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                 OutlinedTextField(g, { g = it.filter { c -> c.isDigit() || c == ',' } }, label = { Text("Standardmenge (g bzw. ml)") }, singleLine = true,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number), modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             } },
             confirmButton = { TextButton(onClick = {
                 val n = name.trim().ifBlank { f.item.name }
                 val grams = g.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 } ?: f.item.g
-                onChange(favs.map { if (it.key == f.key) it.copy(item = it.item.copy(name = n, g = grams)) else it }); edit = null
+                onChange(favs.map { if (it.key == f.key) it.copy(item = it.item.copy(name = n, g = grams), brand = brand.trim()) else it }); edit = null
             }) { Text("Speichern") } },
             dismissButton = { TextButton(onClick = { edit = null }) { Text("Abbrechen") } })
     }
