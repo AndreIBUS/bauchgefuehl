@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.29.5
+- Auswertung: Vorboten (z. B. Schwitzen kurz vor auffälligem Stuhlgang) in einem eigenen Kasten hervorgehoben
+
 ## 0.29.4
 - Arztbericht: Vorboten (z. B. Schwitzen kurz vor auffälligem Stuhlgang) stehen hervorgehoben in den Kernaussagen und beim Befinden
 

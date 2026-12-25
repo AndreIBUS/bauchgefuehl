@@ -99,13 +99,9 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
                 }
             }
         }
+        if (a.mind.omens != null) item { BodyCard(a) } // Vorboten weit oben zeigen
         mindItems(a)
-        if (a.mind.body.isNotEmpty()) item {
-            SectionCard("Körperliche Beschwerden") {
-                Muted("Aus dem Befinden. Anteil auffälliger Stuhlgänge am selben Tag; der Strich zeigt den Wert an Tagen ohne diese Beschwerde.")
-                a.mind.body.forEach { b -> BarRow(b.label, "${b.n}× eingetragen" + (b.context.takeIf { it.isNotEmpty() }?.let { "\n$it" } ?: ""), b.bad.r ?: 0.0, b.base.r, (b.bad.r ?: 0.0) - (b.base.r ?: 0.0) >= 0.15, pct(b.bad.r)) }
-            }
-        }
+        if (a.mind.body.isNotEmpty() && a.mind.omens == null) item { BodyCard(a) }
         if (a.cycle.hasData) item { CycleStatsCard(a) }
         item {
             SectionCard("Bristol-Verteilung") {
@@ -271,6 +267,28 @@ private fun CycleStatsCard(a: Analysis) {
             Text("Das ist bei Reizdarm häufig: Vor und während der Periode sinken die Hormone, und Prostaglandine regen auch den Darm an. " +
                 "Helfen kann, in diesen Tagen bekannte Auslöser zu meiden und Termine mit Puffer zu planen. Sprich es gynäkologisch an – " +
                 "auch um eine Endometriose auszuschließen, besonders bei starken Regelschmerzen.", fontSize = 14.sp, lineHeight = 20.sp)
+        }
+    }
+}
+
+/** Körperliche Beschwerden aus dem Befinden; Vorboten (kurz vor auffälligem Stuhlgang) hervorgehoben. */
+@Composable
+fun BodyCard(a: Analysis) {
+    SectionCard("Körperliche Beschwerden") {
+        val omens = a.mind.body.filter { it.beforeBad >= 2 }
+        if (omens.isNotEmpty()) {
+            val ex = LocalExtra.current
+            Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(12.dp)).background(ex.warn.copy(alpha = 0.12f)).padding(12.dp)) {
+                Text("⚡ Vorboten", fontWeight = FontWeight.Bold, color = ex.warn)
+                Text(omens.joinToString(", ") { "${it.label} ${it.beforeBad}×" }, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
+                Text("jeweils kurz (bis 1 Std.) vor einem auffälligen Stuhlgang eingetragen")
+                Muted("Kündigt sich der Bauch so an, kannst du rechtzeitig eine Toilette ansteuern. Auch fürs Arztgespräch wichtig – steht im Arztbericht.", Modifier.padding(top = 4.dp))
+            }
+        }
+        Muted("Aus dem Befinden. Anteil auffälliger Stuhlgänge am selben Tag; der Strich zeigt den Wert an Tagen ohne diese Beschwerde.")
+        a.mind.body.forEach { b ->
+            BarRow(b.label, "${b.n}× eingetragen" + (b.context.takeIf { it.isNotEmpty() }?.let { "\n$it" } ?: ""),
+                b.bad.r ?: 0.0, b.base.r, (b.bad.r ?: 0.0) - (b.base.r ?: 0.0) >= 0.15, pct(b.bad.r))
         }
     }
 }

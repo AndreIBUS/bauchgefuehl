@@ -286,6 +286,20 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/18a-erfahrungen.png")
     }
 
+    @Test fun omens() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx); seed(repo)
+        val base = runBlocking { repo.entries.first() }
+        val st = base.filterIsInstance<de.bauchgefuehl.app.data.Stool>().filter { it.bad }
+        val extra = st.take(5).map { Mood(ts = it.ts - 30 * 60_000L, stress = 5, mood = 5, sleepQ = null, flags = listOf("schwitzen", "kreislauf")) } +
+            st.drop(5).take(2).map { Mood(ts = it.ts - 20 * 60_000L, stress = 5, mood = 5, sleepQ = null, flags = listOf("schwindel")) } +
+            listOf(Mood(ts = st.last().ts + 4 * 3_600_000L, stress = 8, mood = 4, sleepQ = null, flags = listOf("kopfschmerz")))
+        val an = de.bauchgefuehl.app.logic.Analysis(base + extra, emptyList(), runBlocking { repo.profile.first() })
+        rule.setContent { BauchTheme("light") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 8.dp)) { de.bauchgefuehl.app.ui.BodyCard(an) } } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/18c-vorboten.png")
+    }
+
     @Test fun bodySymptoms() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = Repo(ctx)
