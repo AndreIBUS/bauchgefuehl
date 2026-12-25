@@ -905,8 +905,8 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
         TimeButton(time)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("Ohne Erfolg", fontWeight = FontWeight.SemiBold)
-                Muted("Nur Drang, z. B. vorsorglich vor dem Losgehen")
+                FitText("Ohne Erfolg", MaterialTheme.typography.titleSmall)
+                Muted("Nur Drang, z. B. vorsorglich", maxLines = 1)
             }
             Switch(empty, { on -> flags = if (on) flags + "ohne" else flags - "ohne" })
         }
@@ -916,8 +916,8 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
             K.BRISTOL[b - 1].let { Muted((if (changes) "Am Anfang: " else "") + "Typ ${it.first}: ${it.second} (${it.third})", Modifier.padding(top = 6.dp)) }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp).clickable { changes = !changes }) {
                 Column(Modifier.weight(1f)) {
-                    Text("Form ändert sich", fontWeight = FontWeight.SemiBold)
-                    Muted("z. B. erst fest (3), dann breiig oder flüssig (6–7)")
+                    FitText("Form ändert sich", MaterialTheme.typography.titleSmall)
+                    Muted("z. B. erst fest, dann breiig", maxLines = 1)
                 }
                 Switch(changes, { changes = it })
             }

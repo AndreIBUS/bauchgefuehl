@@ -49,8 +49,8 @@ fun Header(title: String, sub: String? = null, trailing: @Composable RowScope.()
             Modifier.align(Alignment.CenterEnd).size(60.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 56.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color(0xFFFBEEE4), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 28.sp, maxLines = 2)
-                if (sub != null) Text(sub, color = Color(0xFFE7CFC3), fontSize = 14.sp)
+                FitText(title, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold), color = Color(0xFFFBEEE4))
+                if (sub != null) FitText(sub, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 14.sp), color = Color(0xFFE7CFC3))
             }
             trailing()
         }
@@ -70,20 +70,35 @@ fun SectionCard(title: String? = null, modifier: Modifier = Modifier, collapsibl
         elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)) {
         if (fold) {
             Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title!!, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                FitText(title!!, MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Icon(if (open) androidx.compose.material.icons.Icons.Default.KeyboardArrowUp else androidx.compose.material.icons.Icons.Default.KeyboardArrowDown,
                     if (open) "Zuklappen" else "Aufklappen")
             }
             if (open) Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 18.dp)) { content() }
         } else Column(Modifier.padding(Space.xl)) {
-            if (title != null) Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = Space.m))
+            if (title != null) FitText(title, MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = Space.m))
             content()
         }
     }
 }
 
 @Composable
-fun Label(t: String) = Text(t, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = Space.l, bottom = Space.s))
+fun Label(t: String) = FitText(t, MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = Space.l, bottom = Space.s))
+
+/**
+ * Kurzer Hinweis in einer Zeile; die ausführliche Erklärung öffnet sich beim Antippen.
+ * So bleiben Karten übersichtlich, die Details gehen aber nicht verloren.
+ */
+@Composable
+fun Explain(short: String, long: String, modifier: Modifier = Modifier) {
+    var show by remember { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { show = true }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        FitText(short, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 14.sp), color = LocalExtra.current.muted, modifier = Modifier.weight(1f))
+        Text("ⓘ", color = Apricot, fontSize = 17.sp, modifier = Modifier.padding(start = Space.s))
+    }
+    if (show) AlertDialog(onDismissRequest = { show = false }, confirmButton = { TextButton(onClick = { show = false }) { Text("OK") } },
+        title = { Text(short, style = MaterialTheme.typography.titleMedium) }, text = { Text(long) })
+}
 
 @Composable
 fun Muted(t: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) =
@@ -114,7 +129,7 @@ fun chipColors() = FilterChipDefaults.filterChipColors(
 @Composable
 fun LabeledSlider(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit, left: String? = null, right: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
-        Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        FitText(label, MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         Text("$value", fontWeight = FontWeight.Bold, fontSize = 18.sp)
     }
     Slider(value = value.toFloat(), onValueChange = { onChange(it.toInt()) }, valueRange = range.first.toFloat()..range.last.toFloat(), steps = range.last - range.first - 1)
@@ -186,9 +201,9 @@ fun BarRow(label: String, sub: String?, value: Double?, base: Double?, hot: Bool
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         val info = Glossary.of(label)
         var show by remember { mutableStateOf(false) }
-        Column(Modifier.width(120.dp).then(if (info != null) Modifier.clickable { show = true } else Modifier)) {
-            Text(if (info != null) "$label ⓘ" else label, fontSize = 15.sp, color = if (info != null) Apricot else Color.Unspecified)
-            if (sub != null) Muted(sub)
+        Column(Modifier.width(140.dp).then(if (info != null) Modifier.clickable { show = true } else Modifier)) {
+            FitText(if (info != null) "$label ⓘ" else label, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = if (info != null) Apricot else Color.Unspecified)
+            if (sub != null) Muted(sub, maxLines = 2)
         }
         if (show && info != null) GlossaryDialog(info) { show = false }
         Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(6.dp)).background(ex.soft)) {
@@ -198,7 +213,9 @@ fun BarRow(label: String, sub: String?, value: Double?, base: Double?, hot: Bool
                 drawLine(Color.Black.copy(alpha = .75f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
             }
         }
-        Column(Modifier.width(76.dp), horizontalAlignment = Alignment.End) { Text(valueText, fontSize = 14.sp); if (valueSub != null) Muted(valueSub) }
+        Column(Modifier.width(80.dp), horizontalAlignment = Alignment.End) {
+            FitText(valueText, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight.Bold))
+            if (valueSub != null) FitText(valueSub, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 13.sp), color = LocalExtra.current.muted) }
     }
 }
 

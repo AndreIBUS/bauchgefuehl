@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -60,6 +61,20 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
     val hd = days.firstOrNull { it.date == day.toString() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Header("Bauchgefühl", today.long()) }
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null)), Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Medikament", Edit.D(null)))
+                    .forEach { (k, label, e) ->
+                        Surface(onClick = { onEdit(e) }, shape = RoundedCornerShape(16.dp), color = if (k == "meal") Apricot else MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.weight(1f).height(96.dp), shadowElevation = if (k == "meal") 3.dp else 1.dp) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                QuickIcon(k)
+                                FitText(label, androidx.compose.ui.text.TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = if (k == "meal") Color(0xFF2A1406) else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 3.dp))
+                            }
+                        }
+                    }
+            }
+        }
         if (update != null) item { SectionCard { UpdateBox(update, onSkipUpdate) } }
         if (repairCount > 0) item {
             SectionCard("Nährwerte ergänzen") {
@@ -76,20 +91,6 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
         if (day == today && medOn) item { MedTodayCard(profile, entries, medTimes, medSlots, onSaveAll) { onEdit(Edit.D(null)) } }
         if (day == today) item { UsualMealCard(entries, profile.mealMeds.isEmpty(), { onSaveAll(listOf(it)) }) { onEdit(Edit.M(null, it.meal, template = it)) } }
         if (calm != null) item { CalmCard(calm, entries.filterIsInstance<Stool>().firstOrNull { it.id == calm.stoolId }, onCalm, onEdit) }
-        item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null)), Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Medikament", Edit.D(null)))
-                    .forEach { (k, label, e) ->
-                        Surface(onClick = { onEdit(e) }, shape = RoundedCornerShape(16.dp), color = if (k == "meal") Apricot else LocalExtra.current.soft,
-                            modifier = Modifier.weight(1f).height(92.dp)) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                QuickIcon(k)
-                                FitText(label, androidx.compose.ui.text.TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = if (k == "meal") Color(0xFF2A1406) else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 3.dp))
-                            }
-                        }
-                    }
-            }
-        }
         if (profile.sex == "w" || entries.any { it is Menses }) item { CycleCard(entries, cycleWorse, onPeriodStart, onPeriodEnd, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -239,7 +240,7 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
     SectionCard(if (isToday) null else "Tagesbilanz") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SideStat("Gegessen", kcalIn.roundToInt().toString(), Modifier.weight(1f))
-            Box(Modifier.weight(2f).aspectRatio(1.25f), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(2f).aspectRatio(1.0f), contentAlignment = Alignment.Center) {
                 KcalArc(if (budget != null && budget > 0) (kcalIn / budget).toFloat() else 0f)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 14.dp)) {
                     if (budget != null) {
@@ -288,7 +289,7 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
 @Composable
 private fun MacroBar(label: String, v: Double, goal: Int?, color: Color, m: Modifier, sub: String? = null) {
     Column(m) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        FitText(label, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
         LinearProgressIndicator(progress = { goal?.let { (v / it).toFloat().coerceIn(0f, 1f) }?.takeIf { it >= 0.01f } ?: 0f }, gapSize = 0.dp,
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).height(6.dp), color = color, trackColor = LocalExtra.current.soft, drawStopIndicator = {})
         Text("${v.roundToInt()}" + (goal?.let { " / $it g" } ?: " g"), fontSize = 13.sp)
@@ -470,18 +471,23 @@ private fun CycleCard(entries: List<Entry>, worse: Boolean, onStart: () -> Unit,
             else -> {
                 val d = c.daysToNext; val n = c.nextStart
                 Text("Zyklustag ${c.cycleDay ?: "–"}", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                if (d != null && n != null) Text("Nächste Periode etwa am ${Cycle.fmt(n)} (${Cycle.inDays(d)})" + if (!c.lengthKnown) " – geschätzt mit 28 Tagen" else "", fontSize = 15.sp)
-                if (d != null && d <= 3) Text(
-                    if (worse) "Erfahrungsgemäß sind die Tage rund um die Periode bei dir unruhiger für den Bauch. Plane Termine mit etwas Puffer."
-                    else "Achte in den nächsten Tagen darauf, ob sich dein Bauch verändert.",
-                    fontSize = 14.sp, lineHeight = 20.sp, color = if (worse) LocalExtra.current.warn else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 4.dp))
+                if (d != null && n != null) FitText("Nächste etwa ${Cycle.fmt(n)} (${Cycle.inDays(d)})" + if (!c.lengthKnown) " ~" else "", MaterialTheme.typography.bodyLarge)
+                if (d != null && d <= 3) {
+                    if (worse) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("⚠", color = LocalExtra.current.warn, modifier = Modifier.padding(end = 6.dp))
+                        Explain("Bauch um Periode oft unruhig", "Erfahrungsgemäß sind die Tage rund um die Periode bei dir unruhiger für den Bauch. Plane Termine mit etwas Puffer." +
+                            if (!c.lengthKnown) "\n\nDer Termin ist mit 28 Tagen geschätzt, bis mehr Zyklen eingetragen sind." else "")
+                    } else Explain("Auf den Bauch achten", "Achte in den nächsten Tagen darauf, ob sich dein Bauch verändert." +
+                        if (!c.lengthKnown) "\n\nDer Termin ist mit 28 Tagen geschätzt, bis mehr Zyklen eingetragen sind." else "", Modifier.padding(top = 6.dp))
+                }
             }
         }
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.Center) {
-            if (c.ongoing && last != null && last.end == null) Button(onClick = { onEnd(last) }) { Text("Periode beendet") }
-            else Button(onClick = onStart) { Text("Periode beginnt heute") }
-            TextButton(onClick = { onEdit(Edit.P(null)) }) { Text("Anderer Tag") }
+        Row(Modifier.padding(top = Space.m), verticalAlignment = Alignment.CenterVertically) {
+            val label = if (c.ongoing && last != null && last.end == null) "Periode beendet" else "Periode beginnt heute"
+            Button(onClick = { if (c.ongoing && last != null && last.end == null) onEnd(last) else onStart() }, modifier = Modifier.weight(1f)) {
+                FitText(label, MaterialTheme.typography.labelLarge) }
+            OutlinedIconButton(onClick = { onEdit(Edit.P(null)) }, modifier = Modifier.padding(start = Space.s)) {
+                Icon(Icons.Default.DateRange, "Anderer Tag") }
         }
     }
 }

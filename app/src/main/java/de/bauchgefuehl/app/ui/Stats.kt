@@ -32,20 +32,16 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
         }
         if (a.firstTs == null) { item { Muted("Trage ein paar Tage lang ein, dann erscheinen hier die Zusammenhänge.", Modifier.padding(24.dp)) }; return@LazyColumn }
         item {
-            SectionCard {
-                Row {
-                    Kpi("${a.dayCount}", "Tage erfasst", Modifier.weight(1f))
-                    Kpi((a.stools.size.toDouble() / a.dayCount).de(), "Stuhlgänge pro Tag", Modifier.weight(1f))
-                }
-                Row(Modifier.padding(top = 12.dp)) {
-                    Kpi(a.avgBristol?.de() ?: "–", "Bristol im Schnitt", Modifier.weight(1f))
-                    Kpi(pct(a.badShare), "auffällige Stuhlgänge", Modifier.weight(1f))
-                }
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                Kpi("${a.dayCount}", "Tage", Modifier.weight(1f))
+                Kpi((a.stools.size.toDouble() / a.dayCount).de(), "Stuhl/Tag", Modifier.weight(1f))
+                Kpi(a.avgBristol?.de() ?: "–", "Ø Bristol", Modifier.weight(1f))
+                Kpi(pct(a.badShare), "auffällig", Modifier.weight(1f), hot = (a.badShare ?: 0.0) >= 0.3)
             }
         }
         item {
             SectionCard("Mögliche Auslöser") {
-                Muted("Anteil auffälliger Stuhlgänge (Bristol 1–2 oder 6–7, oder Schmerz ab 5) 6 bis 48 Stunden nach Mahlzeiten mit dem Auslöser. Der Strich zeigt den Wert ohne ihn. Tippe auf einen Begriff mit ⓘ für eine Erklärung.")
+                Explain("Auffällige Stuhlgänge danach · Strich: ohne", "Anteil auffälliger Stuhlgänge (Bristol 1–2 oder 6–7, oder Schmerz ab 5) 6 bis 48 Stunden nach Mahlzeiten mit dem Auslöser. Der Strich zeigt den Wert ohne ihn. Tippe auf einen Begriff mit ⓘ für eine Erklärung.")
                 if (a.triggers.isEmpty()) Muted("Zu wenige Daten. Jeder Auslöser braucht mindestens 3 Mahlzeiten.", Modifier.padding(top = 8.dp))
                 a.triggers.forEach { BarRow(K.TAGS[it.tag] ?: it.tag, "${it.meals} Mahlz.", it.with.r, it.without.r, it.hot, pct(it.with.r), "ohne ${pct(it.without.r)}") }
                 if (a.sickMealsSkipped > 0) Muted("${a.sickMealsSkipped} Mahlzeiten an Infekt- oder Fiebertagen (und dem Tag danach) nicht mitgezählt.", Modifier.padding(top = 6.dp))
@@ -53,7 +49,7 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
         }
         if (a.fodmapRows.isNotEmpty() && de.bauchgefuehl.app.data.Flags.fodmap.value) item {
             SectionCard("FODMAP nach Menge") {
-                Muted("Laut FODMAP-Ampel: Anteil auffälliger Stuhlgänge 6 bis 48 Stunden nach Mahlzeiten mit mittlerer oder großer Menge. Der Strich zeigt den Wert bei kleiner oder keiner Menge. Ist der Unterschied klein, verträgst du die Gruppe in üblichen Mengen vermutlich. Tippe auf einen Begriff mit ⓘ für eine Erklärung.")
+                Explain("Nach mittlerer/großer Menge · Strich: wenig", "Laut FODMAP-Ampel: Anteil auffälliger Stuhlgänge 6 bis 48 Stunden nach Mahlzeiten mit mittlerer oder großer Menge. Der Strich zeigt den Wert bei kleiner oder keiner Menge. Ist der Unterschied klein, verträgst du die Gruppe in üblichen Mengen vermutlich. Tippe auf einen Begriff mit ⓘ für eine Erklärung.")
                 a.fodmapRows.forEach { BarRow(it.group.label, "${it.meals} Mahlz." + if (it.redMeals > 0) ", ${it.redMeals}× viel" else "", it.high.r, it.low.r, it.hot, pct(it.high.r), "wenig ${pct(it.low.r)}") }
             }
         }
@@ -61,9 +57,9 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
         a.mealMedStats.forEach { (mm, e) ->
             item {
                 SectionCard("${mm.name}: Dosis-Abgleich") {
-                    Row {
-                        Kpi("${e.logged}/${e.fatMeals}", "Mahlzeiten mit Einnahme", Modifier.weight(1f))
-                        Kpi(pct(e.coverage), "der Empfehlung im Schnitt", Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                        Kpi("${e.logged}/${e.fatMeals}", "mit Einnahme", Modifier.weight(1f))
+                        Kpi(pct(e.coverage), "der Empfehlung", Modifier.weight(1f))
                     }
                     Muted("${e.under}-mal weniger, ${e.over}-mal mehr als empfohlen. ${e.fatMeals - e.logged} Mahlzeiten mit ${mm.b.label} ohne Eintrag.", Modifier.padding(vertical = 8.dp))
                     BarRow("Unterdosiert oder vergessen", null, e.badUnder.r, a.badShare, (e.badUnder.r ?: 0.0) - (e.badOk.r ?: 0.0) >= 0.15, pct(e.badUnder.r))
@@ -74,7 +70,7 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
         }
         item {
             SectionCard("Stress, Schlaf, Bewegung, Medikamente") {
-                Muted("Anteil auffälliger Stuhlgänge in den 24 Stunden danach (Medikamente: 2–48 h). Strich: Durchschnitt.")
+                Explain("Auffällig in 24 h danach · Strich: Schnitt", "Anteil auffälliger Stuhlgänge in den 24 Stunden danach (Medikamente: 2–48 h). Der Strich zeigt den Durchschnitt.")
                 if (a.life.isEmpty()) Muted("Trage Befinden ein oder verbinde Health Connect.", Modifier.padding(top = 8.dp))
                 a.life.forEach { BarRow(it.label, "${it.n} ${it.unit}", it.rate.r, a.badShare, a.badShare != null && (it.rate.r ?: 0.0) - a.badShare >= 0.15, pct(it.rate.r)) }
             }
@@ -82,7 +78,7 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
         a.outing?.let { o ->
             item {
                 SectionCard("Unterwegs und Toilettensorge") {
-                    Muted("Toilettengänge pro Tag (mit und ohne Erfolg). Trage im Befinden ein, was ansteht und wie groß die Sorge ist.")
+                    Explain("Toilettengänge pro Tag", "Toilettengänge pro Tag (mit und ohne Erfolg). Trage im Befinden ein, was ansteht und wie groß die Sorge ist.")
                     val mx = maxOf(o.visitsOut, o.visitsHome, 0.1)
                     if (o.outDays > 0) BarRow("Wenn etwas ansteht", "${o.outDays} Tage", o.visitsOut / mx, null, o.visitsOut >= o.visitsHome * 1.3 && o.visitsOut - o.visitsHome >= 0.5, o.visitsOut.de())
                     if (o.homeDays > 0) BarRow("Andere Tage", "${o.homeDays} Tage", o.visitsHome / mx, null, false, o.visitsHome.de())
@@ -121,7 +117,7 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
         item { SectionCard("Letzte 14 Tage") { Strip(a) } }
         item {
             SectionCard("Ärztliche Einordnung") {
-                Muted("Regelbasiert nach der S3-Leitlinie Reizdarmsyndrom (DGVS) und Rom-IV. Berücksichtigt Profil, Medikamente und Einträge.")
+                Explain("Nach S3-Leitlinie und Rom-IV", "Regelbasiert nach der S3-Leitlinie Reizdarmsyndrom (DGVS) und Rom-IV. Berücksichtigt Profil, Medikamente und Einträge.")
                 Text("Warnzeichen und Hinweise", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 a.redFlags().forEach { (lvl, t) -> Text("• $t", color = if (lvl == 2) ex.warn else MaterialTheme.colorScheme.onSurface, fontWeight = if (lvl == 2) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.padding(vertical = 3.dp)) }
                 Text("Medikamente und Verdauung", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
@@ -138,11 +134,12 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
 }
 
 @Composable
-private fun Kpi(v: String, l: String, m: Modifier) {
-    Column(m.padding(end = 8.dp)) {
-        HorizontalDivider(thickness = 3.dp, color = MaterialTheme.colorScheme.onSurface)
-        Text(v, fontSize = 32.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-        Muted(l)
+private fun Kpi(v: String, l: String, m: Modifier, hot: Boolean = false) {
+    Surface(m, shape = RoundedCornerShape(18.dp), color = if (hot) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 1.dp) {
+        Column(Modifier.padding(vertical = Space.m, horizontal = Space.s), horizontalAlignment = Alignment.CenterHorizontally) {
+            FitText(v, MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold), color = if (hot) MaterialTheme.colorScheme.onPrimaryContainer else Color.Unspecified)
+            FitText(l, MaterialTheme.typography.labelMedium, color = LocalExtra.current.muted)
+        }
     }
 }
 
@@ -218,7 +215,7 @@ private fun StudiesCard(a: Analysis) {
     var busy by remember { mutableStateOf<String?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
     SectionCard("Studien dazu (PubMed)") {
-        Muted("Fachartikel aus PubMed, der Datenbank der US-Nationalbibliothek für Medizin – meist auf Englisch. Bevorzugt Leitlinien, Übersichtsarbeiten und randomisierte Studien zu Reizdarm. Gesendet wird nur das Thema, keine Daten aus deinem Tagebuch.")
+        Explain("Fachartikel, meist Englisch · keine Daten gesendet", "Fachartikel aus PubMed, der Datenbank der US-Nationalbibliothek für Medizin – meist auf Englisch. Bevorzugt Leitlinien, Übersichtsarbeiten und randomisierte Studien zu Reizdarm. Gesendet wird nur das Thema, keine Daten aus deinem Tagebuch.")
         topics.forEach { t ->
             val papers = loaded[t.key]
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -248,21 +245,21 @@ private fun StudiesCard(a: Analysis) {
 private fun CycleStatsCard(a: Analysis) {
     val c = a.cycle; val st = a.cycleStats
     SectionCard("Zyklus und Bauch") {
-        Row {
-            Kpi("${c.spans.size}", "Perioden erfasst", Modifier.weight(1f))
-            Kpi(if (c.lengthKnown) "${c.length}" else "–", "Tage Zykluslänge", Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            Kpi("${c.spans.size}", "Perioden", Modifier.weight(1f))
+            Kpi(if (c.lengthKnown) "${c.length}" else "–", "Tage Zyklus", Modifier.weight(1f))
         }
-        c.avgCramps?.let { Muted("Regelschmerz im Schnitt ${it.de()}/10 · Periode etwa ${c.periodDays} Tage", Modifier.padding(top = 8.dp)) }
+        c.avgCramps?.let { FitText("Regelschmerz Ø ${it.de()}/10 · Periode ~${c.periodDays} Tage", androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 14.sp), color = LocalExtra.current.muted, modifier = Modifier.padding(top = 8.dp)) }
         if (st == null) {
             Muted("Für den Vergleich braucht es mindestens 3 Periodentage und 5 übrige Tage mit Einträgen.", Modifier.padding(top = 8.dp))
             return@SectionCard
         }
-        Muted("Anteil auffälliger Stuhlgänge je Zyklusphase. Strich: übrige Tage. Infekt-Tage zählen nicht.", Modifier.padding(top = 10.dp))
+        Explain("Auffällig je Phase · Strich: übrige Tage", "Anteil auffälliger Stuhlgänge je Zyklusphase. Der Strich zeigt die übrigen Tage. Infekt-Tage zählen nicht.", Modifier.padding(top = 10.dp))
         val other = st.firstOrNull { it.phase == Cycle.Phase.OTHER }
         st.forEach { s ->
             val hot = s.phase != Cycle.Phase.OTHER && ((s.bad.r ?: 0.0) - (other?.bad?.r ?: 0.0) >= 0.15)
             BarRow(s.phase.label, "${s.days} Tage", s.bad.r, other?.bad?.r?.takeIf { s.phase != Cycle.Phase.OTHER }, hot, pct(s.bad.r))
-            Muted("Durchfall ${pct(s.diarrhea.r)} · Bauchschmerz ${s.pain?.de() ?: "–"} · Blähungen ${s.bloat?.de() ?: "–"} · ${s.stoolsPerDay.de()} Toilettengänge/Tag")
+            FitText("Durchfall ${pct(s.diarrhea.r)} · Schmerz ${s.pain?.de() ?: "–"} · Blähung ${s.bloat?.de() ?: "–"} · ${s.stoolsPerDay.de()}×/Tag", androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 13.sp), color = LocalExtra.current.muted)
         }
         if (c.worseAround(st)) {
             Text("Rund um die Periode ist dein Bauch unruhiger", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
@@ -278,22 +275,38 @@ private fun CycleStatsCard(a: Analysis) {
 fun BodyCard(a: Analysis) {
     SectionCard("Körperliche Beschwerden") {
         val omens = a.mind.body.filter { it.beforeBad >= 2 }
+        val ex = LocalExtra.current
         if (omens.isNotEmpty() || a.windOmen != null) {
-            val ex = LocalExtra.current
-            Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(12.dp)).background(ex.warn.copy(alpha = 0.12f)).padding(12.dp)) {
-                Text("⚡ Vorboten", fontWeight = FontWeight.Bold, color = ex.warn)
-                if (omens.isNotEmpty()) {
-                    Text(omens.joinToString(", ") { "${it.label} ${it.beforeBad}×" }, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
-                    Text("jeweils kurz (bis 1 Std.) vor einem auffälligen Stuhlgang eingetragen")
+            Column(Modifier.fillMaxWidth().padding(bottom = Space.m).clip(RoundedCornerShape(16.dp)).background(ex.warn.copy(alpha = 0.10f)).padding(Space.m)) {
+                FitText("⚡ Vorboten", MaterialTheme.typography.titleSmall, color = ex.warn)
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(Modifier.padding(vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    omens.forEach { Pill("${it.label} ${it.beforeBad}×", hot = true) }
+                    a.windBefore?.let { (b, _) -> if (a.windOmen != null) Pill("Winde ${b.k} von ${b.n}", hot = true) }
                 }
-                a.windOmen?.let { Text(it.replaceFirstChar { c -> c.uppercase() }, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp)) }
-                Muted("Kündigt sich der Bauch so an, kannst du rechtzeitig eine Toilette ansteuern. Auch fürs Arztgespräch wichtig – steht im Arztbericht.", Modifier.padding(top = 4.dp))
+                Explain("bis 1 Std. vor auffälligem Stuhlgang", listOfNotNull(
+                    omens.takeIf { it.isNotEmpty() }?.let { "Jeweils kurz (bis 1 Std.) vor einem auffälligen Stuhlgang eingetragen." },
+                    a.windOmen?.let { it.replaceFirstChar { c -> c.uppercase() } + "." },
+                    "Kündigt sich der Bauch so an, kannst du rechtzeitig eine Toilette ansteuern. Auch fürs Arztgespräch wichtig – steht im Arztbericht.").joinToString("\n\n"))
             }
         }
-        Muted("Aus dem Befinden. Anteil auffälliger Stuhlgänge am selben Tag; der Strich zeigt den Wert an Tagen ohne diese Beschwerde.")
+        Explain("Auffällig am selben Tag · Strich: ohne", "Aus dem Befinden. Anteil auffälliger Stuhlgänge am selben Tag; der Strich zeigt den Wert an Tagen ohne diese Beschwerde.")
         a.mind.body.forEach { b ->
-            BarRow(b.label, "${b.n}× eingetragen" + (b.context.takeIf { it.isNotEmpty() }?.let { "\n$it" } ?: ""),
-                b.bad.r ?: 0.0, b.base.r, (b.bad.r ?: 0.0) - (b.base.r ?: 0.0) >= 0.15, pct(b.bad.r))
+            val hot = (b.bad.r ?: 0.0) - (b.base.r ?: 0.0) >= 0.15
+            Column(Modifier.fillMaxWidth().padding(top = Space.m)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FitText(b.label, MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    FitText(pct(b.bad.r), MaterialTheme.typography.titleSmall)
+                }
+                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(ex.soft)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth((b.bad.r ?: 0.0).coerceIn(0.0, 1.0).toFloat()).clip(RoundedCornerShape(5.dp)).background(if (hot) Apricot else ex.good))
+                    b.base.r?.let { base -> Box(Modifier.fillMaxWidth(base.coerceIn(0.0, 1.0).toFloat()).fillMaxHeight()) {
+                        Box(Modifier.align(Alignment.CenterEnd).width(2.dp).fillMaxHeight().background(Color.Black.copy(alpha = .7f))) } }
+                }
+                FitText((listOf("${b.n}× eingetragen") + b.context.split(", ").filter { it.isNotBlank() }).joinToString(" · ")
+                    .replace("kurz vor auffälligem Stuhlgang", "vor auffälligem Stuhl").replace("nach dem Essen", "nach Essen").replace("bei viel Stress", "bei Stress"),
+                    androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 13.sp), color = ex.muted)
+            }
         }
     }
 }
