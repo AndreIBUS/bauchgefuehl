@@ -183,6 +183,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
             out += 0 to "**Alltag:** mehr auffällige Stuhlgänge – " + l.joinToString("; ") { "${it.label}: ${pct(it.rate.r)}" } + " (sonst ${pct(a.badShare)})."
         }
         a.outing?.takeIf { it.outDays >= 3 && it.visitsOut - it.visitsHome >= 0.5 }?.let { o -> out += 0 to "**Erwartungsangst:** an Tagen mit Terminen ${o.visitsOut.de()} statt ${o.visitsHome.de()} Toilettengänge." }
+        a.mind.omens?.let { out += 1 to "**Vorboten:** $it." }
         return out
     }
 
@@ -417,6 +418,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         val m = a.mind.report(); val cy = a.cycle.report(a)
         if (m.isEmpty() && cy.isEmpty()) return
         b += Heading("Befinden" + if (cy.isNotEmpty()) " und Zyklus" else "")
+        a.mind.omens?.let { b += TextBlock("**Vorboten:** $it.", bullet = "•", after = 1.5f) }
         (m.lines() + cy.lines()).map { it.trim() }.filter { it.isNotEmpty() && !it.endsWith(":") }.forEach { b += TextBlock(it, bullet = "•", after = 1.5f) }
     }
 

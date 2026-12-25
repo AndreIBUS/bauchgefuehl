@@ -220,6 +220,10 @@ class Mind(private val a: Analysis, private val today: LocalDate = LocalDate.now
         }.sortedByDescending { it.n }
     }
 
+    /** Beschwerden, die mindestens 2-mal kurz vor einem auffälligen Stuhlgang eingetragen wurden, als Satz – oder null. */
+    val omens: String? get() = body.filter { it.beforeBad >= 2 }.takeIf { it.isNotEmpty() }?.joinToString(", ") { "${it.label} ${it.beforeBad}×" }
+        ?.let { "$it kurz (bis 1 Std.) vor einem auffälligen Stuhlgang eingetragen" }
+
     fun report(): String {
         if (!hasData && body.isEmpty()) return ""
         val sb = StringBuilder("Befinden und Sorgen (vertieft):\n")

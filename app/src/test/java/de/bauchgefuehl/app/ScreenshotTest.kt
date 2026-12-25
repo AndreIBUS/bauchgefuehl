@@ -237,7 +237,10 @@ class ScreenshotTest {
     @Test fun doctorReport() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = Repo(ctx); seed(repo)
-        val entries = runBlocking { repo.entries.first() }; val days = runBlocking { repo.days.first() }
+        val base = runBlocking { repo.entries.first() }; val days = runBlocking { repo.days.first() }
+        // vor einigen auffälligen Stuhlgängen Schwitzen / Kreislauf (Vorboten)
+        val entries = base + base.filterIsInstance<de.bauchgefuehl.app.data.Stool>().filter { it.bad }.take(5).map {
+            Mood(ts = it.ts - 30 * 60_000L, stress = 5, mood = 5, sleepQ = null, flags = listOf("schwitzen", "kreislauf")) }
         val p = runBlocking { repo.profile.first() }.copy(plan = listOf(PlanMed("L-Thyroxin", "50 µg", "1-0-0-0", note = "nüchtern"), PlanMed("Pantoprazol", "20 mg", "1-0-0-0"), PlanMed("Buscopan", "10 mg", kind = "bei Bedarf")),
             done = listOf("blut", "ultra"), fam = listOf("krebs"), intol = "Laktose (leicht)",
             beliefs = listOf(Belief("Zwiebeln und Knoblauch machen meinen Bauch unruhig", "tag", "fruktan"), Belief("Zu wenig Schlaf bekommt mir nicht", "sleep")),
