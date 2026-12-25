@@ -18,6 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 import java.time.ZoneId
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.verticalScroll
 
@@ -310,6 +311,17 @@ class ScreenshotTest {
         rule.waitForIdle()
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Winde riechen streng")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/18b-koerper.png")
+    }
+
+    @Test fun mealIcons() {
+        rule.setContent { BauchTheme("light") {
+            androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.padding(16.dp)) {
+                listOf("Frühstück", "Mittagessen", "Abendessen", "Snack").forEach {
+                    de.bauchgefuehl.app.ui.MealIcon(it, androidx.compose.ui.Modifier.padding(4.dp).size(84.dp)) }
+            }
+        } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/0-mahlzeit-symbole.png")
     }
 
     @Test fun stoolOdor() {

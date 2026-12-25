@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -316,55 +318,113 @@ fun mealTint(meal: String): Color = when {
 
 /** Gezeichnetes Symbol je Mahlzeit: Croissant, Fisch mit Kartoffeln, Stulle, Schüssel mit Leckereien. */
 @Composable
-fun MealIcon(meal: String, modifier: Modifier = Modifier.size(44.dp)) {
+fun MealIcon(meal: String, modifier: Modifier = Modifier.size(46.dp)) {
     Box(modifier.clip(androidx.compose.foundation.shape.CircleShape).background(mealTint(meal)), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize(0.78f)) {
+        Canvas(Modifier.fillMaxSize(0.8f)) {
             val w = size.width; val h = size.height
+            fun o(x: Float, y: Float) = Offset(w * x, h * y)
             val br = androidx.compose.ui.graphics.Brush
+            fun shadow(x: Float, y: Float, sw: Float, sh: Float) = drawOval(Color.Black.copy(alpha = .10f), o(x, y), Size(w * sw, h * sh))
             when {
-                meal.startsWith("Früh") -> { // Croissant aus fünf Segmenten
-                    val c = Offset(w * .5f, h * 1.05f); val r = w * .42f
-                    val segs = listOf(208f to .5f, 332f to .5f, 238f to .78f, 302f to .78f, 270f to 1f)
-                    segs.forEach { (a, s) ->
-                        val rad = Math.toRadians(a.toDouble())
-                        val p = Offset(c.x + r * kotlin.math.cos(rad).toFloat(), c.y + r * kotlin.math.sin(rad).toFloat())
-                        val sw = w * .34f * s; val sh = h * .36f * s
-                        rotate(a + 90f, p) {
-                            drawOval(br.verticalGradient(listOf(Color(0xFFF6C766), Color(0xFFD98C2B)), startY = p.y - sh / 2, endY = p.y + sh / 2), Offset(p.x - sw / 2, p.y - sh / 2), Size(sw, sh))
-                            drawOval(Color(0xFFB5671C), Offset(p.x - sw / 2, p.y - sh / 2), Size(sw, sh), style = Stroke(w * .025f))
+                meal.startsWith("Früh") -> {
+                    shadow(.14f, .74f, .72f, .12f)
+                    // Sichel: oben bauchig, unten nach innen gewölbt, Spitzen zeigen nach unten
+                    val body = Path().apply {
+                        moveTo(w * .08f, h * .76f)
+                        cubicTo(w * -.06f, h * -.04f, w * 1.06f, h * -.04f, w * .92f, h * .76f)
+                        quadraticBezierTo(w * .90f, h * .80f, w * .84f, h * .76f)
+                        cubicTo(w * .76f, h * .66f, w * .64f, h * .62f, w * .5f, h * .62f)
+                        cubicTo(w * .36f, h * .62f, w * .24f, h * .66f, w * .16f, h * .76f)
+                        quadraticBezierTo(w * .10f, h * .80f, w * .08f, h * .76f); close() }
+                    drawPath(body, br.verticalGradient(listOf(Color(0xFFFFDC8F), Color(0xFFF2AE4E), Color(0xFFCF7F2E)), startY = h * .16f, endY = h * .74f))
+                    clipPath(body) {
+                        val c = o(.5f, 1.0f)
+                        // Segmente: gewölbte Bänder, die zur Mitte hin breiter werden
+                        listOf(218f, 245f, 295f, 322f).forEach { a ->
+                            val rad = Math.toRadians(a.toDouble())
+                            val far = Offset(c.x + w * kotlin.math.cos(rad).toFloat(), c.y + w * kotlin.math.sin(rad).toFloat())
+                            drawLine(Color(0xFFA5561A).copy(alpha = .85f), c, far, w * .03f, cap = StrokeCap.Round)
+                            val rad2 = Math.toRadians((a + 6).toDouble())
+                            drawLine(Color(0xFFFFE9B8).copy(alpha = .5f), c, Offset(c.x + w * kotlin.math.cos(rad2).toFloat(), c.y + w * kotlin.math.sin(rad2).toFloat()), w * .02f, cap = StrokeCap.Round)
                         }
+                        drawOval(Color.White.copy(alpha = .38f), o(.38f, .22f), Size(w * .24f, h * .07f))
                     }
-                    drawCircle(Color.White.copy(alpha = .45f), w * .045f, Offset(w * .45f, h * .56f))
+                    drawPath(body, Color(0xFFA5561A), style = Stroke(w * .026f))
                 }
-                meal.startsWith("Mittag") -> { // Teller mit Fisch und Kartoffeln
-                    drawOval(Color.White, Offset(0f, h * .3f), Size(w, h * .6f)); drawOval(Color(0xFFB8C7D6), Offset(0f, h * .3f), Size(w, h * .6f), style = Stroke(w * .03f))
-                    val fish = Path().apply { moveTo(w * .08f, h * .52f); quadraticBezierTo(w * .32f, h * .3f, w * .56f, h * .52f); quadraticBezierTo(w * .32f, h * .72f, w * .08f, h * .52f); close() }
-                    drawPath(fish, br.verticalGradient(listOf(Color(0xFF9CC3E6), Color(0xFF4F86BD)), startY = h * .38f, endY = h * .66f))
-                    val tail = Path().apply { moveTo(w * .54f, h * .52f); lineTo(w * .68f, h * .40f); lineTo(w * .66f, h * .64f); close() }
-                    drawPath(tail, Color(0xFF4F86BD)); drawCircle(Color(0xFF1F2A44), w * .025f, Offset(w * .17f, h * .49f))
-                    listOf(Offset(w * .74f, h * .68f) to .13f, Offset(w * .55f, h * .74f) to .11f).forEach { (p, r) ->
-                        drawOval(br.radialGradient(listOf(Color(0xFFF7D77B), Color(0xFFD9A441)), Offset(p.x - w * .03f, p.y - h * .03f), w * r * 1.3f), Offset(p.x - w * r, p.y - h * r * .8f), Size(2 * w * r, 1.6f * h * r)) }
-                    drawCircle(Color(0xFF3FA34D), w * .04f, Offset(w * .82f, h * .52f)); drawCircle(Color(0xFF3FA34D), w * .03f, Offset(w * .88f, h * .58f))
+                meal.startsWith("Mittag") -> {
+                    shadow(.06f, .24f, .9f, .76f)
+                    drawOval(br.verticalGradient(listOf(Color(0xFFEFF3F8), Color(0xFFCDD8E4))), o(.04f, .18f), Size(w * .92f, h * .74f))
+                    drawOval(Color.White, o(.14f, .26f), Size(w * .72f, h * .58f))
+                    // Fisch
+                    val fish = Path().apply {
+                        moveTo(w * .16f, h * .46f)
+                        cubicTo(w * .26f, h * .28f, w * .52f, h * .28f, w * .64f, h * .45f)
+                        cubicTo(w * .52f, h * .60f, w * .28f, h * .62f, w * .16f, h * .46f); close() }
+                    val tail = Path().apply { moveTo(w * .62f, h * .45f); lineTo(w * .80f, h * .32f); quadraticBezierTo(w * .74f, h * .45f, w * .80f, h * .58f); close() }
+                    drawPath(tail, br.verticalGradient(listOf(Color(0xFF7FB2E3), Color(0xFF3C73AE)), startY = h * .32f, endY = h * .58f))
+                    drawPath(fish, br.verticalGradient(listOf(Color(0xFF9FCDF2), Color(0xFF5A93CC), Color(0xFF3C73AE)), startY = h * .3f, endY = h * .6f))
+                    drawOval(Color.White.copy(alpha = .45f), o(.26f, .47f), Size(w * .26f, h * .06f))
+                    drawArc(Color(0xFF2E5C8F), -60f, 120f, false, o(.20f, .36f), Size(w * .12f, h * .18f), style = Stroke(w * .02f, cap = StrokeCap.Round))
+                    drawCircle(Color.White, w * .035f, o(.24f, .43f)); drawCircle(Color(0xFF1B2638), w * .02f, o(.245f, .43f))
+                    // Kartoffeln mit Glanz
+                    listOf(Triple(.40f, .70f, .085f), Triple(.56f, .72f, .095f), Triple(.70f, .66f, .08f)).forEach { (x, y, r) ->
+                        val c = o(x, y)
+                        drawOval(br.radialGradient(listOf(Color(0xFFFFE9A8), Color(0xFFF2C75C), Color(0xFFC9932F)), Offset(c.x - w * r * .4f, c.y - h * r * .5f), w * r * 1.6f),
+                            Offset(c.x - w * r * 1.15f, c.y - h * r), Size(w * r * 2.3f, h * r * 2f))
+                        drawCircle(Color(0xFFB07A26), w * .01f, Offset(c.x + w * r * .3f, c.y)) }
+                    // Petersilie
+                    listOf(o(.25f, .68f), o(.30f, .64f), o(.31f, .71f)).forEach { drawCircle(Color(0xFF3E9C47), w * .04f, it) }
+                    drawCircle(Color(0xFF6CC46F), w * .018f, o(.29f, .66f))
                 }
-                meal.startsWith("Abend") -> { // Stulle mit Käse und Gurke
-                    val crust = Path().apply { moveTo(w * .14f, h * .9f); lineTo(w * .14f, h * .4f)
-                        cubicTo(w * .02f, h * .12f, w * .98f, h * .12f, w * .86f, h * .4f); lineTo(w * .86f, h * .9f); close() }
-                    drawPath(crust, Color(0xFFB87534))
-                    val crumb = Path().apply { moveTo(w * .2f, h * .84f); lineTo(w * .2f, h * .42f)
-                        cubicTo(w * .12f, h * .2f, w * .88f, h * .2f, w * .8f, h * .42f); lineTo(w * .8f, h * .84f); close() }
-                    drawPath(crumb, br.verticalGradient(listOf(Color(0xFFFBE7BE), Color(0xFFEFCD8C)), startY = h * .25f, endY = h * .84f))
-                    rotate(-8f, Offset(w * .5f, h * .55f)) { drawRoundRect(Color(0xFFFFCF3D), Offset(w * .26f, h * .38f), Size(w * .48f, h * .36f), CornerRadius(w * .04f))
-                        drawCircle(Color(0xFFF5B50F), w * .035f, Offset(w * .38f, h * .5f)); drawCircle(Color(0xFFF5B50F), w * .025f, Offset(w * .6f, h * .62f)) }
-                    listOf(Offset(w * .36f, h * .66f), Offset(w * .6f, h * .45f)).forEach { p -> drawCircle(Color(0xFF5DAE4E), w * .1f, p); drawCircle(Color(0xFFCDE9B8), w * .065f, p) }
+                meal.startsWith("Abend") -> {
+                    shadow(.14f, .82f, .72f, .12f)
+                    val toast = Path().apply {
+                        moveTo(w * .16f, h * .88f); lineTo(w * .16f, h * .42f)
+                        cubicTo(w * .02f, h * .34f, w * .06f, h * .10f, w * .30f, h * .14f)
+                        cubicTo(w * .40f, h * .06f, w * .60f, h * .06f, w * .70f, h * .14f)
+                        cubicTo(w * .94f, h * .10f, w * .98f, h * .34f, w * .84f, h * .42f)
+                        lineTo(w * .84f, h * .88f); close() }
+                    drawPath(toast, br.verticalGradient(listOf(Color(0xFFD99248), Color(0xFFA9652B))))
+                    scale(.82f, .84f, o(.5f, .5f)) { drawPath(toast, br.verticalGradient(listOf(Color(0xFFFFF0CC), Color(0xFFF2D296)), startY = h * .1f, endY = h * .9f)) }
+                    // Käse mit Löchern
+                    rotate(-10f, o(.5f, .55f)) {
+                        drawRoundRect(br.verticalGradient(listOf(Color(0xFFFFE066), Color(0xFFF7C230)), startY = h * .34f, endY = h * .74f), o(.24f, .34f), Size(w * .52f, h * .40f), CornerRadius(w * .05f))
+                        listOf(Triple(.34f, .46f, .045f), Triple(.62f, .42f, .03f), Triple(.56f, .64f, .04f)).forEach { (x, y, r) -> drawCircle(Color(0xFFE5A91A), w * r, o(x, y)) }
+                    }
+                    // Gurke und Tomate
+                    fun cucumber(c: Offset) { drawCircle(Color(0xFF3F8F3A), w * .11f, c); drawCircle(Color(0xFFD9F0C2), w * .085f, c)
+                        listOf(0f, 120f, 240f).forEach { a -> val r = Math.toRadians(a.toDouble()); drawCircle(Color(0xFFA9D88A), w * .015f, Offset(c.x + w * .035f * kotlin.math.cos(r).toFloat(), c.y + w * .035f * kotlin.math.sin(r).toFloat())) } }
+                    cucumber(o(.36f, .70f)); cucumber(o(.62f, .36f))
+                    val t = o(.66f, .68f); drawCircle(Color(0xFFD7392F), w * .11f, t); drawCircle(Color(0xFFF2695C), w * .08f, t)
+                    listOf(30f, 150f, 270f).forEach { a -> val r = Math.toRadians(a.toDouble()); drawCircle(Color(0xFFFFD0A0), w * .016f, Offset(t.x + w * .04f * kotlin.math.cos(r).toFloat(), t.y + w * .04f * kotlin.math.sin(r).toFloat())) }
                 }
-                else -> { // Schüssel mit Beeren, Nüssen und Schokolade
-                    drawCircle(Color(0xFFE5394B), w * .12f, Offset(w * .36f, h * .38f)); drawCircle(Color(0xFF3E4FA3), w * .1f, Offset(w * .58f, h * .34f))
-                    drawRoundRect(Color(0xFF6B3E26), Offset(w * .6f, h * .3f), Size(w * .22f, h * .18f), CornerRadius(w * .03f))
-                    drawOval(Color(0xFFC98A4B), Offset(w * .18f, h * .36f), Size(w * .2f, h * .14f)); drawCircle(Color(0xFFE5394B), w * .09f, Offset(w * .5f, h * .46f))
-                    val bowl = Path().apply { moveTo(w * .04f, h * .5f); cubicTo(w * .06f, h * 1.0f, w * .94f, h * 1.0f, w * .96f, h * .5f); close() }
-                    drawPath(bowl, br.horizontalGradient(listOf(Color(0xFF2BB5A0), Color(0xFF6FD9C6), Color(0xFF1E9C88))))
-                    drawOval(Color(0xFF1E9C88), Offset(w * .04f, h * .44f), Size(w * .92f, h * .12f))
-                    drawLine(Color.White.copy(alpha = .6f), Offset(w * .2f, h * .62f), Offset(w * .3f, h * .74f), w * .05f, cap = StrokeCap.Round)
+                else -> {
+                    shadow(.12f, .84f, .76f, .12f)
+                    // hinterer Schüsselrand
+                    drawOval(Color(0xFF178A78), o(.05f, .42f), Size(w * .9f, h * .16f))
+                    // Leckereien
+                    fun strawberry(c: Offset, s: Float, a: Float) = rotate(a, c) {
+                        val p = Path().apply { moveTo(c.x - w * .12f * s, c.y - h * .06f * s)
+                            cubicTo(c.x - w * .14f * s, c.y + h * .10f * s, c.x - w * .02f * s, c.y + h * .16f * s, c.x, c.y + h * .17f * s)
+                            cubicTo(c.x + w * .02f * s, c.y + h * .16f * s, c.x + w * .14f * s, c.y + h * .10f * s, c.x + w * .12f * s, c.y - h * .06f * s)
+                            quadraticBezierTo(c.x, c.y - h * .12f * s, c.x - w * .12f * s, c.y - h * .06f * s); close() }
+                        drawPath(p, br.verticalGradient(listOf(Color(0xFFFF5A5F), Color(0xFFC81E32)), startY = c.y - h * .1f * s, endY = c.y + h * .17f * s))
+                        listOf(-.05f to .02f, .05f to .02f, 0f to .08f, -.03f to .12f, .03f to .12f).forEach { (dx, dy) -> drawCircle(Color(0xFFFFE08A), w * .012f * s, Offset(c.x + w * dx * s, c.y + h * dy * s)) }
+                        listOf(-30f, 0f, 30f).forEach { la -> rotate(la, Offset(c.x, c.y - h * .07f * s)) { drawOval(Color(0xFF3FA046), Offset(c.x - w * .025f * s, c.y - h * .13f * s), Size(w * .05f * s, h * .09f * s)) } }
+                    }
+                    drawRoundRect(br.verticalGradient(listOf(Color(0xFF8A5532), Color(0xFF5C3520))), o(.54f, .22f), Size(w * .24f, h * .22f), CornerRadius(w * .03f))
+                    drawLine(Color(0xFF4A2A18), o(.66f, .23f), o(.66f, .43f), w * .012f); drawLine(Color(0xFF4A2A18), o(.55f, .33f), o(.77f, .33f), w * .012f)
+                    strawberry(o(.34f, .36f), 1.1f, -15f)
+                    listOf(o(.52f, .44f), o(.62f, .48f), o(.44f, .50f)).forEach { c -> drawCircle(br.radialGradient(listOf(Color(0xFF6C7FD8), Color(0xFF2C3A86)), Offset(c.x - w * .02f, c.y - h * .02f), w * .07f), w * .055f, c)
+                        drawCircle(Color.White.copy(alpha = .6f), w * .012f, Offset(c.x - w * .02f, c.y - h * .02f)) }
+                    drawOval(br.verticalGradient(listOf(Color(0xFFE2B07A), Color(0xFFB57A42))), o(.20f, .44f), Size(w * .16f, h * .10f))
+                    strawberry(o(.74f, .44f), .8f, 20f)
+                    // vordere Schüssel
+                    val bowl = Path().apply { moveTo(w * .05f, h * .50f); cubicTo(w * .08f, h * 1.02f, w * .92f, h * 1.02f, w * .95f, h * .50f)
+                        quadraticBezierTo(w * .5f, h * .62f, w * .05f, h * .50f); close() }
+                    drawPath(bowl, br.horizontalGradient(listOf(Color(0xFF1E9C88), Color(0xFF5FD6C1), Color(0xFF2BB5A0), Color(0xFF168373))))
+                    drawPath(bowl, Color(0xFF12705F), style = Stroke(w * .02f))
+                    drawLine(Color.White.copy(alpha = .7f), o(.18f, .62f), o(.26f, .74f), w * .045f, cap = StrokeCap.Round)
                 }
             }
         }
