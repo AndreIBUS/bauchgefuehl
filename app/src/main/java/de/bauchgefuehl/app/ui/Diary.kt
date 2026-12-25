@@ -19,6 +19,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -357,12 +365,12 @@ private fun WaterCard(meals: List<Meal>, water: Double, goal: Int, glass: Int, o
                 WaterGlass(fill, i == full, action)
             }
         }
-        val parts = listOfNotNull("Wasser ${l(water)} l", other.takeIf { it > 0 }?.let { "andere Getränke ${l(it)} l" }, "1 Glas = $glass ml")
+        val parts = listOfNotNull("Wasser ${l(water)} l", other.takeIf { it > 0 }?.let { "andere ${l(it)} l" }, "Glas $glass ml")
         Muted(parts.joinToString(" · "), Modifier.padding(top = 6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             FilledTonalButton(onClick = { onWater(glass.toDouble()) }) { Text("+ Glas Wasser") }
             if (water > 0) OutlinedButton(onClick = { onWater(-minOf(glass.toDouble(), water)) }) { Text("−") }
-            TextButton(onClick = onOther) { Text("Anderes Getränk") }
+            TextButton(onClick = onOther) { Text("Anderes") }
         }
     }
 }
@@ -371,24 +379,48 @@ private val WaterBlue = Color(0xFF3B8FD9)
 
 @Composable
 private fun WaterGlass(fill: Float, next: Boolean, onClick: (() -> Unit)?) {
-    val line = if (next) WaterBlue else MaterialTheme.colorScheme.outline
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.3f
     androidx.compose.foundation.Canvas(
-        Modifier.size(width = 30.dp, height = 40.dp).let { if (onClick != null) it.clickable(onClick = onClick) else it }
+        Modifier.size(width = 34.dp, height = 48.dp).let { if (onClick != null) it.clickable(onClick = onClick) else it }
     ) {
-        val w = size.width; val h = size.height; val inset = w * 0.16f
-        fun x(y: Float, left: Boolean) = if (left) inset * (y / h) else w - inset * (y / h)
-        // Glas schmaler nach unten: oben volle Breite, unten um inset eingezogen
-        val path = androidx.compose.ui.graphics.Path().apply { moveTo(0f, 0f); lineTo(inset, h); lineTo(w - inset, h); lineTo(w, 0f); close() }
+        val w = size.width; val h = size.height
+        val rimH = h * 0.16f                 // Höhe der Öffnungs-Ellipse (Blick leicht von oben)
+        val top = rimH / 2; val bottom = h - h * 0.07f
+        val inset = w * 0.14f
+        fun xl(y: Float) = inset * ((y - top) / (bottom - top))
+        fun xr(y: Float) = w - xl(y)
+        val botW = w - 2 * inset; val botH = rimH * 0.7f
+        // weicher Schatten unter dem Glas
+        drawOval(Color.Black.copy(alpha = if (dark) 0.35f else 0.12f), Offset(inset - w * 0.06f, bottom - botH * 0.1f), Size(botW + w * 0.12f, botH * 0.9f))
+        // Glaskörper: zarter Verlauf, rundum zu den Rändern etwas dunkler
+        val body = Path().apply {
+            moveTo(0f, top); lineTo(inset, bottom)
+            arcTo(Rect(inset, bottom - botH / 2, w - inset, bottom + botH / 2), 180f, -180f, false)
+            lineTo(w, top); close() }
+        drawPath(body, Brush.horizontalGradient(listOf(Color(0x33A9C7E8), Color(0x14FFFFFF), Color(0x10FFFFFF), Color(0x33A9C7E8))))
         if (fill > 0f) {
-            val top = h * (1f - fill * 0.88f)
-            val water = androidx.compose.ui.graphics.Path().apply { moveTo(x(top, true), top); lineTo(inset, h); lineTo(w - inset, h); lineTo(x(top, false), top); close() }
-            drawPath(water, WaterBlue.copy(alpha = 0.85f))
+            val wy = bottom - (bottom - top) * fill * 0.86f
+            val ww = xr(wy) - xl(wy); val wh = rimH * (ww / w)
+            val water = Path().apply {
+                moveTo(xl(wy), wy); lineTo(inset, bottom)
+                arcTo(Rect(inset, bottom - botH / 2, w - inset, bottom + botH / 2), 180f, -180f, false)
+                lineTo(xr(wy), wy); close() }
+            drawPath(water, Brush.horizontalGradient(listOf(Color(0xFF1F6FC2), Color(0xFF4FA6EE), Color(0xFF6BB8F5), Color(0xFF2A7BCF)), startX = 0f, endX = w))
+            // Wasseroberfläche als helle Ellipse
+            drawOval(Brush.verticalGradient(listOf(Color(0xFFB9E0FF), Color(0xFF7CC0F7)), startY = wy - wh / 2, endY = wy + wh / 2), Offset(xl(wy), wy - wh / 2), Size(ww, wh))
         }
-        drawPath(path, line, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        val edge = if (next) WaterBlue else Color(0xFF9DB3CC)
+        val sw = 1.6.dp.toPx()
+        drawLine(edge, Offset(0f, top), Offset(inset, bottom), sw); drawLine(edge, Offset(w, top), Offset(w - inset, bottom), sw)
+        drawArc(edge, 0f, 180f, false, Offset(inset, bottom - botH / 2), Size(botW, botH), style = Stroke(sw))
+        // Glasrand (Öffnung)
+        drawOval(edge, Offset(0f, 0f), Size(w, rimH), style = Stroke(sw))
+        // Lichtreflex links
+        drawLine(Color.White.copy(alpha = 0.75f), Offset(w * 0.2f, top + rimH * 0.8f), Offset(w * 0.27f, bottom - botH * 1.2f), w * 0.07f, cap = StrokeCap.Round)
         if (next && fill == 0f) {
-            val c = androidx.compose.ui.geometry.Offset(w / 2, h * 0.55f); val r = w * 0.16f
-            drawLine(WaterBlue, c.copy(x = c.x - r), c.copy(x = c.x + r), 2.dp.toPx())
-            drawLine(WaterBlue, c.copy(y = c.y - r), c.copy(y = c.y + r), 2.dp.toPx())
+            val c = Offset(w / 2, h * 0.58f); val r = w * 0.16f
+            drawLine(WaterBlue, c.copy(x = c.x - r), c.copy(x = c.x + r), 2.2.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(WaterBlue, c.copy(y = c.y - r), c.copy(y = c.y + r), 2.2.dp.toPx(), cap = StrokeCap.Round)
         }
     }
 }
@@ -403,7 +435,7 @@ private fun MealsCard(meals: List<Meal>, goal: Int?, onAdd: (String) -> Unit) {
             val ms = meals.filter { it.meal == k }
             val mac = Macros.of(ms.flatMap { it.items })
             Row(Modifier.fillMaxWidth().clickable { onAdd(k) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                QuickIcon("meal", Modifier.size(34.dp))
+                MealIcon(k)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(k + if (ms.isNotEmpty()) " · ${mac.kcal.roundToInt()} kcal" else "", fontWeight = FontWeight.SemiBold)
                     Muted(if (ms.isNotEmpty()) ms.flatMap { it.items }.joinToString(", ") { it.name }.take(60)
