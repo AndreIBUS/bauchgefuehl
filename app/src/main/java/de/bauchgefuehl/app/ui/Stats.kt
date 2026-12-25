@@ -182,7 +182,7 @@ private fun AiAssessment(a: Analysis) {
             Text("Passende Studien aus PubMed einbeziehen", fontSize = 15.sp)
         }
         if (!ClaudeAi.enabled(ctx)) {
-            Muted("Claude bewertet deine Daten ausführlich in Worten – kostenlos über die Claude-App mit deinem claude.ai-Konto. Gesendet wird die Auswertung ohne Namen.")
+            Explain("Ausführliche Einschätzung in Worten", "Claude bewertet deine Daten ausführlich in Worten – kostenlos über die Claude-App mit deinem claude.ai-Konto. Gesendet wird die Auswertung ohne Namen.")
             Button(enabled = !busy, onClick = {
                 if (de.bauchgefuehl.app.ai.ClaudeShare.installed(ctx)) scope.launch {
                     busy = true; val lit = literature(); busy = false

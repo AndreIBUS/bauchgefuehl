@@ -16,7 +16,7 @@ import de.bauchgefuehl.app.logic.Analysis
 @Composable
 fun BeliefSection(beliefs: List<Belief>, analysis: Analysis?, onChange: (List<Belief>) -> Unit) {
     SectionCard("Meine Erfahrungen") {
-        Muted("Was du an dir beobachtest, z. B. „Pflaumen machen mir ein mulmiges Gefühl“ oder „Wenig Schlaf bekommt mir nicht“. Die App prüft es an deinen Einträgen, und es steht im Arztbericht.")
+        Explain("Eigene Beobachtungen, mit den Einträgen geprüft", "Was du an dir beobachtest, z. B. „Pflaumen machen mir ein mulmiges Gefühl“ oder „Wenig Schlaf bekommt mir nicht“. Die App prüft es an deinen Einträgen, und es steht im Arztbericht.")
         beliefs.forEachIndexed { i, b ->
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = LocalExtra.current.line)
             Row(verticalAlignment = Alignment.Top) {

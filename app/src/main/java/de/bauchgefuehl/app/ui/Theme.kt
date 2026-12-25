@@ -61,14 +61,14 @@ fun BauchTheme(mode: String, content: @Composable () -> Unit) {
     val dark = when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     val cs = if (dark) darkColorScheme(
         primary = Apricot, onPrimary = Color(0xFF2A1406), primaryContainer = Color(0xFF4A2A16), onPrimaryContainer = Color(0xFFFFC79C),
-        secondary = SageLight, onSecondary = Color(0xFF13240F), secondaryContainer = Color(0xFF2E4430), onSecondaryContainer = Color(0xFFD5EAD5),
+        secondary = SageLight, onSecondary = Color(0xFF13240F), secondaryContainer = Color(0xFF4A2A16), onSecondaryContainer = Color(0xFFFFC79C),
         background = Color(0xFF121319), onBackground = Color(0xFFF0F1F6), surface = Color(0xFF121319), onSurface = Color(0xFFF0F1F6),
         surfaceContainer = Color(0xFF1D1E27), surfaceContainerLow = Color(0xFF181920), surfaceContainerHigh = Color(0xFF262833),
         surfaceVariant = Color(0xFF2C222A), onSurfaceVariant = Color(0xFFB5A5AE), outline = Color(0xFF5A4752), outlineVariant = Color(0xFF3A2D36),
         error = Color(0xFFFF8A70),
     ) else lightColorScheme(
         primary = Color(0xFFFF8A3D), onPrimary = Color.White, primaryContainer = Color(0xFFFFE7D6), onPrimaryContainer = Color(0xFF8A3A0A),
-        secondary = Color(0xFF1FAF8B), onSecondary = Color.White, secondaryContainer = Color(0xFFD7F4EA), onSecondaryContainer = Color(0xFF0B4A3A),
+        secondary = Color(0xFF1FAF8B), onSecondary = Color.White, secondaryContainer = Color(0xFFFFE7D6), onSecondaryContainer = Color(0xFF8A3A0A),
         background = Color(0xFFF4F5F9), onBackground = Color(0xFF1F1D2B), surface = Color(0xFFF4F5F9), onSurface = Color(0xFF1F1D2B),
         surfaceContainer = Color.White, surfaceContainerLow = Color.White, surfaceContainerHigh = Color(0xFFECEEF4),
         surfaceVariant = Color(0xFFECEEF4), onSurfaceVariant = Color(0xFF6A6E80), outline = Color(0xFFD3D6E0), outlineVariant = Color(0xFFE5E7EE),

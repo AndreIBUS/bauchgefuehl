@@ -35,7 +35,7 @@ fun MedReminderSection(prefs: Prefs, profile: Profile) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Regelmäßige Medikamente", fontWeight = FontWeight.SemiBold)
-                Muted("Fragt zur Einnahmezeit „Medikamente eingenommen?“. Ein Tipp auf „Eingenommen“ trägt alle auf einmal ein. Kommt nicht, wenn schon alles eingetragen ist.")
+                Explain("Fragt zur Einnahmezeit nach", "Fragt zur Einnahmezeit „Medikamente eingenommen?“. Ein Tipp auf „Eingenommen“ trägt alle auf einmal ein. Kommt nicht, wenn schon alles eingetragen ist.")
             }
             Switch(prefs.medOn, { change(on = it) })
         }

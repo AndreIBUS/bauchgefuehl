@@ -45,7 +45,7 @@ fun DoctorReportCard(a: Analysis, prefs: Prefs, onQuestions: ((List<de.bauchgefu
     }
 
     SectionCard("Arztbericht (PDF)") {
-        Muted("Mehrseitiger Bericht mit Profil, Medikation, Warnzeichen, Grafiken, möglichen Auslösern und Tagesprotokoll. Zum Mailen, per WhatsApp schicken oder Ausdrucken – am besten vor dem Termin an die Praxis.")
+        Explain("Mehrseitiger Bericht fürs Arztgespräch", "Mehrseitiger Bericht mit Profil, Medikation, Warnzeichen, Grafiken, möglichen Auslösern und Tagesprotokoll. Zum Mailen, per WhatsApp schicken oder Ausdrucken – am besten vor dem Termin an die Praxis.")
         Text("Zeitraum", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             periods.forEach { (d, l) -> FilterChip(selected = prefs.reportDays == d, onClick = { prefs.changeReport(days = d) }, label = { Text(l) }) }

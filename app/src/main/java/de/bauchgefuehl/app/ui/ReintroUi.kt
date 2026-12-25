@@ -106,9 +106,9 @@ fun ReintroScreen(profile: Profile, entries: List<Entry>, onSave: (List<Challeng
     var cancel by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(onBack = onClose)
     Scaffold(topBar = {
-        Row(Modifier.fillMaxWidth().background(LocalExtra.current.header).statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Schließen", tint = Color(0xFFFBEEE4)) }
-            Text("FODMAP wieder einführen", color = Color(0xFFFBEEE4), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth().background(HeaderGradient).statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Schließen", tint = Color.White) }
+            Text("FODMAP wieder einführen", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
         }
     }, contentWindowInsets = WindowInsets(0)) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {

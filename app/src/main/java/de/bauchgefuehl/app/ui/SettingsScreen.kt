@@ -89,7 +89,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                 Health.needsUpdate(ctx) -> { Muted("Health Connect muss aktualisiert werden."); OpenStore(ctx) }
                 !Health.available(ctx) -> { Muted("Health Connect ist auf diesem Gerät nicht installiert."); OpenStore(ctx) }
                 granted.isEmpty() -> {
-                    Muted("Schritte, Schlaf, Puls, Ruhepuls, HRV, Sauerstoff, Atemfrequenz, Temperatur, Training, Gewicht, Kalorien und Perioden automatisch übernehmen (Mi Fitness, Samsung Health, Fitbit, Google Fit, Zyklus-Apps u. a.). Nur lesend.")
+                    Explain("Schritte, Schlaf, Puls und mehr", "Schritte, Schlaf, Puls, Ruhepuls, HRV, Sauerstoff, Atemfrequenz, Temperatur, Training, Gewicht, Kalorien und Perioden automatisch übernehmen (Mi Fitness, Samsung Health, Fitbit, Google Fit, Zyklus-Apps u. a.). Nur lesend.")
                     Button(onClick = { hcLauncher.launch(Health.PERMISSIONS) }, modifier = Modifier.padding(top = 10.dp)) { Text("Verbinden") }
                 }
                 else -> {
@@ -114,7 +114,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                     else { prefs.changeReminders(on); Reminders.schedule(ctx) }
                 })
             }
-            Muted("Fragt zu festen Zeiten nach deinem Befinden. In der Benachrichtigung kannst du direkt Entspannt, Mittel oder Gestresst antippen.")
+            Explain("Fragt zu festen Zeiten nach dem Befinden", "Fragt zu festen Zeiten nach deinem Befinden. In der Benachrichtigung kannst du direkt Entspannt, Mittel oder Gestresst antippen.")
             if (prefs.remindersOn) {
                 prefs.reminderTimes.forEachIndexed { i, (h, m) ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
@@ -147,7 +147,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Bitte trinken", fontWeight = FontWeight.SemiBold)
-                    Muted("Erinnert, wenn du so lange nichts getrunken hast. In der Benachrichtigung „+1 Glas“ antippen trägt es gleich ein.")
+                    Explain("Erinnert ans Trinken", "Erinnert, wenn du so lange nichts getrunken hast. In der Benachrichtigung „+1 Glas“ antippen trägt es gleich ein.")
                 }
                 Switch(prefs.drinkOn, { nudge(drink = it) })
             }
@@ -194,7 +194,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                 Label("Wieder sperren nach")
                 val opts = linkedMapOf(0 to "sofort", 60 to "1 Minute", 300 to "5 Minuten", 900 to "15 Minuten")
                 ChipsSingle(opts.values.toList(), opts[prefs.lockTimeout] ?: "1 Minute") { v -> prefs.changeLock(timeout = opts.entries.first { it.value == v }.key) }
-                Muted("Zeit, die die App im Hintergrund sein darf (z. B. beim Wechsel zur Claude-App). Die Vorschau unter „Zuletzt verwendet“ wird ausgeblendet.")
+                Explain("Wann die App-Sperre greift", "Zeit, die die App im Hintergrund sein darf (z. B. beim Wechsel zur Claude-App). Die Vorschau unter „Zuletzt verwendet“ wird ausgeblendet.")
             }
         } }
 
@@ -247,7 +247,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
 
         SectionCard("Lebensmittelsuche") {
             Text("Bevorzugte Läden", fontWeight = FontWeight.SemiBold)
-            Muted("Produkte aus diesen Läden stehen in der Online-Suche oben (erkannt am Laden oder an der Eigenmarke, z. B. Milbona → Lidl). Andere Treffer bleiben darunter sichtbar.")
+            Explain("Deine Läden zuerst in der Suche", "Produkte aus diesen Läden stehen in der Online-Suche oben (erkannt am Laden oder an der Eigenmarke, z. B. Milbona → Lidl). Andere Treffer bleiben darunter sichtbar.")
             Spacer(Modifier.height(6.dp))
             ChipsMulti(Shops.ALL.associate { it.key to it.name }, prefs.shops) { k -> prefs.changeShops(if (k in prefs.shops) prefs.shops - k else prefs.shops + k) }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
@@ -270,7 +270,7 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
         AutoBackupSection()
 
         SectionCard("Export und Backup") {
-            Muted("Beim Speichern kannst du Google Drive als Ziel wählen. Außerdem sichert Android die App-Daten automatisch in deinem Google-Konto, wenn die Gerätesicherung aktiv ist.")
+            Explain("Sicherung auf Google Drive möglich", "Beim Speichern kannst du Google Drive als Ziel wählen. Außerdem sichert Android die App-Daten automatisch in deinem Google-Konto, wenn die Gerätesicherung aktiv ist.")
             Button(onClick = { pending = analysis().csv(); createDoc.launch("bauchgefuehl-$stamp.csv") }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("CSV exportieren (Excel, Google Tabellen)") }
             OutlinedButton(onClick = { scope.launch { pending = repo.exportJson(); createDoc.launch("bauchgefuehl-backup-$stamp.json") } }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Backup speichern") }
             OutlinedButton(onClick = { openDoc.launch(arrayOf("application/json", "text/plain", "*/*")) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Backup einlesen (auch aus der Web-Version)") }
@@ -410,7 +410,7 @@ private fun AutoBackupSection() {
     }
     SectionCard("Automatische Sicherung") {
         if (uri == null) {
-            Muted("Sichert deine Einträge einmal täglich von selbst in eine Datei, die du auswählst. Tipp: In der Dateiauswahl links „Drive“ wählen – dann liegt das Backup in deinem Google Drive. Ein extra Login ist nicht nötig.")
+            Explain("Tägliche Sicherung in eine Datei", "Sichert deine Einträge einmal täglich von selbst in eine Datei, die du auswählst. Tipp: In der Dateiauswahl links „Drive“ wählen – dann liegt das Backup in deinem Google Drive. Ein extra Login ist nicht nötig.")
             Button(onClick = { pick.launch("bauchgefuehl-auto-backup.json") }, enabled = !busy, modifier = Modifier.padding(top = 10.dp)) { Text("Backup-Datei wählen") }
         } else {
             Text(name, fontWeight = FontWeight.SemiBold)
@@ -435,7 +435,7 @@ private fun VisionSection() {
     var dl by remember { mutableStateOf<Float?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
     SectionCard("Fotoerkennung offline") {
-        Muted("„Foto vom Essen“ erkennt Gerichte direkt auf dem Handy – kostenlos, ohne Internet, das Foto bleibt auf dem Gerät. Erkannt werden rund 2000 Gerichte (z. B. Pizza, Lasagne, Schnitzel, Suppe, Kuchen), keine einzelnen Zutaten oder Mengen.")
+        Explain("Erkennung auf dem Handy, ohne Internet", "„Foto vom Essen“ erkennt Gerichte direkt auf dem Handy – kostenlos, ohne Internet, das Foto bleibt auf dem Gerät. Erkannt werden rund 2000 Gerichte (z. B. Pizza, Lasagne, Schnitzel, Suppe, Kuchen), keine einzelnen Zutaten oder Mengen.")
         if (ready) {
             Text("✓ Eingerichtet (${FoodVision.MB} MB)", fontWeight = FontWeight.SemiBold, color = Sage, modifier = Modifier.padding(top = 10.dp))
             TextButton(onClick = { FoodVision.delete(ctx); ready = false; msg = null }) { Text("Modell löschen") }
@@ -468,7 +468,7 @@ private fun InputLogSection() {
         Text("Für Rückmeldungen: Eingabe-Protokoll " + if (open) "▴" else "▾", color = LocalExtra.current.muted)
     }
     if (open) Box(Modifier.bringIntoViewRequester(bring)) { SectionCard("Eingabe-Protokoll", collapsible = false) {
-        Muted("Hält fest, woher Lebensmittel und Medikamente kamen (Barcode, Suche, Foto, Zutatenliste, KI, Medikationsplan) und was die App daraus gemacht hat: Nährwerte, Auslöser und warum, Alkohol, Koffein, Süßstoff. Bleibt auf dem Handy, bis du es selbst teilst – zum Beispiel per WhatsApp zusammen mit einem Foto der Verpackung, wenn etwas falsch erkannt wurde.")
+        Explain("Woher Lebensmittel und Medikamente kamen", "Hält fest, woher Lebensmittel und Medikamente kamen (Barcode, Suche, Foto, Zutatenliste, KI, Medikationsplan) und was die App daraus gemacht hat: Nährwerte, Auslöser und warum, Alkohol, Koffein, Süßstoff. Bleibt auf dem Handy, bis du es selbst teilst – zum Beispiel per WhatsApp zusammen mit einem Foto der Verpackung, wenn etwas falsch erkannt wurde.")
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { on = !on; InputLog.setEnabled(ctx, on) }.padding(top = 8.dp)) {
             Text("Protokoll führen", Modifier.weight(1f))
             Switch(checked = on, onCheckedChange = { on = it; InputLog.setEnabled(ctx, it) })
@@ -564,7 +564,7 @@ private fun AiKeySection() {
     val ctx = LocalContext.current
     var provider by remember { mutableStateOf(OtherAi.provider(ctx)) }
     SectionCard("KI-Funktionen (optional)") {
-        Muted("Ohne Schlüssel und kostenlos: Fotos, Beschreibungen und die Einschätzung laufen über die Claude-App mit deinem claude.ai-Konto (senden, Antwort kopieren, zurück). Zutatenlisten liest die App selbst.")
+        Explain("Kostenlos über die Claude-App", "Ohne Schlüssel und kostenlos: Fotos, Beschreibungen und die Einschätzung laufen über die Claude-App mit deinem claude.ai-Konto (senden, Antwort kopieren, zurück). Zutatenlisten liest die App selbst.")
         Muted("Optional bequemer – alles direkt in der App: eigener API-Schlüssel bei einem KI-Anbieter deiner Wahl.", Modifier.padding(top = 6.dp))
         Label("Anbieter")
         val opts = linkedMapOf("claude" to "Claude (Anthropic)").apply { OtherAi.PROVIDERS.forEach { put(it.key, it.name) } }
@@ -602,7 +602,7 @@ private fun OtherKeyBlock(p: String) {
     info.keyUrl?.let { u -> OutlinedButton(onClick = { open(u) }, modifier = Modifier.padding(top = 6.dp)) { Text("Schlüssel holen") } }
     if (p == "custom") OutlinedTextField(base, { base = it.trim() }, label = { Text("Adresse, z. B. https://…/v1") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
     OutlinedTextField(model, { model = it.trim() }, label = { Text("Modell") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-    Muted("Für Fotos muss das Modell Bilder verstehen. Der Vorschlag passt; ändern nur, wenn du ein anderes nutzen möchtest.")
+    Explain("Modell muss Bilder verstehen", "Für Fotos muss das Modell Bilder verstehen. Der Vorschlag passt; ändern nur, wenn du ein anderes nutzen möchtest.")
     if (key.isNotBlank()) {
         Text("✓ KI aktiv über ${info.name}", fontWeight = FontWeight.SemiBold, color = Sage, modifier = Modifier.padding(top = 10.dp))
         Muted("Schlüssel: ${key.take(6)}…${key.takeLast(4)}")

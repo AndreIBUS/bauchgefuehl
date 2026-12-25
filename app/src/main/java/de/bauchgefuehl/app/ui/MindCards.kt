@@ -125,7 +125,7 @@ private fun WeekChart(weeks: List<Mind.Week>) {
 @Composable
 private fun HeadGutCard(m: Mind) {
     SectionCard("Kopf und Bauch") {
-        Muted("Bauchschmerz (0–10) in den 12 Stunden nach einem Befinden-Eintrag. Der Strich zeigt den Wert der entspannteren Gruppe.")
+        Explain("Bauchschmerz in 12 h danach · Strich: entspannt", "Bauchschmerz (0–10) in den 12 Stunden nach einem Befinden-Eintrag. Der Strich zeigt den Wert der entspannteren Gruppe.")
         m.headToGut.forEach { c ->
             Text(c.factor, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
             BarRow(c.highLabel, "${c.high.n} Einträge", (c.high.pain ?: 0.0) / 10, (c.low.pain ?: 0.0) / 10, c.notable, c.high.pain?.de() ?: "–", "Schmerz")

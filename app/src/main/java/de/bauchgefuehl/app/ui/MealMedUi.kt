@@ -34,7 +34,7 @@ fun MealMedSection(list: List<MealMed>, onChange: (List<MealMed>) -> Unit) {
     var edit by remember { mutableStateOf<MealMed?>(null) }
     var add by remember { mutableStateOf(false) }
     SectionCard("Medikamente zur Mahlzeit") {
-        Muted("Für Mittel, die sich nach dem Essen richten – z. B. Pankreatin (Pangrol, Kreon) nach Fett oder Laktase nach Laktose. Die App schlägt bei jeder Mahlzeit die Menge vor und du zählst, was du genommen hast. Optional: ohne Eintrag erscheint nichts davon.")
+        Explain("Mittel, die sich nach dem Essen richten", "Für Mittel, die sich nach dem Essen richten – z. B. Pankreatin (Pangrol, Kreon) nach Fett oder Laktase nach Laktose. Die App schlägt bei jeder Mahlzeit die Menge vor und du zählst, was du genommen hast. Optional: ohne Eintrag erscheint nichts davon.")
         list.forEach { mm ->
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(mm.name, fontWeight = FontWeight.SemiBold); Muted(mm.summary()) }
