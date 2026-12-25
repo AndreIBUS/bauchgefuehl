@@ -14,6 +14,8 @@ object Literature {
         val m = a.mind
         if (m.headToGut.any { it.notable && it.factor != "Schlaf" } || a.life.any { it.label.startsWith("Stress hoch") && (it.rate.r ?: 0.0) - (a.badShare ?: 0.0) >= 0.15 })
             out += PubMed.Topic("stress", "Stress und Bauch", "psychological stress OR anxiety OR gut-brain axis")
+        if (m.body.any { it.key in setOf("kreislauf", "schwindel", "schwitzen", "kaltschweiss", "herzrasen", "zittern") })
+            out += PubMed.Topic("vegetativ", "Kreislauf, Schwitzen und Bauch", "autonomic nervous system OR heart rate variability OR vasovagal OR extraintestinal symptoms")
         if ((a.outing?.avgAnx ?: 0.0) >= 4 || (m.worryCheck?.n ?: 0) >= 3)
             out += PubMed.Topic("psycho", "Hypnose und Verhaltenstherapie", "gut-directed hypnotherapy OR cognitive behavioral therapy")
         if (a.cycle.hasData && a.cycle.worseAround(a.cycleStats)) out += PubMed.Topic("zyklus", "Zyklus und Periode", "menstrual cycle OR menstruation OR premenstrual")

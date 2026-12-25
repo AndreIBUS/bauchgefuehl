@@ -23,4 +23,16 @@ class BodySymptomTest {
         assertTrue(m.report().contains("Schwindel 2-mal"))
         assertTrue(m.body.none { it.key == "herzrasen" })
     }
+
+    @Test fun omenBeforeBadStool() {
+        val e = mutableListOf<Entry>()
+        for (i in 0 until 4) {
+            val ts = t0 + i * day
+            e += Mood(ts = ts, stress = 3, mood = 5, sleepQ = null, flags = listOf("schwitzen"))
+            e += Stool(ts = ts + 30 * 60_000L, bristol = if (i < 3) 7 else 4, urgency = if (i < 3) 8 else 2, pain = if (i < 3) 5 else 0, bloating = 0, flags = emptyList())
+        }
+        val b = Analysis(e, emptyList(), Profile()).mind.body.first()
+        assertEquals(3, b.beforeBad)
+        assertTrue(b.context.contains("3× kurz vor auffälligem Stuhlgang"))
+    }
 }
