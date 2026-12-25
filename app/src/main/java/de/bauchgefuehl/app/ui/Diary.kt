@@ -1,6 +1,11 @@
 package de.bauchgefuehl.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -60,37 +65,16 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
     val list = entries.filter { it.ts.localDate() == day }.sortedBy { it.ts }
     val hd = days.firstOrNull { it.date == day.toString() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { Header("Bauchgefühl", today.long()) }
+        item { val now = java.time.LocalTime.now(); Header(Greeting.hello(now.hour), Greeting.prompt(now.hour, entries.filter { it.ts.localDate() == today }), kicker = today.long()) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null)), Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Medikament", Edit.D(null)))
                     .forEach { (k, label, e) ->
-                        Surface(onClick = { onEdit(e) }, shape = RoundedCornerShape(16.dp), color = if (k == "meal") Apricot else MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.weight(1f).height(96.dp), shadowElevation = if (k == "meal") 3.dp else 1.dp) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                QuickIcon(k)
-                                FitText(label, androidx.compose.ui.text.TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = if (k == "meal") Color(0xFF2A1406) else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 3.dp))
-                            }
-                        }
+                        QuickTile(k, label, Modifier.weight(1f)) { onEdit(e) }
                     }
             }
         }
-        if (update != null) item { SectionCard { UpdateBox(update, onSkipUpdate) } }
-        if (repairCount > 0) item {
-            SectionCard("Nährwerte ergänzen") {
-                Text("Bei $repairCount älteren Mahlzeiten fehlen Kohlenhydrate und Eiweiß, teils stimmen auch die Kalorien nicht. Sie wurden vor Version 0.10 erfasst.", fontSize = 15.sp, lineHeight = 21.sp)
-                Muted("Ergänzt wird aus der Produktdatenbank (gescannte Produkte, braucht Internet) oder mit Richtwerten aus der eingebauten Tabelle. Menge und Name bleiben.", Modifier.padding(top = 4.dp))
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = onRepair, enabled = !repairBusy) { Text(if (repairBusy) "Ergänze …" else "Jetzt ergänzen") }
-                    TextButton(onClick = onHideRepair, enabled = !repairBusy) { Text("Ausblenden") }
-                }
-            }
-        }
-        feverAlarm(entries, days = days)?.let { t -> item { FeverCard(t) } }
-        item { ReintroCard(profile, entries, onReintro) { onEdit(Edit.R) } }
-        if (day == today && medOn) item { MedTodayCard(profile, entries, medTimes, medSlots, onSaveAll) { onEdit(Edit.D(null)) } }
-        if (day == today) item { UsualMealCard(entries, profile.mealMeds.isEmpty(), { onSaveAll(listOf(it)) }) { onEdit(Edit.M(null, it.meal, template = it)) } }
-        if (calm != null) item { CalmCard(calm, entries.filterIsInstance<Stool>().firstOrNull { it.id == calm.stoolId }, onCalm, onEdit) }
+        if (day == today) item { StreakCard(entries, medOn) }
         if (profile.sex == "w" || entries.any { it is Menses }) item { CycleCard(entries, cycleWorse, onPeriodStart, onPeriodEnd, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -309,13 +293,15 @@ private fun KcalArc(progress: Float) {
     val track = LocalExtra.current.soft
     val over = MaterialTheme.colorScheme.error
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-        val stroke = 9.dp.toPx()
+        val stroke = 12.dp.toPx()
         val d = minOf(size.width, size.height * 1.2f) - stroke
         val tl = androidx.compose.ui.geometry.Offset((size.width - d) / 2, stroke / 2 + 2.dp.toPx())
         val sz = androidx.compose.ui.geometry.Size(d, d)
         val st = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         drawArc(track, 150f, 240f, false, tl, sz, style = st)
-        if (progress >= 0.01f) drawArc(if (progress > 1f) over else Apricot, 150f, 240f * progress.coerceAtMost(1f), false, tl, sz, style = st)
+        if (progress >= 0.01f) { if (progress > 1f) drawArc(over, 150f, 240f, false, tl, sz, style = st)
+            else drawArc(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFFFB067), Color(0xFFFF7A59)), tl, androidx.compose.ui.geometry.Offset(tl.x + d, tl.y)),
+                150f, 240f * progress, false, tl, sz, style = st) }
     }
 }
 
@@ -488,6 +474,82 @@ private fun CycleCard(entries: List<Entry>, worse: Boolean, onStart: () -> Unit,
                 FitText(label, MaterialTheme.typography.labelLarge) }
             OutlinedIconButton(onClick = { onEdit(Edit.P(null)) }, modifier = Modifier.padding(start = Space.s)) {
                 Icon(Icons.Default.DateRange, "Anderer Tag") }
+        }
+    }
+}
+
+/** Begrüßung je nach Tageszeit und eine passende, freundliche Frage. */
+object Greeting {
+    fun hello(h: Int) = when (h) { in 5..10 -> "Guten Morgen"; in 11..17 -> "Hallo"; in 18..22 -> "Guten Abend"; else -> "Hallo" }
+    fun prompt(h: Int, today: List<Entry>): String {
+        val meals = today.filterIsInstance<Meal>().filter { !it.id.startsWith("water-") }
+        return when {
+            h in 5..10 && meals.isEmpty() -> "Schon gefrühstückt?"
+            h in 11..14 && meals.none { java.time.Instant.ofEpochMilli(it.ts).atZone(java.time.ZoneId.systemDefault()).hour >= 11 } -> "Was gab's zu Mittag?"
+            h >= 18 && today.none { it is Mood } -> "Wie war dein Tag? Kurz das Befinden eintragen."
+            today.isEmpty() -> "Wie geht's deinem Bauch heute?"
+            else -> "Schön, dass du dabei bist."
+        }
+    }
+    /** Tage in Folge mit mindestens einem Eintrag, bis heute (oder gestern, falls heute noch nichts eingetragen ist). */
+    fun streak(entries: List<Entry>, today: LocalDate = LocalDate.now()): Int {
+        val days = entries.map { it.ts.localDate() }.toSet()
+        var d = if (today in days) today else today.minusDays(1)
+        var n = 0
+        while (d in days) { n++; d = d.minusDays(1) }
+        return n
+    }
+}
+
+private fun catColor(k: String) = when (k) { "meal" -> Cat.meal; "stool" -> Cat.stool; "mood" -> Cat.mood; else -> Cat.med }
+
+/** Eintragen-Kachel: weiß, mit farbigem Symbolkreis; gibt beim Antippen leicht nach. */
+@Composable
+private fun QuickTile(k: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.94f else 1f, label = "tile")
+    Surface(onClick = onClick, interactionSource = src, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp,
+        modifier = modifier.height(100.dp).graphicsLayer { scaleX = scale; scaleY = scale }) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Box(Modifier.size(50.dp).clip(CircleShape).background(catColor(k).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { QuickIcon(k, Modifier.size(34.dp)) }
+            FitText(label, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 13.sp, fontWeight = FontWeight.Bold), modifier = Modifier.padding(top = 6.dp, start = 3.dp, end = 3.dp))
+        }
+    }
+}
+
+/** Tagesring (welche Bereiche heute schon eingetragen sind) und Serien-Hinweis – ohne Druck. */
+@Composable
+private fun StreakCard(entries: List<Entry>, medOn: Boolean) {
+    val today = LocalDate.now()
+    val t = entries.filter { it.ts.localDate() == today }
+    val areas = buildList {
+        add("meal" to t.any { it is Meal && !it.id.startsWith("water-") }); add("stool" to t.any { it is Stool }); add("mood" to t.any { it is Mood })
+        if (medOn) add("med" to t.any { it is Med })
+    }
+    val done = areas.count { it.second }
+    val streak = remember(entries) { Greeting.streak(entries, today) }
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                val track = LocalExtra.current.soft
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val st = androidx.compose.ui.graphics.drawscope.Stroke(7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    val n = areas.size; val gap = 14f; val seg = 360f / n
+                    areas.forEachIndexed { i, (k, ok) ->
+                        drawArc(if (ok) catColor(k) else track, -90f + i * seg + gap / 2, seg - gap, false,
+                            topLeft = androidx.compose.ui.geometry.Offset(st.width / 2, st.width / 2),
+                            size = androidx.compose.ui.geometry.Size(size.width - st.width, size.height - st.width), style = st)
+                    }
+                }
+                Text("$done/${areas.size}", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+            }
+            Column(Modifier.weight(1f).padding(start = Space.l)) {
+                FitText(when { streak >= 2 -> "$streak Tage in Folge dabei"; done == areas.size -> "Heute alles eingetragen"; else -> "Heute ${done} von ${areas.size} Bereichen" },
+                    MaterialTheme.typography.titleMedium)
+                FitText(if (streak >= 2) "Je mehr Tage, desto genauer die Auswertung" else "Jeder Eintrag macht die Auswertung genauer",
+                    androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 14.sp), color = LocalExtra.current.muted)
+            }
         }
     }
 }

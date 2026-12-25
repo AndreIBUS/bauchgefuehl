@@ -20,6 +20,16 @@ val Nunito = FontFamily(
     Font(R.font.nunito_semibold, FontWeight.SemiBold), Font(R.font.nunito_bold, FontWeight.Bold), Font(R.font.nunito_extrabold, FontWeight.ExtraBold),
 )
 
+/** Entwurf: Kopfbereich „hell“ (ohne Balken) oder „verlauf“ (sanfter Farbverlauf). */
+object Look { var header = "verlauf" }
+
+/** Eine frische Farbe je Bereich: zieht sich durch Kacheln, Tagebuch und Auswertung. */
+object Cat { val meal = Color(0xFFFF8A3D); val stool = Color(0xFFE09A2D); val mood = Color(0xFF1FAF8B); val med = Color(0xFF8B5CF6) }
+
+val HeaderGradient = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF3A2A66), Color(0xFF7B3F78), Color(0xFFE9804F)),
+    start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(1400f, 500f))
+val WarmGradient = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFFFA45C), Color(0xFFFF7A59)))
+
 /** Einheitliche Abstände (dp) für die ganze App. */
 object Space { val xs = 4.dp; val s = 8.dp; val m = 12.dp; val l = 16.dp; val xl = 20.dp; val xxl = 28.dp }
 
@@ -52,20 +62,20 @@ fun BauchTheme(mode: String, content: @Composable () -> Unit) {
     val cs = if (dark) darkColorScheme(
         primary = Apricot, onPrimary = Color(0xFF2A1406), primaryContainer = Color(0xFF4A2A16), onPrimaryContainer = Color(0xFFFFC79C),
         secondary = SageLight, onSecondary = Color(0xFF13240F), secondaryContainer = Color(0xFF2E4430), onSecondaryContainer = Color(0xFFD5EAD5),
-        background = Color(0xFF17121A), onBackground = Color(0xFFF3EBE6), surface = Color(0xFF17121A), onSurface = Color(0xFFF3EBE6),
-        surfaceContainer = Color(0xFF231B22), surfaceContainerLow = Color(0xFF1E171D), surfaceContainerHigh = Color(0xFF2C222A),
+        background = Color(0xFF121319), onBackground = Color(0xFFF0F1F6), surface = Color(0xFF121319), onSurface = Color(0xFFF0F1F6),
+        surfaceContainer = Color(0xFF1D1E27), surfaceContainerLow = Color(0xFF181920), surfaceContainerHigh = Color(0xFF262833),
         surfaceVariant = Color(0xFF2C222A), onSurfaceVariant = Color(0xFFB5A5AE), outline = Color(0xFF5A4752), outlineVariant = Color(0xFF3A2D36),
         error = Color(0xFFFF8A70),
     ) else lightColorScheme(
-        primary = Apricot, onPrimary = Color(0xFF2A1406), primaryContainer = Color(0xFFFDE3CF), onPrimaryContainer = Color(0xFF7A3309),
-        secondary = Sage, onSecondary = Color.White, secondaryContainer = Color(0xFFDDEBDD), onSecondaryContainer = Color(0xFF1C3A20),
-        background = Color(0xFFF6EFE7), onBackground = Color(0xFF2A1D26), surface = Color(0xFFF6EFE7), onSurface = Color(0xFF2A1D26),
-        surfaceContainer = Color.White, surfaceContainerLow = Color(0xFFFFFDFB), surfaceContainerHigh = Color(0xFFF0E7DE),
-        surfaceVariant = Color(0xFFF4ECE4), onSurfaceVariant = Color(0xFF6F5D68), outline = Color(0xFFCDBFB5), outlineVariant = Color(0xFFEADFD6),
-        error = Color(0xFFB3402A),
+        primary = Color(0xFFFF8A3D), onPrimary = Color.White, primaryContainer = Color(0xFFFFE7D6), onPrimaryContainer = Color(0xFF8A3A0A),
+        secondary = Color(0xFF1FAF8B), onSecondary = Color.White, secondaryContainer = Color(0xFFD7F4EA), onSecondaryContainer = Color(0xFF0B4A3A),
+        background = Color(0xFFF4F5F9), onBackground = Color(0xFF1F1D2B), surface = Color(0xFFF4F5F9), onSurface = Color(0xFF1F1D2B),
+        surfaceContainer = Color.White, surfaceContainerLow = Color.White, surfaceContainerHigh = Color(0xFFECEEF4),
+        surfaceVariant = Color(0xFFECEEF4), onSurfaceVariant = Color(0xFF6A6E80), outline = Color(0xFFD3D6E0), outlineVariant = Color(0xFFE5E7EE),
+        error = Color(0xFFE0484D),
     )
     val extra = if (dark) Extra(PlumNight, Color(0xFF2C222A), SageLight, Color(0xFFFF8A70), Color(0xFFB5A5AE), Color(0xFF3A2D36))
-    else Extra(Plum, Color(0xFFF4ECE4), Sage, Color(0xFFB3402A), Color(0xFF6F5D68), Color(0xFFEADFD6))
+    else Extra(Color(0xFF3A2A66), Color(0xFFECEEF4), Color(0xFF1FAF8B), Color(0xFFE0484D), Color(0xFF6A6E80), Color(0xFFE5E7EE))
     androidx.compose.runtime.CompositionLocalProvider(LocalExtra provides extra) {
         MaterialTheme(colorScheme = cs, typography = BauchType, shapes = BauchShapes) {
             // Standardschrift auch für Text ohne eigenen Stil

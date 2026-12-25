@@ -41,16 +41,24 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+/** Textfarbe im Kopfbereich passend zur Variante. */
 @Composable
-fun Header(title: String, sub: String? = null, trailing: @Composable RowScope.() -> Unit = {}) {
-    val ex = LocalExtra.current
-    Box(Modifier.fillMaxWidth().background(ex.header).statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 10.dp)) {
+fun headerInk(): Color = if (Look.header == "hell") MaterialTheme.colorScheme.onSurface else Color.White
+
+@Composable
+fun Header(title: String, sub: String? = null, kicker: String? = null, trailing: @Composable RowScope.() -> Unit = {}) {
+    val light = Look.header == "hell"
+    val ink = headerInk()
+    val bg = if (light) Modifier.background(MaterialTheme.colorScheme.background)
+             else Modifier.clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)).background(HeaderGradient)
+    Box(Modifier.fillMaxWidth().then(bg).statusBarsPadding().padding(start = Space.xl, end = Space.s, top = Space.m, bottom = if (light) Space.xs else Space.xl)) {
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(de.bauchgefuehl.app.R.drawable.ic_launcher_fg), null,
-            Modifier.align(Alignment.CenterEnd).size(60.dp))
+            Modifier.align(Alignment.TopEnd).size(if (light) 52.dp else 60.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 56.dp)) {
             Column(Modifier.weight(1f)) {
-                FitText(title, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold), color = Color(0xFFFBEEE4))
-                if (sub != null) FitText(sub, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 14.sp), color = Color(0xFFE7CFC3))
+                if (kicker != null) FitText(kicker, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = ink.copy(alpha = .7f))
+                FitText(title, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = if (kicker != null) 28.sp else 24.sp, fontWeight = FontWeight.ExtraBold), color = ink)
+                if (sub != null) FitText(sub, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = if (kicker != null) 16.sp else 14.sp, fontWeight = FontWeight.SemiBold), color = ink.copy(alpha = .8f), modifier = Modifier.padding(top = 2.dp))
             }
             trailing()
         }
@@ -67,7 +75,7 @@ fun SectionCard(title: String? = null, modifier: Modifier = Modifier, collapsibl
     var open by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(startOpen) }
     Card(modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = if (fold) 5.dp else Space.s), shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)) {
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
         if (fold) {
             Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 FitText(title!!, MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -170,14 +178,16 @@ fun EditorScaffold(title: String, onClose: () -> Unit, onDelete: (() -> Unit)?, 
     var confirm by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
-            Row(Modifier.fillMaxWidth().background(LocalExtra.current.header).statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Schließen", tint = Color(0xFFFBEEE4)) }
-                Text(title, color = Color(0xFFFBEEE4), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                if (onDelete != null) IconButton(onClick = { confirm = true }) { Icon(Icons.Default.Delete, "Löschen", tint = Color(0xFFFBEEE4)) }
+            val ink = headerInk()
+            Row(Modifier.fillMaxWidth().then(if (Look.header == "hell") Modifier.background(MaterialTheme.colorScheme.background) else Modifier.background(HeaderGradient))
+                .statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Schließen", tint = ink) }
+                Text(title, color = ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                if (onDelete != null) IconButton(onClick = { confirm = true }) { Icon(Icons.Default.Delete, "Löschen", tint = ink) }
             }
         },
         bottomBar = {
-            Surface(tonalElevation = 3.dp) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f).height(54.dp)) { Text("Abbrechen") }
                     Button(onClick = onSave, modifier = Modifier.weight(1f).height(54.dp)) { Text("Speichern", fontWeight = FontWeight.ExtraBold) }
@@ -207,7 +217,7 @@ fun BarRow(label: String, sub: String?, value: Double?, base: Double?, hot: Bool
         }
         if (show && info != null) GlossaryDialog(info) { show = false }
         Box(Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(6.dp)).background(ex.soft)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(((value ?: 0.0).coerceIn(0.0, 1.0)).toFloat()).clip(RoundedCornerShape(6.dp)).background(if (hot) Apricot else ex.good))
+            Box(Modifier.fillMaxHeight().fillMaxWidth(((value ?: 0.0).coerceIn(0.0, 1.0)).toFloat()).clip(RoundedCornerShape(6.dp)).then(if (hot) Modifier.background(WarmGradient) else Modifier.background(ex.good)))
             if (base != null) Canvas(Modifier.matchParentSize()) {
                 val x = size.width * base.toFloat().coerceIn(0f, 1f)
                 drawLine(Color.Black.copy(alpha = .75f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())

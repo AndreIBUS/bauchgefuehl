@@ -136,7 +136,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
     BackHandler(enabled = tab != 0) { tab = 0 }
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, tonalElevation = androidx.compose.ui.unit.Dp(0f)) {
                 tabs.forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Icon(icon, null) },
                         colors = androidx.compose.material3.NavigationBarItemDefaults.colors(indicatorColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer), label = { de.bauchgefuehl.app.ui.FitText(label, androidx.compose.material3.MaterialTheme.typography.labelMedium) })
