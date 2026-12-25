@@ -182,7 +182,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                         Pill("Stimmung ${e.mood}"); e.sleepQ?.let { Pill("Schlaf $it/10") }; e.sleepH?.let { Pill("%.1f Std.".format(DE, it).replace(",0 ", " ")) }
                         e.anx?.let { Pill("Toilettensorge $it/10", hot = it >= 5) }
                         e.temp?.let { Pill("%.1f °C".format(DE, it), hot = it >= 38) }
-                        e.flags.forEach { Pill(K.OUTINGS[it] ?: K.OFLAGS[it] ?: it) }
+                        e.flags.forEach { Pill(K.OUTINGS[it] ?: K.OFLAGS[it] ?: K.BODY[it] ?: it, hot = it in K.BODY) }
                     }
                 }
                 is Menses -> {

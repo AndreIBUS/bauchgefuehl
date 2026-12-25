@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.29.0
+- Profil: „Meine Erfahrungen“ notieren, z. B. „Pflaumen machen mir ein mulmiges Gefühl“ – die App prüft sie an deinen Einträgen, der Arztbericht zeigt den Abgleich
+- Befinden: körperliche Beschwerden wie Kreislauf, Schwindel, kalter Schweiß oder Übelkeit, mit Auswertung
+
 ## 0.28.2
 - Favoriten merken sich die Marke und sind darüber auffindbar (z. B. „Harry“)
 

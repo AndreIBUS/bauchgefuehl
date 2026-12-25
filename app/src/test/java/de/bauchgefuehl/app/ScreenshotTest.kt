@@ -240,6 +240,7 @@ class ScreenshotTest {
         val entries = runBlocking { repo.entries.first() }; val days = runBlocking { repo.days.first() }
         val p = runBlocking { repo.profile.first() }.copy(plan = listOf(PlanMed("L-Thyroxin", "50 µg", "1-0-0-0", note = "nüchtern"), PlanMed("Pantoprazol", "20 mg", "1-0-0-0"), PlanMed("Buscopan", "10 mg", kind = "bei Bedarf")),
             done = listOf("blut", "ultra"), fam = listOf("krebs"), intol = "Laktose (leicht)",
+            beliefs = listOf(Belief("Zwiebeln und Knoblauch machen meinen Bauch unruhig", "tag", "fruktan"), Belief("Zu wenig Schlaf bekommt mir nicht", "sleep")),
             questions = listOf(DocQuestion("Passt meine Dosis von Pangrol 40000, oder soll sie angepasst werden?"), DocQuestion("Sollte ich auf Zöliakie getestet werden?"), DocQuestion("Ich schlafe schlecht wegen Bauchkrämpfen – was hilft?"), DocQuestion("Alte Frage", on = false)))
         val r = de.bauchgefuehl.app.report.DoctorReport(entries, days, p, 90, "Erika Mustermann", version = "test")
         val pages = de.bauchgefuehl.app.report.ReportExport.bitmaps(r)
@@ -251,6 +252,30 @@ class ScreenshotTest {
         rule.setContent { BauchTheme("light") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 8.dp).verticalScroll(androidx.compose.foundation.rememberScrollState(1500))) { de.bauchgefuehl.app.ui.DoctorReportCard(an, prefs) {} } } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/14-bericht-fragen.png")
+    }
+
+    @Test fun beliefs() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx); seed(repo)
+        val entries = runBlocking { repo.entries.first() }; val days = runBlocking { repo.days.first() }
+        val bl = listOf(Belief("Zwiebeln und Knoblauch machen meinen Bauch unruhig", "tag", "fruktan"), Belief("Zu wenig Schlaf bekommt mir nicht", "sleep"),
+            Belief("Kaffee am Morgen treibt", "food", "Kaffee"), Belief("Vor langen Fahrten esse ich lieber keine Zwiebeln"))
+        val p = runBlocking { repo.profile.first() }.copy(beliefs = bl)
+        val an = de.bauchgefuehl.app.logic.Analysis(entries, days, p)
+        rule.setContent { BauchTheme("light") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+            de.bauchgefuehl.app.ui.BeliefSection(bl, an) {} } } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/18a-erfahrungen.png")
+    }
+
+    @Test fun bodySymptoms() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx)
+        val mo = Mood(ts = System.currentTimeMillis(), stress = 7, mood = 4, sleepQ = null, flags = listOf("kreislauf", "kaltschweiss", "schwindel"))
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.MoodEditor(mo, Profile(sex = "m"), repo) {} } }
+        rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Frieren/Schüttelfrost")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/18b-koerper.png")
     }
 
     @Test fun mixedStool() {

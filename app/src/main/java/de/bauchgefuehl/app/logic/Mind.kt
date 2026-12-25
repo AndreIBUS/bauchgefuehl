@@ -195,9 +195,27 @@ class Mind(private val a: Analysis, private val today: LocalDate = LocalDate.now
         ?.takeIf { top -> top.stress!! - weekDays.filter { it.n >= 2 }.mapNotNull { it.stress }.average() >= 0.8 }
 
     // ---------- Text für Bericht/KI ----------
+    // ---------- Körperliche Beschwerden ----------
+    /** [bad] = auffällige Stuhlgänge am selben Tag; [base] = an Tagen mit Befinden ohne diese Beschwerde. */
+    data class Body(val key: String, val label: String, val n: Int, val bad: Rate, val base: Rate, val withBadStool: Int)
+    val body: List<Body> by lazy {
+        val stoolsByDay = all.filter { !it.empty }.groupBy { it.ts.localDate() }
+        K.BODY.mapNotNull { (k, label) ->
+            val with = moods.filter { k in it.flags }
+            if (with.isEmpty()) return@mapNotNull null
+            val days = with.map { it.ts.localDate() }.toSet()
+            val other = moods.map { it.ts.localDate() }.toSet() - days
+            fun rate(ds: Set<LocalDate>) = ds.flatMap { stoolsByDay[it].orEmpty() }.let { Rate(it.size, it.count { s -> s.bad }) }
+            Body(k, label, with.size, rate(days), rate(other), days.count { d -> stoolsByDay[d].orEmpty().any { it.bad } })
+        }.sortedByDescending { it.n }
+    }
+
     fun report(): String {
-        if (!hasData) return ""
+        if (!hasData && body.isEmpty()) return ""
         val sb = StringBuilder("Befinden und Sorgen (vertieft):\n")
+        if (body.isNotEmpty()) sb.appendLine("  Körperliche Beschwerden: " + body.joinToString("; ") { b -> "${b.label} ${b.n}-mal" +
+            (b.bad.r?.let { r -> ", am selben Tag auffälliger Stuhl ${pct(r)}" + (b.base.r?.let { o -> " (sonst ${pct(o)})" } ?: "") } ?: "") })
+        if (!hasData) return sb.toString()
         moods.map { it.mood }.average().let { m -> sb.appendLine("  Stimmung im Schnitt ${m.de()}/10, Stress ${moods.map { it.stress }.average().de()}/10" +
             (moods.mapNotNull { it.sleepQ }.avgOrNull()?.let { ", Schlafqualität ${it.de()}/10" } ?: "")) }
         trends.forEach { sb.appendLine("  ${it.label}: letzte 2 Wochen ${it.now.de()} vs. davor ${it.before.de()} (${it.verdict})") }

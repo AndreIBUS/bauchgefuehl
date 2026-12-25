@@ -982,6 +982,8 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
         if (anxOn) LabeledSlider("Sorge", anx, 0..10, { anx = it }, "keine", "sehr groß")
         Section("Schlaf letzte Nacht bewerten", sleepOn) { sleepOn = it }
         if (sleepOn) LabeledSlider("Schlafqualität", sleepQ, 1..10, { sleepQ = it })
+        Label("Körperliche Beschwerden")
+        ChipsMulti(K.BODY, flags) { f -> flags = if (f in flags) flags - f else flags + f }
         Label("Optional, falls nicht aus Health Connect")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField("Schlaf (Std.)", sleepH, { sleepH = it }, Modifier.weight(1f))

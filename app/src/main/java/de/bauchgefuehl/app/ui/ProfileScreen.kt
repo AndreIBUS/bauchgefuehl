@@ -11,7 +11,8 @@ import de.bauchgefuehl.app.data.K
 import de.bauchgefuehl.app.data.Profile
 
 @Composable
-fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onDeleteDish: (String) -> Unit = {}, known: List<de.bauchgefuehl.app.data.Med> = emptyList(), onSave: (Profile) -> Unit) {
+fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onDeleteDish: (String) -> Unit = {}, known: List<de.bauchgefuehl.app.data.Med> = emptyList(),
+                  analysis: de.bauchgefuehl.app.logic.Analysis? = null, onSave: (Profile) -> Unit) {
     var sex by remember(p) { mutableStateOf(p.sex) }
     var born by remember(p) { mutableStateOf(p.born?.toString() ?: "") }
     var height by remember(p) { mutableStateOf(p.height?.toString() ?: "") }
@@ -26,8 +27,9 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
     var intol by remember(p) { mutableStateOf(p.intol) }
     var mealMeds by remember(p) { mutableStateOf(p.mealMeds) }
     var plan by remember(p) { mutableStateOf(p.plan) }
+    var beliefs by remember(p) { mutableStateOf(p.beliefs) }
     fun current() = Profile(sex, born.toIntOrNull(), height.toIntOrNull(), sub, since.toIntOrNull(), dx.toList(), dxo.trim(), done.toList(), fam.toList(), sym.toList(),
-        meds.trim(), intol.trim(), plan = plan, reintro = p.reintro, mealMeds = mealMeds, questions = p.questions, favs = p.favs)
+        meds.trim(), intol.trim(), plan = plan, reintro = p.reintro, mealMeds = mealMeds, questions = p.questions, favs = p.favs, beliefs = beliefs)
     fun Set<String>.tog(k: String) = if (k in this) this - k else this + k
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -65,6 +67,7 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             OutlinedTextField(intol, { intol = it }, label = { Text("Bekannte Unverträglichkeiten / Allergien") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
         MealMedSection(mealMeds) { mealMeds = it; onSave(current()) }
+        BeliefSection(beliefs, analysis) { beliefs = it; onSave(current()) }
         Button(onClick = {
             onSave(current())
         }, modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp)) { Text("Profil speichern") }

@@ -89,6 +89,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         }
         if (a.firstTs != null) findings().takeIf { it.isNotEmpty() }?.let { b += BoxBlock("Kernaussagen aus dem Tagebuch", it, Pdf.PLUM) }
         questions(b)
+        beliefs(b)
         // Profil als zweispaltige Tabelle
         val sx = mapOf("w" to "weiblich", "m" to "männlich", "d" to "divers")[p.sex]
         val weight = (a.moods.mapNotNull { m -> m.weight?.let { m.ts to it } } + days.mapNotNull { d -> d.weight?.let { LocalDate.parse(d.date).startMs() to it } }).maxByOrNull { it.first }?.second
@@ -140,6 +141,20 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         if (q.isEmpty()) return
         b += Heading("Meine Fragen für das Gespräch", "Von der Patientin / dem Patienten vorbereitet. Platz für kurze Notizen.")
         q.forEachIndexed { i, it -> b += QuestionBlock(i + 1, it.text) }
+    }
+
+    private fun beliefs(b: MutableList<Block>) {
+        val l = profile.beliefs
+        if (l.isEmpty()) return
+        b += Heading("Eigene Erfahrungen – mit dem Tagebuch abgeglichen", "Was die Patientin / der Patient an sich beobachtet. Daneben, was die Einträge im Zeitraum zeigen (auffällige Stuhlgänge danach – bei Essen 2–24 Std., bei Schlaf und Stress am selben Tag – mit gegenüber ohne).")
+        val w = listOf(0.42f, 0.58f)
+        val head = Row(listOf("Erfahrung", "Laut Tagebuch"), w, header = true)
+        b += head
+        l.forEachIndexed { i, be ->
+            val c = a.check(be)
+            b += Row(listOf("„${be.text}“", c?.verdict ?: "nur notiert, nicht automatisch prüfbar"), w, zebra = i % 2 == 1, repeatHeader = head,
+                colors = listOf(null, if (c?.level == 2) Pdf.BAD else Pdf.GRAY))
+        }
     }
 
     /** Die wichtigsten Beobachtungen in wenigen Sätzen (Stufe wie bei den Warnzeichen). */
@@ -430,7 +445,8 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
                 else "${s.ts.hm()} B${s.bLabel.replace(" ", "")} S${s.pain}" + s.flags.filter { it != "ohne" }.takeIf { it.isNotEmpty() }?.let { f -> " " + f.joinToString(", ") { K.SFLAGS[it] ?: it } }.orEmpty()
             }
             val moods = es.filterIsInstance<Mood>().joinToString("\n") { mo ->
-                "Stimmung ${mo.mood}, Stress ${mo.stress}" + (mo.sleepH?.let { ", Schlaf ${it.de()} h" } ?: "") + (if (mo.sick) ", krank" else "") + (mo.temp?.let { ", ${it.de()} °C" } ?: "")
+                "Stimmung ${mo.mood}, Stress ${mo.stress}" + (mo.sleepH?.let { ", Schlaf ${it.de()} h" } ?: "") + (if (mo.sick) ", krank" else "") + (mo.temp?.let { ", ${it.de()} °C" } ?: "") +
+                    mo.flags.mapNotNull { K.BODY[it] }.takeIf { it.isNotEmpty() }?.joinToString(", ", ", ").orEmpty()
             }
             val meds = es.filterIsInstance<Med>().groupBy { it.name }.map { (n, g) ->
                 val pcs = profile.mealMeds.firstOrNull { mm -> g.all { mm.matches(it) } }?.let { mm -> g.sumOf { mm.taken(it) ?: 0 }.let { k -> " ($k ${(if (k == 1) mm.form else MealMeds.plural(mm.form))})" } }

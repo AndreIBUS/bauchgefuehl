@@ -102,6 +102,46 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         }.filter { it.meals >= 3 && it.high.n > 0 && it.low.n > 0 }.sortedByDescending { (it.high.r ?: 0.0) - (it.low.r ?: 0.0) }
     }
 
+    /**
+     * Abgleich einer eigenen Erfahrung mit den Einträgen: auffällige Stuhlgänge danach, mit gegenüber ohne.
+     * [events] = Anzahl Mahlzeiten bzw. Tage mit dem Merkmal; [verdict] fasst in einem Satz zusammen.
+     */
+    data class BeliefCheck(val events: Int, val unit: String, val with: Rate, val without: Rate, val verdict: String, val level: Int)
+
+    fun check(b: Belief): BeliefCheck? {
+        fun result(n: Int, unit: String, w: Rate, wo: Rate): BeliefCheck {
+            val d = (w.r ?: 0.0) - (wo.r ?: 0.0)
+            return when {
+                n < 3 || w.n < 2 -> BeliefCheck(n, unit, w, wo, "Noch zu wenig Einträge ($n $unit) – weiter beobachten.", 0)
+                d >= 0.15 -> BeliefCheck(n, unit, w, wo, "Die Einträge stützen das: danach ${pct(w.r)} auffällige Stuhlgänge, sonst ${pct(wo.r)} ($n $unit).", 2)
+                d <= -0.05 -> BeliefCheck(n, unit, w, wo, "Die Einträge zeigen eher das Gegenteil: danach ${pct(w.r)} auffällig, sonst ${pct(wo.r)} ($n $unit).", -1)
+                else -> BeliefCheck(n, unit, w, wo, "Bisher kein deutlicher Unterschied: danach ${pct(w.r)} auffällig, sonst ${pct(wo.r)} ($n $unit).", 1)
+            }
+        }
+        fun mealCheck(f: (Meal) -> Boolean): BeliefCheck {
+            val w = healthyMeals.filter(f); val wo = healthyMeals.filterNot(f)
+            return result(w.size, "Mahlzeiten", rate(w.map { winHealthy(it.ts, 2 * H, 24 * H) }), rate(wo.map { winHealthy(it.ts, 2 * H, 24 * H) }))
+        }
+        return when (b.kind) {
+            "food" -> {
+                val tk = FoodSearch.tokens(b.key).ifEmpty { return null }
+                mealCheck { m -> m.items.any { i -> tk.all { t -> FoodSearch.inText(t, i.name) >= 2 } } }
+            }
+            "tag" -> mealCheck { b.key in it.tags || (b.key == "alkohol" && de.bauchgefuehl.app.logic.Intake.day(listOf(it)).alcoholG > 0) }
+            "sleep" -> {
+                val badSleep = (dayValues.filter { (it.value.first ?: 99.0) < 6 }.keys + moods.filter { (it.sleepQ ?: 10) <= 4 }.map { it.ts.localDate() }).toSet() - sickDays
+                val known = (dayValues.filter { it.value.first != null }.keys + moods.filter { it.sleepQ != null }.map { it.ts.localDate() }).toSet() - sickDays
+                val good = known - badSleep
+                result(badSleep.size, "Tage", rate(badSleep.map { win(it.startMs(), 0, 24 * H) }), rate(good.map { win(it.startMs(), 0, 24 * H) }))
+            }
+            "stress" -> {
+                val hi = moods.filter { it.stress >= 7 && it.ts.localDate() !in sickDays }; val lo = moods.filter { it.stress < 7 && it.ts.localDate() !in sickDays }
+                result(hi.size, "Einträge", rate(hi.map { win(it.ts, 0, 24 * H) }), rate(lo.map { win(it.ts, 0, 24 * H) }))
+            }
+            else -> null
+        }
+    }
+
     /** Vertiefte Auswertung von Befinden und Sorgen. */
     val mind by lazy { Mind(this) }
 
