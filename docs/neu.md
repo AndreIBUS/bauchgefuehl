@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.28.1
+- Tagesbilanz zeigt die FODMAP-Ampel je Mahlzeit
+- Kopfzeile ist niedriger, damit mehr auf den Bildschirm passt
+
 ## 0.28.0
 - Viel mehr Obst und Gemüse pur (z. B. Litschi, Physalis) mit Stückmengen; Bananen nach Reife
 - „… wie immer?“ im Tagebuch mit ✕ ausblenden oder in den Einstellungen abschalten

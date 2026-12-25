@@ -205,6 +205,28 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = LocalExtra.current.line)
 }
 
+/** FODMAP-Zusammenfassung des Tages: je Mahlzeit bewertet (zwischen den Mahlzeiten addiert sich nichts). */
+@Composable
+private fun FodmapDay(meals: List<Meal>) {
+    val res = remember(meals) { meals.sortedBy { it.ts }.map { m -> m to Fodmap.meal(m.items) } }
+    val rated = res.filter { it.second.isNotEmpty() || it.first.items.isNotEmpty() }
+    if (rated.isEmpty()) return
+    val top = rated.mapNotNull { r -> r.second.maxOfOrNull { it.level } }.maxOrNull() ?: Fodmap.Level.GREEN
+    fun word(l: Fodmap.Level) = when (l) { Fodmap.Level.GREEN -> "wenig"; Fodmap.Level.UNKNOWN -> "enthält"; Fodmap.Level.YELLOW -> "mittel"; Fodmap.Level.RED -> "viel" }
+    val counts = rated.groupingBy { r -> r.second.maxOfOrNull { it.level } ?: Fodmap.Level.GREEN }.eachCount()
+    val countText = listOf(Fodmap.Level.RED, Fodmap.Level.YELLOW, Fodmap.Level.UNKNOWN, Fodmap.Level.GREEN).mapNotNull { l ->
+        counts[l]?.let { n -> "$n× ${if (l == Fodmap.Level.GREEN) "arm" else word(l)}" } }.joinToString(" · ")
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        FodmapDot(top)
+        Text(" FODMAP je Mahlzeit: " + if (top == Fodmap.Level.GREEN) "alle arm" else countText, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+    }
+    // je Gruppe die schwerste Mahlzeit
+    val worst = rated.flatMap { (m, gs) -> gs.filter { it.level >= Fodmap.Level.YELLOW }.map { Triple(it.group, it.level, m.meal) } }
+        .groupBy { it.first }.map { (g, l) -> val mx = l.maxOf { it.second }; Triple(g, mx, l.filter { it.second == mx }.map { it.third }.distinct()) }
+        .sortedByDescending { it.second }
+    if (worst.isNotEmpty()) Muted(worst.joinToString(" · ") { (g, l, ms) -> "${g.label} ${word(l)} (${ms.joinToString(", ")})" }, Modifier.padding(top = 2.dp))
+}
+
 @Composable
 private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, profile: Profile, isToday: Boolean, goal: Int?) {
     val kcalIn = meals.sumOf { it.kcal }
@@ -245,6 +267,7 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
             if (it.sweetener.isNotEmpty()) "Süßstoff: ${it.sweetener.joinToString(", ")}" else null,
         )
         if (extra.isNotEmpty()) Muted(extra.joinToString(" · "), Modifier.padding(top = 6.dp))
+        if (Flags.fodmap.value) FodmapDay(meals)
         if (meals.isNotEmpty()) profile.mealMeds.forEach { mm ->
             val ids = meals.map { it.id }.toSet()
             val taken = all.filterIsInstance<Med>().filter { it.mealId in ids && mm.matches(it) }.sumOf { mm.taken(it) ?: 0 }

@@ -73,6 +73,8 @@ class ScreenshotTest {
         rule.setContent { BauchTheme(prefs.theme) { App(repo, prefs, mutableStateOf(false)) } }
         rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/1-tagebuch.png")
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("FODMAP:", substring = true)); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/1b-tag-fodmap.png")
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Zyklus")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/8a-zyklus.png")
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("+ Glas Wasser")); rule.waitForIdle()

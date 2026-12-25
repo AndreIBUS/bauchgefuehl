@@ -44,13 +44,13 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun Header(title: String, sub: String? = null, trailing: @Composable RowScope.() -> Unit = {}) {
     val ex = LocalExtra.current
-    Box(Modifier.fillMaxWidth().background(ex.header).statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 22.dp)) {
+    Box(Modifier.fillMaxWidth().background(ex.header).statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 10.dp)) {
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(de.bauchgefuehl.app.R.drawable.ic_launcher_fg), null,
-            Modifier.align(Alignment.CenterEnd).size(96.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 84.dp)) {
+            Modifier.align(Alignment.CenterEnd).size(60.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 56.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(title, color = Color(0xFFFBEEE4), fontSize = 32.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp)
-                if (sub != null) Text(sub, color = Color(0xFFE7CFC3), fontSize = 15.sp)
+                Text(title, color = Color(0xFFFBEEE4), fontSize = 26.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
+                if (sub != null) Text(sub, color = Color(0xFFE7CFC3), fontSize = 14.sp)
             }
             trailing()
         }
