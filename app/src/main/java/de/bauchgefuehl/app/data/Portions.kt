@@ -157,7 +157,7 @@ object Portions {
     /** Übliche Mengen für ein Lebensmittel, leer wenn keine bekannt. */
     fun of(name: String): List<Portion> =
         if (Regex("\\smit\\s", RegexOption.IGNORE_CASE).containsMatchIn(name)) emptyList() // zusammengesetzte Gerichte: Gramm
-        else RULES.firstOrNull { it.first.containsMatchIn(name) }?.second.orEmpty()
+        else Produce.pieces(name) ?: RULES.firstOrNull { it.first.containsMatchIn(name) }?.second.orEmpty()
 
     /** Welche Menge passt zur Grammzahl (ganz oder halb, ab ½)? Erst die genaueste. */
     fun match(name: String, g: Double): Pair<Portion, Double>? = of(name).asSequence().mapNotNull { p ->

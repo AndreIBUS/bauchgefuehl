@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.28.0
+- Viel mehr Obst und Gemüse pur (z. B. Litschi, Physalis) mit Stückmengen; Bananen nach Reife
+- „… wie immer?“ im Tagebuch mit ✕ ausblenden oder in den Einstellungen abschalten
+
 ## 0.27.1
 - Update-Hinweis zeigt kurz, was neu ist
 - Changelog-Link unter Einstellungen → App-Version

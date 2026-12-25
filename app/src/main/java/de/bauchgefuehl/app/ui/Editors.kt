@@ -403,7 +403,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             }
         } else if (t.isNotEmpty()) {
             val myHits = remember(sq, dishes) { FoodSearch.rank(sq, dishes, { it.name }, { d -> d.items.joinToString(" ") { it.name } }).take(5) }
-            val baseHits = remember(sq) { FoodSearch.rank(sq, FoodSearch.LOCAL, { it.name }).take(6) }
+            val baseHits = remember(sq) { FoodSearch.rank(sq, FoodSearch.LOCAL, { it.name }, { Produce.aliases(it.name) }).take(6) }
             val words = remember(q, corrected) { FoodSearch.contentWords(corrected ?: q) }
             val favHits = remember(sq, favs, meal) { FoodSearch.rank(sq, FavUse.sorted(favs, favUse, meal), { it.item.name }).take(6) }
             val shopSet = remember { Prefs.shopsFrom(ctx) }

@@ -236,6 +236,13 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                 }
                 Switch(checked = prefs.portrait, onCheckedChange = { prefs.changePortrait(it) })
             }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { prefs.changeUsual(!prefs.usualOn) }) {
+                Column(Modifier.weight(1f)) {
+                    Text("Vorschlag „… wie immer?“", fontWeight = FontWeight.SemiBold)
+                    Muted(if (prefs.usualOn) "Das Tagebuch schlägt zur Essenszeit deine übliche Mahlzeit vor. Mit ✕ blendest du ihn für die Mahlzeit heute aus." else "Aus: Das Tagebuch schlägt keine übliche Mahlzeit vor.")
+                }
+                Switch(checked = prefs.usualOn, onCheckedChange = { prefs.changeUsual(it) })
+            }
         }
 
         SectionCard("Lebensmittelsuche") {

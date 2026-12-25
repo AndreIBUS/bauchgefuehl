@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -98,9 +99,21 @@ fun UsualMealCard(entries: List<Entry>, quickSave: Boolean, onSave: (Meal) -> Un
     val meals = entries.filterIsInstance<Meal>()
     val today = LocalDate.now()
     if (meals.any { it.meal == type && java.time.Instant.ofEpochMilli(it.ts).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == today }) return
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val sp = remember { ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
+    if (!sp.getBoolean("usual_on", true)) return
+    val hideKey = "$today|$type"
+    var hidden by remember(hideKey) { mutableStateOf(sp.getString("usual_hidden", "") == hideKey) }
+    if (hidden) return
     val sg = remember(meals.size, type) { Usual.suggestions(meals, type, today) }
     if (sg.isEmpty()) return
-    SectionCard("$type wie immer?") {
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("$type wie immer?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { sp.edit().putString("usual_hidden", hideKey).apply(); hidden = true }) {
+                Icon(androidx.compose.material.icons.Icons.Default.Close, contentDescription = "Für heute ausblenden")
+            }
+        }
         sg.take(2).forEach { s ->
             Muted(s.label, Modifier.padding(top = 4.dp))
             Text(s.text, fontSize = 15.sp)

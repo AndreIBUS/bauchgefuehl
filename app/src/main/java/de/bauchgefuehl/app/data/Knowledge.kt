@@ -152,7 +152,9 @@ object K {
         "Energydrink" to 0.0,
     )
 
-    val FOODS = listOf(
+    val FOODS: List<Food> by lazy { (BASE + Produce.FOODS).distinctBy { it.name.lowercase() } }
+
+    private val BASE = listOf(
         f("Haferflocken", 370, 50), f("Vollkornbrot", 220, 50, "weizen", "ballast"), f("Weizenbrötchen", 265, 60, "weizen"), f("Dinkelbrot", 240, 50, "weizen"),
         f("Glutenfreies Brot", 240, 50), f("Toastbrot", 265, 30, "weizen"), f("Croissant", 400, 60, "weizen", "fett"), f("Müsli mit Trockenobst", 360, 60, "fruktose", "ballast"),
         f("Cornflakes", 380, 40), f("Reis gekocht", 130, 180), f("Nudeln gekocht", 150, 200, "weizen"), f("Kartoffeln gekocht", 75, 200), f("Pommes frites", 290, 150, "fett"),
@@ -182,7 +184,7 @@ object K {
         "fruktan" to Regex("zwiebel|knoblauch|lauch|porree|schalotte|inulin|chicor|oligofruktose|fructo-?oligo", RegexOption.IGNORE_CASE),
         "weizen" to Regex("weizen|roggen|gerste|dinkel|grünkern", RegexOption.IGNORE_CASE),
         "laktose" to Regex("laktose|lactose|milchzucker|vollmilch|magermilch|milchpulver|molke|sahne|joghurt|quark", RegexOption.IGNORE_CASE),
-        "fruktose" to Regex("fruktose|fructose|agave|honig|fruchtsüße|glukose-fruktose|glucose-fructose|apfel|birne", RegexOption.IGNORE_CASE),
+        "fruktose" to Regex("fruktose|fructose|agave|honig(?!melone)|fruchtsüße|glukose-fruktose|glucose-fructose|(?<!granat)apfel|birne", RegexOption.IGNORE_CASE),
         "polyole" to Regex("sorbit|mannit|xylit|maltit|isomalt|erythrit|lactit|\\be\\s?-?(420|421|953|965|966|967|968)\\b", RegexOption.IGNORE_CASE),
         "gos" to Regex("erbse|bohne|linse|kichererbse|soja(?!lecithin)", RegexOption.IGNORE_CASE),
         "scharf" to Regex("chili|cayenne|jalape|scharf", RegexOption.IGNORE_CASE),

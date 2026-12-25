@@ -27,7 +27,7 @@ object Fodmap {
     val RULES = listOf(
         // FODMAP-arm, auch wenn ein Stichwort unten passt
         r("milchreis|grießbrei", 40, 125, Group.LAKTOSE),
-        r("laktosefrei|lactosefrei|glutenfrei|low.?fodmap|fodmap.?arm|frühlingszwiebel.*grün|schnittlauch|knoblauchöl|reis|kartoffel|quinoa|hirse|polenta|mais(grieß|waffel)", 9999, 9999),
+        r("laktosefrei|lactosefrei|glutenfrei|low.?fodmap|fodmap.?arm|frühlingszwiebel.*grün|schnittlauch|knoblauchöl|sprossen|keimling|reis|(?<!süß)kartoffel|quinoa|hirse|polenta|mais(grieß|waffel)", 9999, 9999),
         // Zwiebelgewächse
         r("knoblauch", 0, 3, F),
         r("zwiebel|schalotte", 0, 10, F),
@@ -57,7 +57,7 @@ object Fodmap {
         r("frischkäse|hüttenkäse|ricotta|sahne|schmand|crème|creme|mascarpone", 40, 100, L),
         // Obst
         r("apfelsaft|birnensaft|apfelschorle", 0, 50, Fr, P),
-        r("apfel|äpfel", 15, 50, Fr, P, not = "apfelessig"),
+        r("apfel|äpfel", 15, 50, Fr, P, not = "apfelessig|granatapfel"),
         r("birne", 15, 40, Fr, P),
         r("mango", 40, 80, Fr),
         r("wassermelone", 15, 50, F, Fr, P),
@@ -65,6 +65,7 @@ object Fodmap {
         r("kirsche", 20, 60, Fr, P),
         r("dattel|feige|rosine|trockenobst|trockenpflaume|backpflaume", 10, 30, F, P),
         r("pflaume|zwetschge|pfirsich|nektarine|aprikose", 20, 60, P),
+        r("banane.*(grün|unreif)", 100, 200, F),
         r("banane", 35, 100, F),
         r("himbeer|brombeer", 60, 150, Fr, P),
         r("orangensaft", 100, 250, Fr),
@@ -110,7 +111,8 @@ object Fodmap {
         // Weitere Zutaten im Namen und Stichwörter, wenn die Hauptzutat keine Regel hat
         val rest = parts.drop(1).flatMap { p -> rule(p)?.takeIf { it.ok < 9999 }?.groups ?: tagGroups(K.tagsFromText(p)) }
         // Stichwörter aus dem Namen als „enthält“ – außer bei ausdrücklich FODMAP-armen Lebensmitteln (z. B. laktosefrei)
-        val fromTags = if (hr != null && hr.ok >= 9999) emptyList() else tagGroups(K.tagsFromText(item.name))
+        val listTags = K.FOODS.firstOrNull { it.name.equals(item.name, true) }?.tags.orEmpty()
+        val fromTags = if (hr != null && hr.ok >= 9999) emptyList() else tagGroups((K.tagsFromText(item.name) + listTags).distinct())
         for (g in (rest + fromTags).distinct()) if (g !in out) out[g] = Part(g, Level.UNKNOWN, null, null, 0.0)
         if (item.sweet.any { POLYOL_SWEET.containsMatchIn(it) } && Group.POLYOLE !in out) out[Group.POLYOLE] = Part(Group.POLYOLE, Level.UNKNOWN, null, null, 0.0)
         return out.values.toList()

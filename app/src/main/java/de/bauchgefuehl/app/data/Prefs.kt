@@ -34,6 +34,9 @@ class Prefs(c: Context) {
     var lockOn by mutableStateOf(sp.getBoolean("lock_on", false)); private set
     var lockTimeout by mutableStateOf(sp.getInt("lock_timeout", 60)); private set
     fun changeLock(on: Boolean = lockOn, timeout: Int = lockTimeout) { lockOn = on; lockTimeout = timeout; sp.edit().putBoolean("lock_on", on).putInt("lock_timeout", timeout).apply() }
+    /** Vorschlag „Frühstück/Mittagessen/Abendessen wie immer?“ im Tagebuch (Standard: an). */
+    var usualOn by mutableStateOf(sp.getBoolean("usual_on", true)); private set
+    fun changeUsual(on: Boolean) { usualOn = on; sp.edit().putBoolean("usual_on", on).apply() }
     var kcalGoal by mutableStateOf(sp.getInt("kcal_goal", 0)); private set
     fun changeKcalGoal(v: Int) { kcalGoal = v; sp.edit().putInt("kcal_goal", v).apply() }
 

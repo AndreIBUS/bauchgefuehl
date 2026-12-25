@@ -6,7 +6,7 @@ package de.bauchgefuehl.app.data
  */
 object FoodSearch {
     private val STOP = setOf("mit", "und", "oder", "dazu", "sowie", "in", "im", "an", "am", "auf", "aus", "vom", "von", "zum", "zur", "nach",
-        "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "etwas", "bisschen", "paar", "bio", "frisch", "frische", "frischer", "frischen",
+        "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "etwas", "bisschen", "paar", "bio", "frisch", "frische", "frischer", "frischen", "pur", "roh", "natur",
         "gramm", "g", "gr", "stück", "stk", "portion", "scheibe", "scheiben", "glas", "tasse", "becher", "el", "tl")
 
     /** Kleinbuchstaben, Umlaute vereinfacht – so passen „Kase“, „Käse“ und „Kaese“ zusammen. */
@@ -142,7 +142,7 @@ object FoodSearch {
 
     /** Wortschatz aus Grundliste, eigenen Gerichten und deren Zutaten. */
     fun vocab(dishes: List<Dish>): Map<String, String> =
-        (LOCAL.flatMap { plain(it.name) } + dishes.flatMap { d -> plain(d.name) + d.items.flatMap { plain(it.name) } } + EXTRA)
+        (LOCAL.flatMap { plain(it.name) } + Produce.WORDS.flatMap { plain(it) } + dishes.flatMap { d -> plain(d.name) + d.items.flatMap { plain(it.name) } } + EXTRA)
             .filter { it.length >= 4 }.associateBy { fold(it) }
 
     /** Wörter in Kleinbuchstaben, Umlaute bleiben (für die Anzeige der Korrektur). */

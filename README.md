@@ -23,6 +23,7 @@ Kostenloses Verdauungstagebuch für Android, gedacht für Menschen mit Reizdarm 
 - **Erinnerungen** als Pop-up bis zu 4-mal täglich, mit Schnellantwort direkt in der Benachrichtigung.
 - **Auswertung**: Auslöser mit 6–48 h Zeitversatz, Lebensstil, Medikamente, Enzym-Abgleich, Bristol-Verteilung, 14-Tage-Verlauf.
 - **Ärztliche Einordnung**: Warnzeichen nach der S3-Leitlinie Reizdarmsyndrom, abhängig von Alter, Geschlecht und Vorerkrankungen.
+- **Obst und Gemüse pur**: über 50 weitere Sorten mit Stückmengen und anderen Namen; Bananen nach Reifegrad.
 - **Wechselnder Stuhl** (z. B. Bristol 3 → 6) erfassen und auswerten.
 - **Favoriten ♥** in der Lebensmittelsuche, sortiert nach Mahlzeit; Suche zeigt Favoriten, dann Produkte bevorzugter Märkte, dann den Rest. Einstellungen einklappbar.
 - **Arztbericht als PDF:** mehrseitig (A4) mit Kernaussagen, Profil, Medikation, Warnzeichen, Grafiken (Bristol, Verlauf, Auslöser, FODMAP), Medikamenten zur Mahlzeit, Ernährung, Lebensstil und Tagesprotokoll; teilen, ansehen oder drucken. Optional mit eigenen Fragen fürs Arztgespräch (Vorschläge passend zum Tagebuch).
