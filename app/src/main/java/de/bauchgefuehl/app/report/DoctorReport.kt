@@ -208,6 +208,8 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         val urgent = a.stools.count { it.urgency >= 7 }
         if (a.stools.isNotEmpty()) facts += "Starker Drang (≥ 7/10): $urgent von ${a.stools.size} (${pct(urgent.toDouble() / a.stools.size)})"
         a.stools.map { it.bloating }.takeIf { it.isNotEmpty() }?.average()?.let { facts += "Blähungen im Schnitt ${it.de()}/10" }
+        a.odor?.let { facts += it.text() }
+        a.windBefore?.let { (b, o) -> facts += "Vorher vermehrt Winde: bei ${pct(b.r)} der auffälligen, ${pct(o.r)} der übrigen Stuhlgänge" }
         val night = a.stools.count { java.time.Instant.ofEpochMilli(it.ts).atZone(java.time.ZoneId.systemDefault()).hour < 5 }
         if (night > 0) facts += "Nachts (0–5 Uhr): $night-mal"
         a.avgDuration?.let { facts += "Bis wieder Ruhe im Bauch: im Schnitt ${it.roundToInt()} Min." + (a.calmUrgent?.let { u -> " (nach starkem Drang ${u.roundToInt()} Min.)" } ?: "") }
@@ -444,7 +446,8 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
             val drinks = if (ml > 0) "\nGetrunken: ${(ml / 1000).de()} l" else ""
             val stools = es.filterIsInstance<Stool>().joinToString("\n") { s ->
                 if (s.empty) "${s.ts.hm()} ohne Erfolg"
-                else "${s.ts.hm()} B${s.bLabel.replace(" ", "")} S${s.pain}" + s.flags.filter { it != "ohne" }.takeIf { it.isNotEmpty() }?.let { f -> " " + f.joinToString(", ") { K.SFLAGS[it] ?: it } }.orEmpty()
+                else "${s.ts.hm()} B${s.bLabel.replace(" ", "")} S${s.pain}" + s.flags.filter { it != "ohne" }.takeIf { it.isNotEmpty() }?.let { f -> " " + f.joinToString(", ") { K.SFLAGS[it] ?: it } }.orEmpty() +
+                    (s.odor?.takeIf { it >= 2 }?.let { ", Geruch " + K.ODOR[it] } ?: "")
             }
             val moods = es.filterIsInstance<Mood>().joinToString("\n") { mo ->
                 "Stimmung ${mo.mood}, Stress ${mo.stress}" + (mo.sleepH?.let { ", Schlaf ${it.de()} h" } ?: "") + (if (mo.sick) ", krank" else "") + (mo.temp?.let { ", ${it.de()} °C" } ?: "") +

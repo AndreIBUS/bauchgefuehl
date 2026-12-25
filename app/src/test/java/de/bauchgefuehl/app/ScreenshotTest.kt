@@ -289,7 +289,9 @@ class ScreenshotTest {
     @Test fun omens() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = Repo(ctx); seed(repo)
-        val base = runBlocking { repo.entries.first() }
+        val raw = runBlocking { repo.entries.first() }
+        val windIds = raw.filterIsInstance<de.bauchgefuehl.app.data.Stool>().filter { it.bad }.takeLast(4).map { it.id }.toSet()
+        val base = raw.map { if (it is de.bauchgefuehl.app.data.Stool && it.id in windIds) it.copy(flags = it.flags + "winde") else it }
         val st = base.filterIsInstance<de.bauchgefuehl.app.data.Stool>().filter { it.bad }
         val extra = st.take(5).map { Mood(ts = it.ts - 30 * 60_000L, stress = 5, mood = 5, sleepQ = null, flags = listOf("schwitzen", "kreislauf")) } +
             st.drop(5).take(2).map { Mood(ts = it.ts - 20 * 60_000L, stress = 5, mood = 5, sleepQ = null, flags = listOf("schwindel")) } +
@@ -303,11 +305,21 @@ class ScreenshotTest {
     @Test fun bodySymptoms() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = Repo(ctx)
-        val mo = Mood(ts = System.currentTimeMillis(), stress = 7, mood = 4, sleepQ = null, flags = listOf("kreislauf", "kaltschweiss", "schwindel"))
+        val mo = Mood(ts = System.currentTimeMillis(), stress = 7, mood = 4, sleepQ = null, flags = listOf("kreislauf", "kaltschweiss", "schwindel", "winde"))
         rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.MoodEditor(mo, Profile(sex = "m"), repo) {} } }
         rule.waitForIdle()
-        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Frieren/Schüttelfrost")); rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Winde riechen streng")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/18b-koerper.png")
+    }
+
+    @Test fun stoolOdor() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx)
+        val st = de.bauchgefuehl.app.data.Stool(ts = System.currentTimeMillis(), bristol = 6, urgency = 7, pain = 3, bloating = 6, flags = listOf("winde", "windegeruch"), odor = 3)
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.StoolEditor(st, repo) {} } }
+        rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Notiz")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/16b-stuhl-geruch.png")
     }
 
     @Test fun mixedStool() {

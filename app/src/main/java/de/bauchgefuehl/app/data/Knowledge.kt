@@ -215,12 +215,16 @@ object K {
         Triple(4, "Glatte, weiche Wurst", "ideal"), Triple(5, "Weiche Stücke, glatte Ränder", "weich"), Triple(6, "Breiig, ausgefranst", "durchfallartig"),
         Triple(7, "Flüssig, ohne feste Teile", "Durchfall"),
     )
-    val SFLAGS = linkedMapOf("ohne" to "Ohne Erfolg", "blut" to "Blut", "schleim" to "Schleim", "unvollst" to "Unvollständig entleert", "fettig" to "Fettig/schwimmt", "krampf" to "Krämpfe")
+    val SFLAGS = linkedMapOf("ohne" to "Ohne Erfolg", "blut" to "Blut", "schleim" to "Schleim", "unvollst" to "Unvollständig entleert", "fettig" to "Fettig/schwimmt", "krampf" to "Krämpfe",
+        "winde" to "Davor vermehrt Winde", "windegeruch" to "Winde riechen streng")
+    /** Geruch des Stuhlgangs (Abstufung). */
+    val ODOR = linkedMapOf(1 to "wie üblich", 2 to "deutlich unangenehm", 3 to "sehr stark/faulig")
     val OFLAGS = linkedMapOf("periode" to "Periode", "sport" to "Sport", "reise" to "Reise", "krank" to "Infekt", "fieber" to "Fieber")
     /** Körperliche Beschwerden beim Befinden (Kreislauf, vegetative Zeichen). */
     val BODY = linkedMapOf("kreislauf" to "Kreislauf", "schwindel" to "Schwindel", "schwitzen" to "Schwitzen", "kaltschweiss" to "Kalter Schweiß",
         "uebelkeit" to "Übelkeit", "herzrasen" to "Herzrasen", "zittern" to "Zittern", "kopfschmerz" to "Kopfschmerzen", "erschoepft" to "Erschöpft/müde",
-        "sodbrennen" to "Sodbrennen", "frieren" to "Frieren/Schüttelfrost")
+        "sodbrennen" to "Sodbrennen", "frieren" to "Frieren/Schüttelfrost",
+        "winde" to "Vermehrt Winde", "windegeruch" to "Winde riechen streng")
     /** Was ansteht – für Erwartungsangst ("Kann ich unterwegs?"). */
     val OUTINGS = linkedMapOf("termin" to "Termin/Verabredung", "arbeit" to "Arbeit/Pendeln", "unterwegs" to "Ausflug/Einkauf", "reise" to "Reise", "fahrt" to "Lange Autofahrt", "veranst" to "Veranstaltung")
     val MEALS = listOf("Frühstück", "Mittagessen", "Abendessen", "Snack", "Getränk")

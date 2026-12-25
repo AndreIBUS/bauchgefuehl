@@ -876,6 +876,7 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     var bloat by remember { mutableIntStateOf(existing?.bloating ?: 2) }
     var flags by remember { mutableStateOf(existing?.flags?.toSet() ?: emptySet()) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
+    var odor by remember { mutableStateOf(existing?.odor) }
     val empty = "ohne" in flags
     var duration by remember { mutableStateOf(existing?.duration?.toString() ?: "") }
     // Stoppuhr bis Ruhe im Bauch: läuft nach dem Speichern weiter, gestoppt wird im Tagebuch
@@ -891,7 +892,7 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
         scope.launch {
             val id = existing?.id ?: newId()
             repo.save(Stool(id, time.resolve(), b, urg, pain, bloat, flags.toList(), note.trim(), if (timerStart > 0) null else duration.toIntOrNull(),
-                bEnd.takeIf { changes && !empty && it != b }))
+                bEnd.takeIf { changes && !empty && it != b }, odor.takeIf { !empty }))
             if (timerStart > 0) { CalmTimer.attach(ctx, id); Toast.makeText(ctx, "Die Uhr läuft weiter. Tippe im Tagebuch auf „Jetzt ist Ruhe“.", Toast.LENGTH_LONG).show() }
             if ("blut" in flags) Toast.makeText(ctx, "Gespeichert. Blut im Stuhl bitte ärztlich abklären lassen.", Toast.LENGTH_LONG).show()
             onDone()
@@ -942,8 +943,12 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
             else "Vom Drang bis der Bauch wieder ruhig ist, inklusive weiterer Gänge. Optional, auch später nachtragbar.")
         LabeledSlider("Bauchschmerz", pain, 0..10, { pain = it })
         LabeledSlider("Blähungen", bloat, 0..10, { bloat = it })
+        if (!empty) {
+            Label("Geruch")
+            ChipsSingle(K.ODOR.values.toList(), K.ODOR[odor] ?: "") { v -> val k = K.ODOR.entries.first { it.value == v }.key; odor = if (odor == k) null else k }
+        }
         Label("Auffälligkeiten")
-        ChipsMulti(K.SFLAGS.filterKeys { it != "ohne" && (!empty || it in setOf("krampf", "schleim", "blut")) }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
+        ChipsMulti(K.SFLAGS.filterKeys { it != "ohne" && (!empty || it in setOf("krampf", "schleim", "blut", "winde", "windegeruch")) }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
         OutlinedTextField(note, { note = it }, label = { Text("Notiz") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     }
 }

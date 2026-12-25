@@ -67,6 +67,8 @@ data class Stool(
     val duration: Int? = null,
     /** Form am Ende, wenn sie sich während des Stuhlgangs ändert (z. B. Beginn 3, Ende 6); sonst null. */
     val bristolEnd: Int? = null,
+    /** Geruch: 1 wie üblich, 2 deutlich unangenehm, 3 sehr stark/faulig; null = nicht angegeben. */
+    val odor: Int? = null,
 ) : Entry() {
     override val type get() = "stool"
     /** Toilettengang ohne Erfolg (nur Drang). */
@@ -178,7 +180,7 @@ object Codec {
                 (o.optJSONArray("items") ?: JSONArray()).let { a ->
                     (0 until a.length()).map { a.getJSONObject(it) }.map(::item)
                 }, o.strs("tags"), o.s("ean"), o.s("note"), o.dOrNull("fatManual"))
-            "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration") ?: o.iOrNull("calm"), o.iOrNull("bristolEnd"))
+            "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration") ?: o.iOrNull("calm"), o.iOrNull("bristolEnd"), o.iOrNull("odor"))
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
                 o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"), o.dOrNull("temp"))
             "period" -> Menses(id, ts, o.lOrNull("end"), o.iOrNull("flow"), o.iOrNull("cramps"), o.s("note"), o.s("src"))
@@ -197,7 +199,7 @@ object Codec {
                 put("fatManual", e.fatManual ?: JSONObject.NULL); put("fat", e.fat ?: JSONObject.NULL)
             }
             is Stool -> { put("bristol", e.bristol); put("urgency", e.urgency); put("pain", e.pain); put("bloating", e.bloating); put("flags", arr(e.flags)); put("note", e.note)
-                put("duration", e.duration ?: JSONObject.NULL); e.bristolEnd?.let { put("bristolEnd", it) } }
+                put("duration", e.duration ?: JSONObject.NULL); e.bristolEnd?.let { put("bristolEnd", it) }; e.odor?.let { put("odor", it) } }
             is Mood -> {
                 put("stress", e.stress); put("mood", e.mood); put("sleepQ", e.sleepQ ?: JSONObject.NULL)
                 put("sleepH", e.sleepH ?: JSONObject.NULL); put("steps", e.steps ?: JSONObject.NULL); put("hr", e.hr ?: JSONObject.NULL)

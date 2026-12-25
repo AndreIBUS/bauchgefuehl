@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.30.0
+- Stuhlgang: Geruch in drei Stufen und „Davor vermehrt Winde“ – Winde zählen als Vorbote
+- Befinden: „Vermehrt Winde“ und „Winde riechen streng“
+
 ## 0.29.5
 - Auswertung: Vorboten (z. B. Schwitzen kurz vor auffälligem Stuhlgang) in einem eigenen Kasten hervorgehoben
 

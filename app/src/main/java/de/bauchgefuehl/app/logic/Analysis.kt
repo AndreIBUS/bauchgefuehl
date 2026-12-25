@@ -156,6 +156,29 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         }
     }
 
+    /** Geruch der Stuhlgänge: Anzahl je Stufe (1–3), davon fettig bei Stufe 3. Null, wenn nie angegeben. */
+    data class Odor(val counts: Map<Int, Int>, val strongFatty: Int, val strongBad: Int) {
+        val n get() = counts.values.sum()
+        val strong get() = (counts[2] ?: 0) + (counts[3] ?: 0)
+        fun text() = "Geruch angegeben bei $n Stuhlgängen: " + K.ODOR.entries.joinToString(", ") { (k, v) -> "$v ${counts[k] ?: 0}×" } +
+            (if (strongFatty > 0) "; sehr stark und fettig: $strongFatty×" else "") + "."
+    }
+    val odor: Odor? by lazy {
+        val l = stools.filter { it.odor != null }.ifEmpty { return@lazy null }
+        val s3 = l.filter { it.odor == 3 }
+        Odor(l.groupingBy { it.odor!! }.eachCount(), s3.count { "fettig" in it.flags }, s3.count { it.bad })
+    }
+
+    /** Vorher vermehrt Winde (Stuhlgang-Merkmal): Anteil bei auffälligen gegenüber übrigen Stuhlgängen. */
+    val windBefore: Pair<Rate, Rate>? by lazy {
+        if (stools.none { "winde" in it.flags }) return@lazy null
+        val (b, o) = stools.partition { it.bad }
+        Rate(b.size, b.count { "winde" in it.flags }) to Rate(o.size, o.count { "winde" in it.flags })
+    }
+    /** Winde als Vorbote: mindestens 2 auffällige Stuhlgänge mit „vorher Winde“ und deutlich häufiger als bei den übrigen. */
+    val windOmen: String? get() = windBefore?.takeIf { (b, o) -> b.k >= 2 && (b.r ?: 0.0) - (o.r ?: 0.0) >= 0.1 }
+        ?.let { (b, o) -> "vorher vermehrt Winde bei ${b.k} von ${b.n} auffälligen Stuhlgängen (${pct(b.r)}, sonst ${pct(o.r)})" }
+
     /** Vertiefte Auswertung von Befinden und Sorgen. */
     val mind by lazy { Mind(this) }
 

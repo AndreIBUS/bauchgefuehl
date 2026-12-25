@@ -221,8 +221,9 @@ class Mind(private val a: Analysis, private val today: LocalDate = LocalDate.now
     }
 
     /** Beschwerden, die mindestens 2-mal kurz vor einem auffälligen Stuhlgang eingetragen wurden, als Satz – oder null. */
-    val omens: String? get() = body.filter { it.beforeBad >= 2 }.takeIf { it.isNotEmpty() }?.joinToString(", ") { "${it.label} ${it.beforeBad}×" }
-        ?.let { "$it kurz (bis 1 Std.) vor einem auffälligen Stuhlgang eingetragen" }
+    val omens: String? get() = listOfNotNull(
+        body.filter { it.beforeBad >= 2 }.takeIf { it.isNotEmpty() }?.joinToString(", ") { "${it.label} ${it.beforeBad}×" }?.let { "$it kurz (bis 1 Std.) vor einem auffälligen Stuhlgang eingetragen" },
+        a.windOmen?.replaceFirstChar { it.uppercase() }).joinToString("; ").ifEmpty { null }
 
     fun report(): String {
         if (!hasData && body.isEmpty()) return ""

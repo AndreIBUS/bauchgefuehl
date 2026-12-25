@@ -174,6 +174,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Pill((if (e.empty) "Drang " else "Dringlichkeit ") + e.urgency); Pill("Schmerz ${e.pain}"); Pill("Blähungen ${e.bloating}")
                         e.flags.filter { it != "ohne" }.forEach { Pill(K.SFLAGS[it] ?: it, hot = true) }
+                        e.odor?.takeIf { it >= 2 }?.let { Pill("Geruch " + K.ODOR[it], hot = it == 3) }
                     }
                 }
                 is Mood -> {
