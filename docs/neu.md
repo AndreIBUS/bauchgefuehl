@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.29.2
+- Hilfe: Bilder im Kapitel Arztbericht aktualisiert (mit „Eigene Erfahrungen“)
+
 ## 0.29.1
 - Körperliche Beschwerden (z. B. Kreislauf, kalter Schweiß) zählen jetzt bei „Meine Erfahrungen“ mit
 - Auswertung zeigt, ob sie nach dem Essen, nach dem Stuhlgang oder bei Stress auftreten

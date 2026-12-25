@@ -254,6 +254,18 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/14-bericht-fragen.png")
     }
 
+    @Test fun reportCard() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx); seed(repo)
+        val entries = runBlocking { repo.entries.first() }; val days = runBlocking { repo.days.first() }
+        val p = runBlocking { repo.profile.first() }
+        val prefs = Prefs(ctx); prefs.changeReport(days = 90, name = "Erika Mustermann")
+        val an = de.bauchgefuehl.app.logic.Analysis(entries, days, p)
+        rule.setContent { BauchTheme("light") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(top = 8.dp)) { de.bauchgefuehl.app.ui.DoctorReportCard(an, prefs) {} } } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/14-bericht-karte.png")
+    }
+
     @Test fun beliefs() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = Repo(ctx); seed(repo)
