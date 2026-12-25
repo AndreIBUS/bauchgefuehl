@@ -4,6 +4,11 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.32.0
+- Neues, frisches Design mit Farbverlauf, eigenen Farben je Bereich und neuen Symbolen
+- Begrüßung je nach Tageszeit, Tagesring und „Tage in Folge“ (abschaltbar)
+- Kurze Zeilen mit ⓘ statt langer Erklärtexte
+
 ## 0.31.1
 - „Mehr Angaben“ heißt jetzt „Optionale Angaben“
 

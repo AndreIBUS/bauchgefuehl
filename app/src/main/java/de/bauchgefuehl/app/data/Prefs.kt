@@ -37,6 +37,9 @@ class Prefs(c: Context) {
     /** Vorschlag „Frühstück/Mittagessen/Abendessen wie immer?“ im Tagebuch (Standard: an). */
     var usualOn by mutableStateOf(sp.getBoolean("usual_on", true)); private set
     fun changeUsual(on: Boolean) { usualOn = on; sp.edit().putBoolean("usual_on", on).apply() }
+    /** Tagesring und Hinweis „Tage in Folge“ im Tagebuch (Standard: an). */
+    var streakOn by mutableStateOf(sp.getBoolean("streak_on", true)); private set
+    fun changeStreak(on: Boolean) { streakOn = on; sp.edit().putBoolean("streak_on", on).apply() }
     var kcalGoal by mutableStateOf(sp.getInt("kcal_goal", 0)); private set
     fun changeKcalGoal(v: Int) { kcalGoal = v; sp.edit().putInt("kcal_goal", v).apply() }
 

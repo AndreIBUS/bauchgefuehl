@@ -255,7 +255,7 @@ fun BristolPicker(selected: Int, onSelect: (Int) -> Unit) {
             val sel = b == selected
             Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                 .border(if (sel) 2.dp else 1.dp, if (sel) Apricot else LocalExtra.current.line, RoundedCornerShape(12.dp))
-                .background(if (sel) LocalExtra.current.soft else Color.Transparent)
+                .background(if (sel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                 .clickable { onSelect(b) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 BristolIcon(b, Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 3.dp))
                 Text("$b", fontWeight = FontWeight.Bold)

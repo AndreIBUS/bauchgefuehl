@@ -82,7 +82,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                     }
             }
         }
-        if (day == today) item { StreakCard(entries, medOn) }
+        if (day == today && ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE).getBoolean("streak_on", true)) item { StreakCard(entries, medOn) }
         if (profile.sex == "w" || entries.any { it is Menses }) item { CycleCard(entries, cycleWorse, onPeriodStart, onPeriodEnd, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {

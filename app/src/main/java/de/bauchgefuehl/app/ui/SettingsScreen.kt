@@ -236,6 +236,13 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                 }
                 Switch(checked = prefs.portrait, onCheckedChange = { prefs.changePortrait(it) })
             }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { prefs.changeStreak(!prefs.streakOn) }) {
+                Column(Modifier.weight(1f)) {
+                    Text("Tagesring und „Tage in Folge“", fontWeight = FontWeight.SemiBold)
+                    Muted(if (prefs.streakOn) "Zeigt im Tagebuch, welche Bereiche heute eingetragen sind und wie viele Tage du schon dabei bist." else "Aus: kein Tagesring im Tagebuch.")
+                }
+                Switch(checked = prefs.streakOn, onCheckedChange = { prefs.changeStreak(it) })
+            }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { prefs.changeUsual(!prefs.usualOn) }) {
                 Column(Modifier.weight(1f)) {
                     Text("Vorschlag „… wie immer?“", fontWeight = FontWeight.SemiBold)
