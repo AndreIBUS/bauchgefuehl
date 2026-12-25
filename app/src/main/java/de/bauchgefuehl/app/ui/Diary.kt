@@ -175,6 +175,8 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                         Pill((if (e.empty) "Drang " else "Dringlichkeit ") + e.urgency); Pill("Schmerz ${e.pain}"); Pill("Blähungen ${e.bloating}")
                         e.flags.filter { it != "ohne" }.forEach { Pill(K.SFLAGS[it] ?: it, hot = true) }
                         e.odor?.takeIf { it >= 2 }?.let { Pill("Geruch " + K.ODOR[it], hot = it == 3) }
+                        e.color?.takeIf { it != "braun" }?.let { Pill(K.COLOR[it] ?: it, hot = it in setOf("schwarz", "rot", "hell")) }
+                        e.amount?.takeIf { it != 2 }?.let { Pill("Menge " + K.AMOUNT[it]) }
                     }
                 }
                 is Mood -> {

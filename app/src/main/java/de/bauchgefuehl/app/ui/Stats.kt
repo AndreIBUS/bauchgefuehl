@@ -111,6 +111,7 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
                     m.top.joinToString(", ") { "${it.first} (${it.second}×)" } + ". Erst fest, dann weich oder flüssig: ${m.firmToLoose}-mal" + (if (m.hardToLiquid > 0) ", davon erst hart: ${m.hardToLiquid}" else "") + ". In der Verteilung zählt die Form am Anfang.",
                     Modifier.padding(top = 6.dp)) }
                 a.avgDrinks?.let { Muted("Getrunken im Schnitt ${(it / 1000).de()} l pro Tag" + (a.drinksBeforeHard?.let { (h, o) -> ", vor/an Tagen mit hartem Stuhl ${(h / 1000).de()} l (sonst ${(o / 1000).de()} l)" } ?: ""), Modifier.padding(top = 6.dp)) }
+                a.moreText()?.let { Muted("Mehr Angaben: $it.", Modifier.padding(top = 6.dp)) }
                 a.odor?.let { Muted(it.text() + if (it.strongFatty >= 2) " Sehr stark riechender, fettiger Stuhl kann auf zu wenig Verdauungsenzyme hindeuten – ärztlich besprechen." else "", Modifier.padding(top = 6.dp)) }
                 a.avgDuration?.let { Muted("Bis wieder Ruhe im Bauch: im Schnitt ${it.toInt()} Min.", Modifier.padding(top = 6.dp)) }
                 if (a.calmUrgent != null || a.calmNormal != null) Muted("Nach starkem Drang (7–10) " +

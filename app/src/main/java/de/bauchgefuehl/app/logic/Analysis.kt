@@ -156,6 +156,20 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         }
     }
 
+    /** Stuhlgänge mit mindestens zwei Zeichen schlechter Fettverdauung (fettig, Geruch sehr stark, viel, gelblich, Unverdautes); null, wenn keiner. */
+    val enzymeSigns: Int? by lazy {
+        stools.count { s -> listOf("fettig" in s.flags, s.odor == 3, s.amount == 3, s.color == "gelb", "unverdaut" in s.flags).count { it } >= 2 }.takeIf { it > 0 }
+    }
+    /** Mehr Angaben als Satz fürs Arztgespräch, null wenn nichts angegeben. */
+    fun moreText(): String? {
+        val parts = mutableListOf<String>()
+        stools.mapNotNull { it.color }.takeIf { it.isNotEmpty() }?.let { l -> parts += "Farbe: " + l.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.joinToString(", ") { "${K.COLOR[it.key]} ${it.value}×" } }
+        stools.mapNotNull { it.amount }.takeIf { it.isNotEmpty() }?.let { l -> parts += "Menge: " + K.AMOUNT.entries.joinToString(", ") { (k, v) -> "$v ${l.count { it == k }}×" } }
+        stools.count { "pressen" in it.flags }.takeIf { it > 0 }?.let { parts += "starkes Pressen ${it}×" }
+        stools.count { "unverdaut" in it.flags }.takeIf { it > 0 }?.let { parts += "Unverdautes sichtbar ${it}×" }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString("; ")
+    }
+
     /** Geruch der Stuhlgänge: Anzahl je Stufe (1–3), davon fettig bei Stufe 3. Null, wenn nie angegeben. */
     data class Odor(val counts: Map<Int, Int>, val strongFatty: Int, val strongBad: Int) {
         val n get() = counts.values.sum()
@@ -318,6 +332,8 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         days.count { (it.spo2Min ?: 100.0) < 90.0 }.takeIf { it >= 3 }?.let { n -> out += 1 to "Die Uhr hat an $n Tagen eine Sauerstoffsättigung unter 90 % gemessen. Uhren messen oft ungenau – bei Schnarchen, Atemaussetzern oder Tagesmüdigkeit trotzdem ärztlich ansprechen (Schlafapnoe)." }
         mixed?.takeIf { it.hardToLiquid >= 3 }?.let { m -> out += 1 to "${m.hardToLiquid}-mal erst harter (Bristol 1–2), dann flüssiger Stuhl. Das kann bei Verstopfung vorkommen, wenn sich hinter festem Stuhl flüssiger staut (Überlaufstuhl). Ärztlich ansprechen, bevor du Mittel gegen Durchfall nimmst." }
         if (stools.any { "fettig" in it.flags }) out += 1 to "Fettiger, schwimmender Stuhl kann auf eine Verdauungsschwäche der Bauchspeicheldrüse hinweisen."
+        for (c in listOf("schwarz", "rot", "hell")) stools.count { it.color == c }.takeIf { it > 0 }?.let { n -> out += (if (c == "hell") 1 else 2) to "${K.COLOR[c]!!.replaceFirstChar { it.uppercase() }} ($n-mal notiert): ${K.colorWarning(c)}" }
+        enzymeSigns?.takeIf { it >= 2 }?.let { n -> out += 1 to "$n Stuhlgänge mit mehreren Zeichen einer schlechten Fettverdauung (fettig, sehr stark riechend, viel, gelblich oder Unverdautes). Enzym-Dosis bzw. Bauchspeicheldrüse ärztlich besprechen." }
         if (out.isEmpty()) out += 0 to "Keine Warnzeichen erkannt. Ergänze dein Profil, damit die Prüfung vollständig ist."
         return out.sortedByDescending { it.first }
     }

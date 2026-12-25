@@ -216,7 +216,18 @@ object K {
         Triple(7, "Flüssig, ohne feste Teile", "Durchfall"),
     )
     val SFLAGS = linkedMapOf("ohne" to "Ohne Erfolg", "blut" to "Blut", "schleim" to "Schleim", "unvollst" to "Unvollständig entleert", "fettig" to "Fettig/schwimmt", "krampf" to "Krämpfe",
-        "winde" to "Davor vermehrt Winde", "windegeruch" to "Winde riechen streng")
+        "winde" to "Davor vermehrt Winde", "windegeruch" to "Winde riechen streng",
+        "pressen" to "Starkes Pressen", "unverdaut" to "Unverdautes sichtbar")
+    /** Merkmale, die nur unter „Mehr Angaben“ stehen. */
+    val SFLAGS_MORE = setOf("pressen", "unverdaut")
+    val COLOR = linkedMapOf("braun" to "braun", "hell" to "hell/lehmfarben", "gelb" to "gelblich", "gruen" to "grünlich", "schwarz" to "schwarz/teerartig", "rot" to "rötlich")
+    val AMOUNT = linkedMapOf(1 to "wenig", 2 to "normal", 3 to "viel")
+    fun colorWarning(c: String) = when (c) {
+        "schwarz" -> "Schwarzer, teerartiger Stuhl kann auf eine Blutung im oberen Verdauungstrakt hinweisen – zeitnah ärztlich abklären. Eisen- oder Kohletabletten, Wismut, Heidelbeeren und Rote Bete können ihn auch dunkel färben."
+        "rot" -> "Rötlicher Stuhl kann von Blut kommen – ärztlich abklären, besonders wenn es wieder auftritt. Rote Bete oder Farbstoffe färben ebenfalls rot."
+        "hell" -> "Heller, lehmfarbener Stuhl kann auf ein Problem mit Galle oder Leber hinweisen – ärztlich abklären, vor allem mit dunklem Urin oder gelblicher Haut."
+        else -> ""
+    }
     /** Geruch des Stuhlgangs (Abstufung). */
     val ODOR = linkedMapOf(1 to "wie üblich", 2 to "deutlich unangenehm", 3 to "sehr stark/faulig")
     val OFLAGS = linkedMapOf("periode" to "Periode", "sport" to "Sport", "reise" to "Reise", "krank" to "Infekt", "fieber" to "Fieber")

@@ -877,6 +877,9 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     var flags by remember { mutableStateOf(existing?.flags?.toSet() ?: emptySet()) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var odor by remember { mutableStateOf(existing?.odor) }
+    var color by remember { mutableStateOf(existing?.color) }
+    var amount by remember { mutableStateOf(existing?.amount) }
+    var more by remember { mutableStateOf(existing?.color != null || existing?.amount != null || existing?.flags?.any { it in K.SFLAGS_MORE } == true) }
     val empty = "ohne" in flags
     var duration by remember { mutableStateOf(existing?.duration?.toString() ?: "") }
     // Stoppuhr bis Ruhe im Bauch: läuft nach dem Speichern weiter, gestoppt wird im Tagebuch
@@ -892,9 +895,10 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
         scope.launch {
             val id = existing?.id ?: newId()
             repo.save(Stool(id, time.resolve(), b, urg, pain, bloat, flags.toList(), note.trim(), if (timerStart > 0) null else duration.toIntOrNull(),
-                bEnd.takeIf { changes && !empty && it != b }, odor.takeIf { !empty }))
+                bEnd.takeIf { changes && !empty && it != b }, odor.takeIf { !empty }, color.takeIf { !empty }, amount.takeIf { !empty }))
             if (timerStart > 0) { CalmTimer.attach(ctx, id); Toast.makeText(ctx, "Die Uhr läuft weiter. Tippe im Tagebuch auf „Jetzt ist Ruhe“.", Toast.LENGTH_LONG).show() }
             if ("blut" in flags) Toast.makeText(ctx, "Gespeichert. Blut im Stuhl bitte ärztlich abklären lassen.", Toast.LENGTH_LONG).show()
+            else if (!empty && color in setOf("schwarz", "rot", "hell")) Toast.makeText(ctx, "Gespeichert. " + K.colorWarning(color!!), Toast.LENGTH_LONG).show()
             onDone()
         }
     }) {
@@ -948,7 +952,20 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
             ChipsSingle(K.ODOR.values.toList(), K.ODOR[odor] ?: "") { v -> val k = K.ODOR.entries.first { it.value == v }.key; odor = if (odor == k) null else k }
         }
         Label("Auffälligkeiten")
-        ChipsMulti(K.SFLAGS.filterKeys { it != "ohne" && (!empty || it in setOf("krampf", "schleim", "blut", "winde", "windegeruch")) }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
+        ChipsMulti(K.SFLAGS.filterKeys { it != "ohne" && it !in K.SFLAGS_MORE && (!empty || it in setOf("krampf", "schleim", "blut", "winde", "windegeruch")) }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
+        if (!empty) {
+            Section("Mehr Angaben (freiwillig)", more) { more = it }
+            if (more) {
+                Muted("Farbe, Menge, Pressen und Unverdautes – nur, wenn du magst. Fließt in Warnzeichen und Arztbericht ein.")
+                Label("Farbe")
+                ChipsSingle(K.COLOR.values.toList(), K.COLOR[color] ?: "") { v -> val k = K.COLOR.entries.first { it.value == v }.key; color = if (color == k) null else k }
+                color?.takeIf { it in setOf("schwarz", "rot", "hell") }?.let { Text(K.colorWarning(it), color = LocalExtra.current.warn, modifier = Modifier.padding(top = 6.dp)) }
+                Label("Menge")
+                ChipsSingle(K.AMOUNT.values.toList(), K.AMOUNT[amount] ?: "") { v -> val k = K.AMOUNT.entries.first { it.value == v }.key; amount = if (amount == k) null else k }
+                Label("Außerdem")
+                ChipsMulti(K.SFLAGS.filterKeys { it in K.SFLAGS_MORE }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
+            }
+        }
         OutlinedTextField(note, { note = it }, label = { Text("Notiz") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     }
 }
