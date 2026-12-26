@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.34.0
+- Smartwatch: Stoppuhr „Ruhe im Bauch“ auf Wear-OS-Uhren mit „Jetzt ist Ruhe“ (Einstellungen → Darstellung)
+- Hilfe: Was auf der Uhr geht (+1 Glas, Medikamente, Befinden)
+
 ## 0.33.2
 - Profil: Rauchen mit Zeitraum, Menge pro Tag und Packungsjahren; E-Zigarette mit Zeitraum und Nikotin
 

@@ -39,6 +39,7 @@ object CalmNotify {
         channel(c)
         val open = PendingIntent.getActivity(c, 5, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val watch = c.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("watch_calm", false)
         val text = if (r.stoolId != null) "Tippe „Jetzt ist Ruhe“, sobald der Bauch ruhig ist." else "Eintrag noch nicht gespeichert – tippen zum Fertigstellen."
         val b = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
@@ -46,7 +47,7 @@ object CalmNotify {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setWhen(r.start).setShowWhen(true).setUsesChronometer(true)
-            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setOngoing(!watch).setOnlyAlertOnce(true).setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)

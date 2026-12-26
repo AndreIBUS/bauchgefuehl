@@ -40,6 +40,9 @@ class Prefs(c: Context) {
     /** Tagesring und Hinweis „Tage in Folge“ im Tagebuch (Standard: an). */
     var streakOn by mutableStateOf(sp.getBoolean("streak_on", true)); private set
     fun changeStreak(on: Boolean) { streakOn = on; sp.edit().putBoolean("streak_on", on).apply() }
+    /** Stoppuhr „Ruhe im Bauch“ auch auf der Smartwatch: Benachrichtigung dann wegwischbar, weil Wear OS dauerhafte nicht übernimmt. */
+    var watchCalm by mutableStateOf(sp.getBoolean("watch_calm", false)); private set
+    fun changeWatchCalm(c: android.content.Context, on: Boolean) { watchCalm = on; sp.edit().putBoolean("watch_calm", on).commit(); runCatching { de.bauchgefuehl.app.CalmNotify.update(c) } }
     var kcalGoal by mutableStateOf(sp.getInt("kcal_goal", 0)); private set
     fun changeKcalGoal(v: Int) { kcalGoal = v; sp.edit().putInt("kcal_goal", v).apply() }
 

@@ -243,6 +243,13 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                 }
                 Switch(checked = prefs.streakOn, onCheckedChange = { prefs.changeStreak(it) })
             }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { prefs.changeWatchCalm(ctx, !prefs.watchCalm) }) {
+                Column(Modifier.weight(1f)) {
+                    Text("Stoppuhr auch auf der Smartwatch", fontWeight = FontWeight.SemiBold)
+                    Muted(if (prefs.watchCalm) "Die Stoppuhr „Ruhe im Bauch“ erscheint auch auf einer Wear-OS-Uhr, mit „Jetzt ist Ruhe“. Dafür lässt sie sich auf dem Handy wegwischen." else "Aus: Die Stoppuhr bleibt fest in der Statusleiste, erscheint aber nicht auf der Uhr.")
+                }
+                Switch(checked = prefs.watchCalm, onCheckedChange = { prefs.changeWatchCalm(ctx, it) })
+            }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { prefs.changeUsual(!prefs.usualOn) }) {
                 Column(Modifier.weight(1f)) {
                     Text("Vorschlag „… wie immer?“", fontWeight = FontWeight.SemiBold)
