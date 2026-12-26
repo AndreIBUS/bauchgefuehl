@@ -95,10 +95,9 @@ internal fun TriedSection(tried: List<de.bauchgefuehl.app.data.Tried>, onChange:
     SectionCard("Bisherige Behandlungen") {
         Explain("Was hast du schon ausprobiert?", "Antippen, was du schon versucht hast – Mittel, Ernährung oder Therapie – und dann wählen, ob es geholfen hat. Das fragt fast jede Ärztin und jeder Arzt; es erscheint im Arztbericht.")
         val names = tried.map { it.name }.toSet()
-        val all = (H.TREAT + tried.map { it.name }).distinct()
-        ChipsMulti(all.associateWith { it }, names) { n ->
-            onChange(if (n in names) tried.filter { it.name != n } else tried + de.bauchgefuehl.app.data.Tried(n))
-        }
+        fun tog(n: String) = onChange(if (n in names) tried.filter { it.name != n } else tried + de.bauchgefuehl.app.data.Tried(n))
+        H.TREAT_GROUPS.forEach { (g, l) -> Label(g); ChipsMulti(l.associateWith { it }, names) { tog(it) } }
+        tried.map { it.name }.filter { it !in H.TREAT }.takeIf { it.isNotEmpty() }?.let { own -> Label("Eigene"); ChipsMulti(own.associateWith { it }, names) { tog(it) } }
         tried.forEach { t ->
             Column(Modifier.padding(top = Space.m)) {
                 FitText(t.name, MaterialTheme.typography.titleSmall)

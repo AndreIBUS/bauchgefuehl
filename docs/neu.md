@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.33.1
+- Bisherige Behandlungen: mehr Auswahl (u. a. Akupunktur, Osteopathie, verschiedene Ernährungsformen), nach Art sortiert
+
 ## 0.33.0
 - Profil: Reizdarm-Typ aus dem Tagebuch (Rom IV), Beginn der Beschwerden, bisherige Behandlungen
 - Arztbericht: Abgleich mit den Rom-IV-Kriterien; freiwillige Fragebögen zu Beschwerden und Stimmung (mit Quellen)

@@ -10,9 +10,16 @@ data class Tried(val name: String, val res: String = "")
 object History {
     val START = linkedMapOf("infekt" to "Magen-Darm-Infekt", "reise" to "Reise", "antibio" to "Antibiotika", "op" to "Operation",
         "stress" to "Belastende Zeit", "geburt" to "Schwangerschaft/Geburt", "schleichend" to "Schleichend, ohne Anlass")
-    val TREAT = listOf("Flohsamen", "Pfefferminzöl", "Mebeverin (Duspatal)", "Buscopan", "Loperamid", "Macrogol (Movicol)", "Linaclotid",
-        "Probiotikum", "Iberogast", "Simeticon (Lefax)", "Low-FODMAP-Ernährung", "Laktosefrei", "Glutenfrei", "Amitriptylin",
-        "Bauchhypnose", "Psychotherapie", "Rifaximin", "Gallensäurebinder")
+    /** Zur Auswahl, nach Art gruppiert. */
+    val TREAT_GROUPS = linkedMapOf(
+        "Mittel" to listOf("Flohsamen", "Pfefferminzöl", "Mebeverin (Duspatal)", "Buscopan", "Loperamid", "Macrogol (Movicol)", "Linaclotid",
+            "Probiotikum", "Iberogast", "Simeticon (Lefax)", "Amitriptylin", "Rifaximin", "Gallensäurebinder", "Kümmel-/Fencheltee"),
+        "Ernährung" to listOf("Low-FODMAP-Ernährung", "Laktosefrei", "Glutenfrei", "Fruktosearm", "Histaminarm", "Ballaststoffreich",
+            "Kohlenhydratarm", "Mediterrane Ernährung", "Intervallfasten", "Kleinere Mahlzeiten"),
+        "Therapie und Sonstiges" to listOf("Bauchhypnose", "Psychotherapie", "Entspannung / Yoga", "Akupunktur", "Osteopathie",
+            "Mehr Bewegung", "Wärme (Wärmflasche)"),
+    )
+    val TREAT = TREAT_GROUPS.values.flatten()
     val RES = linkedMapOf("gut" to "geholfen", "kaum" to "kaum geholfen", "schlecht" to "nicht vertragen")
     /** Kurz für die Auswahl, damit sie in eine Zeile passt. */
     val RES_SHORT = linkedMapOf("gut" to "geholfen", "kaum" to "kaum", "schlecht" to "nicht vertragen")
