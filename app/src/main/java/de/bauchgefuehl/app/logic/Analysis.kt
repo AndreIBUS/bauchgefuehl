@@ -326,6 +326,8 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         cycle.avgCramps?.takeIf { it >= 7 && "endo" !in p.dx }?.let { out += 1 to "Starke Regelschmerzen (im Schnitt ${it.de()}/10). Zusammen mit Darmbeschwerden rund um die Periode kann eine Endometriose dahinterstecken. Gynäkologisch abklären lassen." }
         if (p.sex == "w" && "endo" !in p.dx && (cycle.hasData) && cycle.worseAround(cycleStats)) out += 1 to "Deine Darmbeschwerden sind rund um die Periode deutlich stärker. Das ist bei Reizdarm häufig, kann aber auch auf eine Endometriose hinweisen. Gynäkologisch ansprechen."
         else if (p.sex == "w" && "endo" !in p.dx && (cycle.hasData || moods.any { "periode" in it.flags })) out += 0 to "Hängen die Beschwerden mit dem Zyklus zusammen, kann eine gynäkologische Abklärung (z. B. Endometriose) sinnvoll sein."
+        if (("reise" in p.start || "infekt" in p.start) && "erreger" !in p.done) out += 1 to "Die Beschwerden begannen nach einer Reise oder einem Infekt. Dann sollte der Stuhl auf Erreger und Parasiten (z. B. Lamblien) untersucht werden, falls noch nicht geschehen – etwa beim Hausarzt oder in einem Tropeninstitut."
+        if (p.smoke == "aktuell" || p.vape == "aktuell") out += 0 to "Rauchen und Nikotin beeinflussen die Darmbewegung, und Rauchen erhöht das Risiko für Morbus Crohn. Im Arztgespräch erwähnen."
         if ("galle" in p.dx) out += 0 to "Nach Gallenblasen-Entfernung kann Durchfall durch Gallensäuren entstehen. Das ist gut behandelbar."
         if ("schilddruese" in p.dx) out += 0 to "Schilddrüsenwerte regelmäßig prüfen, sie beeinflussen die Verdauung."
         if ("diabetes" in p.dx) out += 0 to "Diabetes kann die Darmnerven und die Verdauung beeinflussen."
@@ -367,6 +369,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             (p.dx.map { K.DX[it] ?: it } + listOf(p.dxo).filter { it.isNotBlank() }).takeIf { it.isNotEmpty() }?.let { "Vorerkrankungen: ${it.joinToString(", ")}" },
             p.done.takeIf { it.isNotEmpty() }?.let { l -> "Abgeklärt: ${l.joinToString(", ") { K.DONE[it] ?: it }}" },
             p.fam.takeIf { it.isNotEmpty() }?.let { l -> "Familie: ${l.joinToString(", ") { K.FAM[it] ?: it }}" },
+            History.smokeText(p)?.let { "Lebensstil: $it" },
             p.sym.takeIf { it.isNotEmpty() }?.let { l -> "Aktuell bemerkt: ${l.joinToString(", ") { K.SYM[it] ?: it }}" },
             p.intol.takeIf { it.isNotBlank() }?.let { "Unverträglichkeiten: $it" },
             "Regelmäßige Medikamente: ${p.meds.ifBlank { "keine angegeben" }}",

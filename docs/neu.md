@@ -6,6 +6,7 @@ im Update-Hinweis unter „Neu:“.
 
 ## 0.33.1
 - Bisherige Behandlungen: mehr Auswahl (u. a. Akupunktur, Osteopathie, verschiedene Ernährungsformen), nach Art sortiert
+- Profil: Näheres zum Beginn, Rauchen und E-Zigarette, Stuhluntersuchung auf Erreger/Parasiten
 
 ## 0.33.0
 - Profil: Reizdarm-Typ aus dem Tagebuch (Rom IV), Beginn der Beschwerden, bisherige Behandlungen

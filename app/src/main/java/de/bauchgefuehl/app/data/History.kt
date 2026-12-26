@@ -26,9 +26,16 @@ object History {
 
     fun startText(p: Profile): String? {
         val nach = p.start.map { START[it] ?: it }
-        if (p.since == null && nach.isEmpty()) return null
-        return listOfNotNull(p.since?.toString(), nach.takeIf { it.isNotEmpty() }?.let { "Beginn: " + it.joinToString(", ") }).joinToString(" · ")
+        if (p.since == null && nach.isEmpty() && p.startNote.isBlank()) return null
+        return listOfNotNull(p.since?.toString(), nach.takeIf { it.isNotEmpty() }?.let { "Beginn: " + it.joinToString(", ") }, p.startNote.trim().takeIf { it.isNotEmpty() }).joinToString(" · ")
     }
+
+    val SMOKE = linkedMapOf("" to "keine Angabe", "nie" to "nie", "frueher" to "früher", "aktuell" to "aktuell")
+
+    /** z. B. „Rauchen früher · E-Zigarette früher“. */
+    fun smokeText(p: Profile): String? = listOfNotNull(
+        p.smoke.takeIf { it.isNotEmpty() }?.let { "Rauchen ${SMOKE[it]}" }, p.vape.takeIf { it.isNotEmpty() }?.let { "E-Zigarette ${SMOKE[it]}" },
+    ).joinToString(" · ").ifEmpty { null }
 
     /** z. B. „Geholfen: Flohsamen · Kaum geholfen: Buscopan · Nicht vertragen: Amitriptylin“. */
     fun treatText(l: List<Tried>): String? {

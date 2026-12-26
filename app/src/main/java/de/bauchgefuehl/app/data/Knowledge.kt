@@ -244,7 +244,7 @@ object K {
         "zoeliakie" to "Zöliakie", "ced" to "Morbus Crohn / Colitis", "divertikel" to "Divertikel", "galle" to "Gallenblase entfernt", "schilddruese" to "Schilddrüse",
         "diabetes" to "Diabetes", "endo" to "Endometriose", "psych" to "Angst / Depression", "migraene" to "Migräne", "fibro" to "Fibromyalgie",
         "epi" to "Bauchspeicheldrüsen-Unterfunktion", "blinddarm" to "Blinddarm entfernt", "kaiserschnitt" to "Kaiserschnitt", "bauchop" to "Andere Bauch-OP")
-    val DONE = linkedMapOf("zoel" to "Zöliakie-Test", "spiegel" to "Darmspiegelung", "blut" to "Blutbild", "calpro" to "Calprotectin im Stuhl", "h2" to "H2-Atemtest", "ultra" to "Ultraschall")
+    val DONE = linkedMapOf("zoel" to "Zöliakie-Test", "spiegel" to "Darmspiegelung", "blut" to "Blutbild", "calpro" to "Calprotectin im Stuhl", "h2" to "H2-Atemtest", "ultra" to "Ultraschall", "erreger" to "Stuhl auf Erreger/Parasiten")
     val FAM = linkedMapOf("krebs" to "Darmkrebs", "pankreaskrebs" to "Bauchspeicheldrüsenkrebs", "magenkrebs" to "Magenkrebs", "ced" to "Crohn / Colitis",
         "zoel" to "Zöliakie", "pankreatitis" to "Bauchspeicheldrüsenentzündung", "dm1" to "Diabetes Typ 1", "dm2" to "Diabetes Typ 2", "rds" to "Reizdarm")
     val SYM = linkedMapOf("gewicht" to "Ungewollter Gewichtsverlust", "nacht" to "Nächtliche Beschwerden", "fieber" to "Fieber", "anaemie" to "Blutarmut",

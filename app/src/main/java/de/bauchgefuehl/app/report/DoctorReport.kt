@@ -102,6 +102,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
             (p.dx.map { K.DX[it] ?: it } + listOf(p.dxo).filter { it.isNotBlank() }).takeIf { it.isNotEmpty() }?.let { "Vorerkrankungen" to it.joinToString(", ") },
             "Bereits abgeklärt" to (p.done.map { K.DONE[it] ?: it }.joinToString(", ").ifEmpty { "nichts angegeben" }),
             p.fam.takeIf { it.isNotEmpty() }?.let { "Familie" to it.joinToString(", ") { k -> K.FAM[k] ?: k } },
+            History.smokeText(p)?.let { "Rauchen" to it },
             p.sym.takeIf { it.isNotEmpty() }?.let { "Aktuell bemerkt" to it.joinToString(", ") { k -> K.SYM[k] ?: k } },
             p.intol.takeIf { it.isNotBlank() }?.let { "Unverträglichkeiten" to it },
         )

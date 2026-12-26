@@ -29,6 +29,10 @@ class HistoryTest {
         assertEquals("2018 · Beginn: Magen-Darm-Infekt, Belastende Zeit", History.startText(back))
         assertEquals("Geholfen: Flohsamen · Kaum geholfen: Buscopan · Ohne Angabe: Eigenes Mittel", History.treatText(back.tried))
         assertTrue(Codec.parseProfile(JSONObject("{}")).tried.isEmpty())
+        val q = Profile(since = 2019, start = listOf("reise"), startNote = "Heimreise aus der Türkei", smoke = "frueher", vape = "frueher")
+        val qb = Codec.parseProfile(JSONObject(Codec.profileJson(q).toString()))
+        assertEquals("2019 · Beginn: Reise · Heimreise aus der Türkei", History.startText(qb))
+        assertEquals("Rauchen früher · E-Zigarette früher", History.smokeText(qb))
     }
 
     @Test fun checksAndRome() {

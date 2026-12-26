@@ -25,6 +25,7 @@ object Questions {
         if ("zoel" !in p.done && "zoeliakie" !in p.dx) out += "Sollte ich auf Zöliakie getestet werden?"
         if (p.sub in listOf("D", "M") && "calpro" !in p.done) out += "Ist ein Calprotectin-Test im Stuhl sinnvoll?"
         if ("infekt" in p.start || "reise" in p.start) out += "Kann mein Reizdarm nach einem Infekt entstanden sein, und was hilft dann?"
+        if (("infekt" in p.start || "reise" in p.start) && "erreger" !in p.done) out += "Sollte mein Stuhl auf Erreger und Parasiten untersucht werden?"
         if ("antibio" in p.start) out += "Die Beschwerden begannen nach Antibiotika – kann die Darmflora die Ursache sein?"
         if (p.tried.isNotEmpty() && p.tried.none { it.res == "gut" }) out += "Bisher hat nichts richtig geholfen – welche Behandlung käme als Nächstes infrage?"
         val calc = de.bauchgefuehl.app.logic.Subtype.of(a.stools)

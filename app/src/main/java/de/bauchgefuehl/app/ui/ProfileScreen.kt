@@ -31,9 +31,12 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
     var start by remember(p) { mutableStateOf(p.start.toSet()) }
     var tried by remember(p) { mutableStateOf(p.tried) }
     var checks by remember(p) { mutableStateOf(p.checks) }
+    var startNote by remember(p) { mutableStateOf(p.startNote) }
+    var smoke by remember(p) { mutableStateOf(p.smoke) }
+    var vape by remember(p) { mutableStateOf(p.vape) }
     fun current() = Profile(sex, born.toIntOrNull(), height.toIntOrNull(), sub, since.toIntOrNull(), dx.toList(), dxo.trim(), done.toList(), fam.toList(), sym.toList(),
         meds.trim(), intol.trim(), plan = plan, reintro = p.reintro, mealMeds = mealMeds, questions = p.questions, favs = p.favs, beliefs = beliefs,
-        start = start.toList(), tried = tried, checks = checks)
+        start = start.toList(), tried = tried, checks = checks, startNote = startNote.trim(), smoke = smoke, vape = vape)
     fun Set<String>.tog(k: String) = if (k in this) this - k else this + k
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -56,6 +59,7 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             } else Muted("Ab ${de.bauchgefuehl.app.logic.Subtype.MIN} Stuhlgängen im Tagebuch schlägt die App den Typ vor.", Modifier.padding(top = 4.dp), maxLines = 1)
             NumField("Beschwerden seit (Jahr)", since, { since = it }, Modifier.fillMaxWidth().padding(top = 10.dp), decimal = false)
             Label("Begonnen nach"); ChipsMulti(de.bauchgefuehl.app.data.History.START, start) { start = start.tog(it) }
+            OutlinedTextField(startNote, { startNote = it }, label = { Text("Näheres, z. B. Heimreise aus dem Urlaub") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
         SectionCard("Gesundheit") {
             Label("Diagnosen und Vorerkrankungen"); ChipsMulti(K.DX, dx) { dx = dx.tog(it) }
@@ -63,6 +67,9 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             Label("Bereits abgeklärt"); ChipsMulti(K.DONE, done) { done = done.tog(it) }
             Label("In der Familie"); ChipsMulti(K.FAM, fam) { fam = fam.tog(it) }
             Label("Aktuell bemerkt"); ChipsMulti(K.SYM, sym) { sym = sym.tog(it) }
+            val S = de.bauchgefuehl.app.data.History.SMOKE
+            Label("Rauchen"); ChipsSingle(S.values.toList(), S[smoke] ?: "keine Angabe") { v -> smoke = S.entries.first { it.value == v }.key }
+            Label("E-Zigarette / Vapen"); ChipsSingle(S.values.toList(), S[vape] ?: "keine Angabe") { v -> vape = S.entries.first { it.value == v }.key }
             OutlinedTextField(meds, { meds = it }, label = { Text("Regelmäßige Medikamente (mit Komma)") }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp))
             if (plan.isNotEmpty()) { Label("Aus dem Medikationsplan"); MedPlanList(plan) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
