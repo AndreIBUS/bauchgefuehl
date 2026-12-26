@@ -66,6 +66,7 @@ object MedReminder {
         val text = doses.joinToString(", ") { it.label }
         val n = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
+            .setLocalOnly(!de.bauchgefuehl.app.data.Prefs.watchNotify(c))
             .setContentTitle("Medikamente ${MedRoutine.SLOTS[slot].lowercase()} 💊")
             .setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)

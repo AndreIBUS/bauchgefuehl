@@ -216,6 +216,24 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
             Muted("Mitgezählt werden Wasser aus dem Tracker und alle Einträge vom Typ „Getränk“ (Kaffee, Tee, Saft …).")
         }
 
+        SectionCard("Smartwatch") {
+            Explain("Für Uhren mit Wear OS", "Uhren mit Wear OS (z. B. Xiaomi Watch 2 Pro, Pixel Watch, Galaxy Watch) zeigen die Erinnerungen mit ihren Knöpfen: +1 Glas, Eingenommen, Entspannt/Mittel/Gestresst. Dafür in der Begleit-App der Uhr (z. B. Mi Fitness) Benachrichtigungen für Bauchgefühl erlauben.")
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { prefs.changeWatchNotify(!prefs.watchNotifyOn) }) {
+                Column(Modifier.weight(1f)) {
+                    Text("Erinnerungen auf der Uhr", fontWeight = FontWeight.SemiBold)
+                    Muted(if (prefs.watchNotifyOn) "Trinken, Essen, Befinden und Medikamente erscheinen auch auf der Uhr, mit Knöpfen." else "Aus: Erinnerungen nur auf dem Handy.")
+                }
+                Switch(checked = prefs.watchNotifyOn, onCheckedChange = { prefs.changeWatchNotify(it) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { prefs.changeWatchCalm(ctx, !prefs.watchCalm) }) {
+                Column(Modifier.weight(1f)) {
+                    Text("Stoppuhr auch auf der Smartwatch", fontWeight = FontWeight.SemiBold)
+                    Muted(if (prefs.watchCalm) "Die Stoppuhr „Ruhe im Bauch“ erscheint auch auf einer Wear-OS-Uhr, mit „Jetzt ist Ruhe“. Dafür lässt sie sich auf dem Handy wegwischen." else "Aus: Die Stoppuhr bleibt fest in der Statusleiste, erscheint aber nicht auf der Uhr.")
+                }
+                Switch(checked = prefs.watchCalm, onCheckedChange = { prefs.changeWatchCalm(ctx, it) })
+            }
+        }
+
         SectionCard("Darstellung") {
             val opts = linkedMapOf("system" to "Automatisch (wie Gerät)", "light" to "Hell", "dark" to "Dunkel")
             ChipsSingle(opts.values.toList(), opts[prefs.theme] ?: "Automatisch (wie Gerät)") { v -> prefs.changeTheme(opts.entries.first { it.value == v }.key) }
@@ -242,13 +260,6 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                     Muted(if (prefs.streakOn) "Zeigt im Tagebuch, welche Bereiche heute eingetragen sind und wie viele Tage du schon dabei bist." else "Aus: kein Tagesring im Tagebuch.")
                 }
                 Switch(checked = prefs.streakOn, onCheckedChange = { prefs.changeStreak(it) })
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { prefs.changeWatchCalm(ctx, !prefs.watchCalm) }) {
-                Column(Modifier.weight(1f)) {
-                    Text("Stoppuhr auch auf der Smartwatch", fontWeight = FontWeight.SemiBold)
-                    Muted(if (prefs.watchCalm) "Die Stoppuhr „Ruhe im Bauch“ erscheint auch auf einer Wear-OS-Uhr, mit „Jetzt ist Ruhe“. Dafür lässt sie sich auf dem Handy wegwischen." else "Aus: Die Stoppuhr bleibt fest in der Statusleiste, erscheint aber nicht auf der Uhr.")
-                }
-                Switch(checked = prefs.watchCalm, onCheckedChange = { prefs.changeWatchCalm(ctx, it) })
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { prefs.changeUsual(!prefs.usualOn) }) {
                 Column(Modifier.weight(1f)) {

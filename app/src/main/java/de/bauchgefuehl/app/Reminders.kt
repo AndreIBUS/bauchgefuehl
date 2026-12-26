@@ -55,6 +55,7 @@ object Reminders {
             pi(c, code, Intent(c, ReminderReceiver::class.java).setAction(ACTION_QUICK).putExtra("stress", stress)))
         val n = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
+            .setLocalOnly(!de.bauchgefuehl.app.data.Prefs.watchNotify(c))
             .setContentTitle("Wie geht es dir gerade?")
             .setContentText("Tippe für Details oder antworte direkt.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)

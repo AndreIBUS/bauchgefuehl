@@ -89,6 +89,7 @@ object Nudges {
         val glass = sp(c).getInt("water_glass", 250)
         val b = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
+            .setLocalOnly(!de.bauchgefuehl.app.data.Prefs.watchNotify(c))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(open).setAutoCancel(true)
         if (drink) b.setContentTitle("Bitte trinken 💧").setContentText("Zeit für ein Glas Wasser.")

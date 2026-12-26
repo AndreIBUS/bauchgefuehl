@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.34.1
+- Einstellungen → Smartwatch: Erinnerungen und Stoppuhr auf der Uhr einzeln abschaltbar
+
 ## 0.34.0
 - Smartwatch: Stoppuhr „Ruhe im Bauch“ auf Wear-OS-Uhren mit „Jetzt ist Ruhe“ (Einstellungen → Darstellung)
 - Hilfe: Was auf der Uhr geht (+1 Glas, Medikamente, Befinden)

@@ -47,7 +47,7 @@ object CalmNotify {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setWhen(r.start).setShowWhen(true).setUsesChronometer(true)
-            .setOngoing(!watch).setOnlyAlertOnce(true).setSilent(true)
+            .setOngoing(!watch).setLocalOnly(!watch).setOnlyAlertOnce(true).setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)

@@ -42,6 +42,9 @@ class Prefs(c: Context) {
     fun changeStreak(on: Boolean) { streakOn = on; sp.edit().putBoolean("streak_on", on).apply() }
     /** Stoppuhr „Ruhe im Bauch“ auch auf der Smartwatch: Benachrichtigung dann wegwischbar, weil Wear OS dauerhafte nicht übernimmt. */
     var watchCalm by mutableStateOf(sp.getBoolean("watch_calm", false)); private set
+    /** Erinnerungen auch auf der Smartwatch (Standard: an). Aus: nur auf dem Handy. */
+    var watchNotifyOn by mutableStateOf(sp.getBoolean("watch_notify", true)); private set
+    fun changeWatchNotify(on: Boolean) { watchNotifyOn = on; sp.edit().putBoolean("watch_notify", on).apply() }
     fun changeWatchCalm(c: android.content.Context, on: Boolean) { watchCalm = on; sp.edit().putBoolean("watch_calm", on).commit(); runCatching { de.bauchgefuehl.app.CalmNotify.update(c) } }
     var kcalGoal by mutableStateOf(sp.getInt("kcal_goal", 0)); private set
     fun changeKcalGoal(v: Int) { kcalGoal = v; sp.edit().putInt("kcal_goal", v).apply() }
@@ -89,6 +92,8 @@ class Prefs(c: Context) {
     fun markHealthSync(ts: Long) { lastHealthSync = ts; sp.edit().putLong("hc_sync", ts).apply() }
 
     companion object {
+        /** Erinnerungen an die Smartwatch weitergeben? */
+        fun watchNotify(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("watch_notify", true)
         fun parseTimes(s: String) = s.split(",").mapNotNull { p -> p.split(":").takeIf { it.size == 2 }?.let { (h, m) -> h.toIntOrNull()?.let { hh -> m.toIntOrNull()?.let { mm -> hh to mm } } } }
         fun timesFrom(c: Context) = parseTimes(c.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("rem_times", null) ?: "09:00,13:00,18:00,21:30")
         fun shopsFrom(c: Context): Set<String> = c.getSharedPreferences("settings", Context.MODE_PRIVATE).getStringSet("shops", emptySet())!!.toSet()
