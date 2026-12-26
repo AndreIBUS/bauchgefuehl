@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.37.0
+- Neu: geführte Übungen für Bauch und Kopf (Bauchatmung, Bilderreise, Muskelentspannung, 5-4-3-2-1) mit Vorlesen und Auswertung
+- Schmerzort jetzt als Bauch-Piktogramm zum Antippen
+
 ## 0.36.0
 - Stuhlgang: Bauchkarte „Wo tut es weh?“, ausgewertet und im Arztbericht
 - Befinden: eigene Faktoren (z. B. Kaffee, Alkohol) mit Auswertung, neu auch „Haut: Ausschlag/Juckreiz“

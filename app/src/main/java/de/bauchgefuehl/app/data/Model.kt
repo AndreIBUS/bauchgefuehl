@@ -116,6 +116,14 @@ data class Menses(
     val last: java.time.LocalDate? get() = end?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }
 }
 
+/** Geführte Übung für Bauch und Kopf; before/after: Unruhe im Bauch 0–10. */
+data class Practice(
+    override val id: String = newId(), override val ts: Long,
+    val kind: String, val minutes: Int, val before: Int? = null, val after: Int? = null, val note: String = "",
+) : Entry() {
+    override val type get() = "practice"
+}
+
 data class Med(
     override val id: String = newId(), override val ts: Long,
     val name: String, val dose: String, val kind: String, val note: String = "",
@@ -207,6 +215,7 @@ object Codec {
             "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration") ?: o.iOrNull("calm"), o.iOrNull("bristolEnd"), o.iOrNull("odor"), o.optString("color").ifEmpty { null }, o.iOrNull("amount"), o.strs("spots"))
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
                 o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"), o.dOrNull("temp"))
+            "practice" -> Practice(id, ts, o.s("kind"), o.optInt("minutes"), o.iOrNull("before"), o.iOrNull("after"), o.s("note"))
             "period" -> Menses(id, ts, o.lOrNull("end"), o.iOrNull("flow"), o.iOrNull("cramps"), o.s("note"), o.s("src"))
             "med" -> Med(id, ts, o.s("name"), o.s("dose"), o.s("kind"), o.s("note"), o.s("mealId").ifEmpty { null }, o.lOrNull("units"), o.lOrNull("recUnits"), o.s("pzn"),
                 o.s("medId").ifEmpty { null }, o.iOrNull("count"), o.iOrNull("recCount"))
@@ -234,6 +243,7 @@ object Codec {
                 put("end", e.end ?: JSONObject.NULL); put("flow", e.flow ?: JSONObject.NULL); put("cramps", e.cramps ?: JSONObject.NULL)
                 put("note", e.note); if (e.src.isNotBlank()) put("src", e.src)
             }
+            is Practice -> { put("kind", e.kind); put("minutes", e.minutes); e.before?.let { put("before", it) }; e.after?.let { put("after", it) }; put("note", e.note) }
             is Med -> {
                 put("name", e.name); put("dose", e.dose); put("kind", e.kind); put("note", e.note)
                 put("mealId", e.mealId ?: JSONObject.NULL); put("units", e.units ?: JSONObject.NULL); put("recUnits", e.recUnits ?: JSONObject.NULL)

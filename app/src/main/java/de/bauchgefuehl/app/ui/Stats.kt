@@ -75,6 +75,18 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
                 a.life.forEach { BarRow(it.label, "${it.n} ${it.unit}", it.rate.r, a.badShare, a.badShare != null && (it.rate.r ?: 0.0) - a.badShare >= 0.15, pct(it.rate.r)) }
             }
         }
+        if (a.practices.isNotEmpty()) item {
+            SectionCard("Übungen für Bauch und Kopf") {
+                val last28 = a.practices.count { it.ts > System.currentTimeMillis() - 28 * 24 * 3_600_000L }
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    Kpi("${a.practices.size}", "Übungen", Modifier.weight(1f))
+                    Kpi("$last28", "in 4 Wochen", Modifier.weight(1f))
+                }
+                a.practiceDelta?.let { (b, af) -> Muted("Unruhe im Bauch im Schnitt ${b.de()} vorher, ${af.de()} nachher.", Modifier.padding(top = 8.dp)) }
+                a.life.firstOrNull { it.label == "Nach einer Übung" }?.let { BarRow("Auffällig in 24 h danach", "${it.n} Übungen", it.rate.r, a.badShare, false, pct(it.rate.r)) }
+                Muted("Darmgerichtete Entspannung wirkt meist erst nach einigen Wochen regelmäßigen Übens.", Modifier.padding(top = 6.dp))
+            }
+        }
         if (a.factorRows.isNotEmpty() || a.profile.factors.isNotEmpty()) item {
             SectionCard("Eigene Faktoren") {
                 Explain("Auffällig in 24 h danach · Strich: Schnitt", "Anteil auffälliger Stuhlgänge (Bristol 1–2 oder 6–7, oder Schmerz ab 5) in den 24 Stunden nach einem Befinden-Eintrag mit diesem Faktor. Rechts der mittlere Bauchschmerz danach. Infekt- und Fiebertage zählen nicht.")

@@ -120,6 +120,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
             is Edit.O -> MoodEditor(e.e, profile, repo, done)
             is Edit.D -> MedEditor(e.e, entries, profile, repo, done)
             is Edit.P -> PeriodEditor(e.e, repo, done)
+            is Edit.X -> de.bauchgefuehl.app.ui.PracticeScreen(e.e, repo, done)
             Edit.R -> ReintroScreen(profile, entries, onSave = { l -> scope.launch { repo.saveProfile(profile.copy(reintro = l)) } }, onClose = done)
             is Edit.G -> MealEditor(null, entries, profile, repo, dishes.filter { it.id != e.d?.id }, dishMode = true, dish = e.d, onDone = done)
         }

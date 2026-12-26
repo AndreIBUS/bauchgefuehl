@@ -195,6 +195,8 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         a.life.filter { a.badShare != null && it.rate.r != null && it.rate.r!! - a.badShare >= 0.15 && it.n >= 3 }.take(3).takeIf { it.isNotEmpty() }?.let { l ->
             out += 0 to "**Alltag:** mehr auffällige Stuhlgänge – " + l.joinToString("; ") { "${it.label}: ${pct(it.rate.r)}" } + " (sonst ${pct(a.badShare)})."
         }
+        if (a.practices.isNotEmpty()) out += 0 to "**Übungen für Bauch und Kopf:** ${a.practices.size}× (Ø ${a.practices.map { it.minutes }.average().roundToInt()} Min.)" +
+            (a.practiceDelta?.let { (b, af) -> ", Unruhe im Bauch Ø ${b.de()} → ${af.de()}" } ?: "") + "."
         a.spotCounts.takeIf { it.isNotEmpty() }?.let { l -> out += 0 to "**Schmerzort:** " + l.take(3).joinToString(", ") { (k, n) -> "${K.SPOTS[k] ?: k} (${n}×)" } + "." }
         a.factorRows.filter { a.factorHot(it) }.take(3).takeIf { it.isNotEmpty() }?.let { l ->
             out += 0 to "**Eigene Beobachtungen:** mehr Beschwerden nach " + l.joinToString("; ") { "${it.name}: ${pct(it.rate.r)} auffällig" + (it.pain?.let { p -> ", Schmerz Ø ${p.de()}" } ?: "") } + " (sonst ${pct(a.badShare)}" + (a.painAvg?.let { ", Schmerz Ø ${it.de()}" } ?: "") + ")."

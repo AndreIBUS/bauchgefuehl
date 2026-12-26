@@ -361,6 +361,23 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/16d-schmerzort.png")
     }
 
+    @Test fun practiceList() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.PracticeScreen(null, Repo(ctx)) {} } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/20a-uebungen.png")
+    }
+
+    @Test fun practiceRun() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.PracticeScreen(null, Repo(ctx)) {} } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Bauch beruhigen").performClick(); rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Los geht's").performClick(); rule.mainClock.advanceTimeBy(1500)
+        rule.onRoot().captureRoboImage("$out/20b-uebung-laeuft.png")
+    }
+
     @Test fun ownFactors() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val mo = Mood(ts = System.currentTimeMillis(), stress = 5, mood = 6, sleepQ = null, flags = listOf("x:Kaffee", "x:spät gegessen", "haut"))

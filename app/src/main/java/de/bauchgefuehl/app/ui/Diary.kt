@@ -46,6 +46,8 @@ sealed interface Edit {
     data class O(val e: Mood?) : Edit
     data class D(val e: Med?) : Edit
     data class P(val e: Menses?) : Edit
+    /** Geführte Übung starten (null) oder Eintrag bearbeiten. */
+    data class X(val e: Practice?) : Edit
     /** Eigenes Gericht anlegen (null) oder bearbeiten. */
     data class G(val d: Dish?) : Edit
     /** Geführtes Wiedereinführen der FODMAPs. */
@@ -82,6 +84,18 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                     .forEach { (k, label, e) ->
                         QuickTile(k, label, Modifier.weight(1f)) { onEdit(e) }
                     }
+            }
+        }
+        item {
+            Surface(onClick = { onEdit(Edit.X(null)) }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Übung für Bauch und Kopf", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Muted(Practices.lastText(entries), maxLines = 1)
+                    }
+                    Text("Starten ›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
         if (day == today && ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE).getBoolean("streak_on", true)) item { StreakCard(entries, medOn) }
@@ -134,7 +148,7 @@ fun Pill(t: String, hot: Boolean = false) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (Edit) -> Unit) {
-    val edit = when (e) { is Meal -> Edit.M(e); is Stool -> Edit.S(e); is Mood -> Edit.O(e); is Med -> Edit.D(e); is Menses -> Edit.P(e) }
+    val edit = when (e) { is Meal -> Edit.M(e); is Stool -> Edit.S(e); is Mood -> Edit.O(e); is Med -> Edit.D(e); is Menses -> Edit.P(e); is Practice -> Edit.X(e) }
     Row(Modifier.fillMaxWidth().clickable { onEdit(edit) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(if (e is Menses) "" else e.ts.hm(), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 56.dp).padding(end = 6.dp))
         if (e is Stool && !e.empty) BristolIcon(e.bMax.takeIf { e.mixed } ?: e.bristol, Modifier.size(34.dp, 22.dp).padding(end = 6.dp))
@@ -192,12 +206,19 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                         if (e.src == "hc") Pill("Health Connect")
                     }
                 }
+                is Practice -> {
+                    Text("Übung · ${Practices.title(e.kind)}", fontWeight = FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Pill("${e.minutes} Min.")
+                        if (e.before != null && e.after != null) Pill("Bauch ${e.before} → ${e.after}", hot = e.after < e.before)
+                    }
+                }
                 is Med -> {
                     Text("Medikament · ${e.name}", fontWeight = FontWeight.Bold)
                     Text(listOf(e.dose, e.kind, e.pzn.takeIf { it.isNotBlank() }?.let { "PZN $it" } ?: "").filter { it.isNotBlank() }.joinToString(" · "), fontSize = 14.sp)
                 }
             }
-            val note = when (e) { is Stool -> e.note; is Mood -> e.note; is Med -> e.note; is Menses -> e.note; else -> "" }
+            val note = when (e) { is Stool -> e.note; is Mood -> e.note; is Med -> e.note; is Menses -> e.note; is Practice -> e.note; else -> "" }
             if (note.isNotBlank()) Muted(note)
         }
     }

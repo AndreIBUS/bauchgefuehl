@@ -30,6 +30,11 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     val attempts = entries.filterIsInstance<Stool>().filter { it.empty }
     val moods = entries.filterIsInstance<Mood>()
     val meds = entries.filterIsInstance<Med>()
+    val practices = entries.filterIsInstance<Practice>()
+    /** Mittlere Unruhe im Bauch vor und nach den Übungen (nur Einträge mit beiden Werten). */
+    val practiceDelta: Pair<Double, Double>? by lazy {
+        practices.filter { it.before != null && it.after != null }.takeIf { it.size >= 2 }?.let { l -> l.map { it.before!! }.average() to l.map { it.after!! }.average() }
+    }
 
     private fun win(ts: Long, a: Long, b: Long) = stools.filter { it.ts in (ts + a)..(ts + b) }
     /** Wie [win], aber ohne Stuhlgänge an Infekt-/Fiebertagen. */
@@ -241,6 +246,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             val g = dayValues.filter { f(it.value) }.keys
             if (g.size >= 2) out += LifeRow(label, g.size, "Tage", rate(g.map { d -> win(d.startMs(), 0, 24 * H) }))
         }
+        if (practices.size >= 2) out += LifeRow("Nach einer Übung", practices.size, "Übungen", rate(practices.map { win(it.ts, 0, 24 * H) }))
         moodGroup("Stress hoch (7–10)") { it.stress >= 7 }
         moodGroup("Stress niedrig (1–4)") { it.stress <= 4 }
         dayGroup("Schlaf unter 6 Std.") { (it.first ?: 99.0) < 6 }
@@ -481,6 +487,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
                     c[18] = (e.flags + listOfNotNull(e.duration?.let { "ruhe nach ${it} min" })).joinToString(", "); c[22] = e.note }
                 is Mood -> { c[2] = "Befinden"; c[11] = e.stress; c[12] = e.mood; c[13] = e.sleepQ; c[14] = e.sleepH?.de(2); c[15] = e.steps; c[16] = e.hr; c[17] = e.weight?.de(1); c[18] = (e.flags + listOfNotNull(e.anx?.let { "sorge_toilette $it/10" }, e.temp?.let { "temperatur ${it.de()} °C" })).joinToString(", "); c[22] = e.note }
                 is Menses -> { c[2] = "Periode"; c[18] = listOfNotNull("bis ${e.end?.dmy() ?: "läuft"}", e.flow?.let { "stärke $it/3" }, e.cramps?.let { "regelschmerz $it/10" }, "health connect".takeIf { e.src == "hc" }).joinToString(", "); c[22] = e.note }
+                is Practice -> { c[2] = "Übung"; c[18] = listOfNotNull(de.bauchgefuehl.app.ui.Practices.title(e.kind), "${e.minutes} min", e.before?.let { b -> e.after?.let { a -> "bauch $b → $a" } }).joinToString(", "); c[22] = e.note }
                 is Med -> { c[2] = "Medikament"; c[19] = e.name + if (e.pzn.isNotBlank()) " (PZN ${e.pzn})" else ""; c[20] = listOf(e.dose, e.kind).filter { it.isNotBlank() }.joinToString(", "); c[22] = e.note }
             }
             c

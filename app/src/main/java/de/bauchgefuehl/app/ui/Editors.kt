@@ -10,6 +10,11 @@ import de.bauchgefuehl.app.ai.ClaudeAi
 import de.bauchgefuehl.app.ai.ClaudeShare
 import java.io.File
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -972,28 +977,65 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     }
 }
 
-/** Bauchkarte zum Antippen: 3 × 3 Felder, so wie man an sich herunterschaut (rechts ist rechts). */
+/** Bauch-Piktogramm zum Antippen: 9 Bereiche, so wie man an sich herunterschaut (rechts ist rechts). */
 @Composable
 fun PainMap(sel: Set<String>, onToggle: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
+    // Bauchbereich im Piktogramm (Anteile von Breite/Höhe)
+    val gx0 = 0.25f; val gx1 = 0.75f; val gy0 = 0.20f; val gy1 = 0.94f
+    val rows = listOf("o", "m", "u"); val cols = listOf("l", "m", "r")
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = 92.dp)) {
-            listOf("links", "Mitte", "rechts").forEach { Text(it, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-        }
-        listOf("o" to "Oberbauch", "m" to "Nabel", "u" to "Unterbauch").forEach { (r, rl) ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text(rl, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, maxLines = 1, modifier = Modifier.width(92.dp))
-                listOf("l", "m", "r").forEach { c ->
-                    val k = r + c; val on = k in sel
-                    Box(Modifier.weight(1f).padding(horizontal = 2.dp).height(40.dp)
-                        .background(if (on) cs.primary else cs.surfaceVariant, RoundedCornerShape(10.dp))
-                        .clickable { onToggle(k) }, contentAlignment = Alignment.Center) {
-                        if (on) Text("●", color = cs.onPrimary)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text("links", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.width(48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            androidx.compose.foundation.Canvas(
+                Modifier.weight(1f).widthIn(max = 240.dp).aspectRatio(0.95f)
+                    .semantics { contentDescription = "Bauch-Piktogramm, Bereiche antippen" }
+                    .pointerInput(sel) {
+                        detectTapGestures { o ->
+                            val fx = o.x / size.width; val fy = o.y / size.height
+                            if (fx in gx0..gx1 && fy in gy0..gy1) {
+                                val c = ((fx - gx0) / (gx1 - gx0) * 3).toInt().coerceIn(0, 2)
+                                val r = ((fy - gy0) / (gy1 - gy0) * 3).toInt().coerceIn(0, 2)
+                                onToggle(rows[r] + cols[c])
+                            }
+                        }
+                    }
+            ) {
+                val w = size.width; val h = size.height
+                fun pt(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * w, y * h)
+                val torso = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0.20f * w, 0f)
+                    cubicTo(0.17f * w, 0.20f * h, 0.24f * w, 0.42f * h, 0.22f * w, 0.55f * h)
+                    cubicTo(0.20f * w, 0.70f * h, 0.10f * w, 0.84f * h, 0.12f * w, 1f * h)
+                    lineTo(0.88f * w, 1f * h)
+                    cubicTo(0.90f * w, 0.84f * h, 0.80f * w, 0.70f * h, 0.78f * w, 0.55f * h)
+                    cubicTo(0.76f * w, 0.42f * h, 0.83f * w, 0.20f * h, 0.80f * w, 0f)
+                    close()
+                }
+                drawPath(torso, cs.surfaceVariant)
+                clipPath(torso) {
+                    val cw = (gx1 - gx0) / 3; val ch = (gy1 - gy0) / 3
+                    rows.forEachIndexed { r, rk -> cols.forEachIndexed { c, ck ->
+                        if (rk + ck in sel) drawRoundRect(cs.primary.copy(alpha = 0.75f), pt(gx0 + c * cw + 0.006f, gy0 + r * ch + 0.006f),
+                            androidx.compose.ui.geometry.Size((cw - 0.012f) * w, (ch - 0.012f) * h), androidx.compose.ui.geometry.CornerRadius(14f, 14f))
+                    } }
+                    val line = cs.onSurfaceVariant.copy(alpha = 0.22f); val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+                    for (k in 1..2) {
+                        drawLine(line, pt(gx0 + k * cw, gy0), pt(gx0 + k * cw, gy1), 2f, pathEffect = dash)
+                        drawLine(line, pt(gx0, gy0 + k * ch), pt(gx1, gy0 + k * ch), 2f, pathEffect = dash)
                     }
                 }
+                val ink = cs.onSurfaceVariant.copy(alpha = 0.55f)
+                // Rippenbogen und Nabel
+                drawPath(androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0.24f * w, 0.05f * h); quadraticBezierTo(0.40f * w, 0.20f * h, 0.50f * w, 0.17f * h); quadraticBezierTo(0.60f * w, 0.20f * h, 0.76f * w, 0.05f * h)
+                }, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(3f))
+                drawCircle(ink, 0.016f * w, pt(0.5f, gy0 + (gy1 - gy0) / 2))
+                drawPath(torso, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(4f))
             }
+            Text("rechts", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.width(48.dp))
         }
-        Muted(if (sel.isEmpty()) "So, wie du an dir herunterschaust. Mehrere Felder möglich, optional." else K.SPOTS.filterKeys { it in sel }.values.joinToString(", "), Modifier.padding(top = 4.dp))
+        Muted(if (sel.isEmpty()) "Antippen, wo es wehtut – so, wie du an dir herunterschaust. Mehrere Bereiche möglich, optional." else K.SPOTS.filterKeys { it in sel }.values.joinToString(", "), Modifier.padding(top = 4.dp))
     }
 }
 
