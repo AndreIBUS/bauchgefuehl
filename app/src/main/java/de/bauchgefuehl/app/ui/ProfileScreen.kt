@@ -28,8 +28,12 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
     var mealMeds by remember(p) { mutableStateOf(p.mealMeds) }
     var plan by remember(p) { mutableStateOf(p.plan) }
     var beliefs by remember(p) { mutableStateOf(p.beliefs) }
+    var start by remember(p) { mutableStateOf(p.start.toSet()) }
+    var tried by remember(p) { mutableStateOf(p.tried) }
+    var checks by remember(p) { mutableStateOf(p.checks) }
     fun current() = Profile(sex, born.toIntOrNull(), height.toIntOrNull(), sub, since.toIntOrNull(), dx.toList(), dxo.trim(), done.toList(), fam.toList(), sym.toList(),
-        meds.trim(), intol.trim(), plan = plan, reintro = p.reintro, mealMeds = mealMeds, questions = p.questions, favs = p.favs, beliefs = beliefs)
+        meds.trim(), intol.trim(), plan = plan, reintro = p.reintro, mealMeds = mealMeds, questions = p.questions, favs = p.favs, beliefs = beliefs,
+        start = start.toList(), tried = tried, checks = checks)
     fun Set<String>.tog(k: String) = if (k in this) this - k else this + k
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -44,7 +48,14 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             }
             Label("Reizdarm-Typ")
             ChipsSingle(K.SUBTYPES.values.toList(), K.SUBTYPES[sub] ?: "unbekannt") { v -> sub = K.SUBTYPES.entries.first { it.value == v }.key }
+            val calc = remember(analysis) { analysis?.let { de.bauchgefuehl.app.logic.Subtype.recent(it.stools) } }
+            if (calc != null) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Explain("Laut Tagebuch: ${calc.label}", "Berechnet nach der Rom-IV-Regel aus den letzten 90 Tagen: ${calc.detail}. Mehr als 25 % harte Stuhlgänge (Typ 1–2) sprechen für RDS-O, mehr als 25 % weiche (Typ 6–7) für RDS-D, beides für RDS-M. Eine Diagnose stellt die Ärztin oder der Arzt.",
+                    Modifier.weight(1f))
+                if (calc.sub != sub) TextButton(onClick = { sub = calc.sub }) { Text("Übernehmen") }
+            } else Muted("Ab ${de.bauchgefuehl.app.logic.Subtype.MIN} Stuhlgängen im Tagebuch schlägt die App den Typ vor.", Modifier.padding(top = 4.dp), maxLines = 1)
             NumField("Beschwerden seit (Jahr)", since, { since = it }, Modifier.fillMaxWidth().padding(top = 10.dp), decimal = false)
+            Label("Begonnen nach"); ChipsMulti(de.bauchgefuehl.app.data.History.START, start) { start = start.tog(it) }
         }
         SectionCard("Gesundheit") {
             Label("Diagnosen und Vorerkrankungen"); ChipsMulti(K.DX, dx) { dx = dx.tog(it) }
@@ -66,10 +77,41 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             if (plan.isEmpty()) Muted("Den quadratischen Code oben rechts auf dem bundeseinheitlichen Medikationsplan scannen – die Medikamente stehen dann beim Eintragen zur Auswahl.", Modifier.padding(top = 4.dp))
             OutlinedTextField(intol, { intol = it }, label = { Text("Bekannte Unverträglichkeiten / Allergien") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
+        TriedSection(tried) { tried = it; onSave(current()) }
+        ChecksSection(checks) { checks = it; onSave(current()) }
         MealMedSection(mealMeds) { mealMeds = it; onSave(current()) }
         BeliefSection(beliefs, analysis) { beliefs = it; onSave(current()) }
         Button(onClick = {
             onSave(current())
         }, modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp)) { Text("Profil speichern") }
+    }
+}
+
+/** Bisherige Behandlungen: antippen, was schon versucht wurde, dann die Wirkung wählen. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TriedSection(tried: List<de.bauchgefuehl.app.data.Tried>, onChange: (List<de.bauchgefuehl.app.data.Tried>) -> Unit) {
+    val H = de.bauchgefuehl.app.data.History
+    SectionCard("Bisherige Behandlungen") {
+        Explain("Was hast du schon ausprobiert?", "Antippen, was du schon versucht hast – Mittel, Ernährung oder Therapie – und dann wählen, ob es geholfen hat. Das fragt fast jede Ärztin und jeder Arzt; es erscheint im Arztbericht.")
+        val names = tried.map { it.name }.toSet()
+        val all = (H.TREAT + tried.map { it.name }).distinct()
+        ChipsMulti(all.associateWith { it }, names) { n ->
+            onChange(if (n in names) tried.filter { it.name != n } else tried + de.bauchgefuehl.app.data.Tried(n))
+        }
+        tried.forEach { t ->
+            Column(Modifier.padding(top = Space.m)) {
+                FitText(t.name, MaterialTheme.typography.titleSmall)
+                ChipsSingle(H.RES_SHORT.values.toList(), H.RES_SHORT[t.res] ?: "") { v ->
+                    val r = H.RES_SHORT.entries.first { it.value == v }.key
+                    onChange(tried.map { if (it.name == t.name) it.copy(res = if (it.res == r) "" else r) else it })
+                }
+            }
+        }
+        var other by remember { mutableStateOf("") }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.padding(top = Space.s)) {
+            OutlinedTextField(other, { other = it }, label = { Text("Weiteres") }, singleLine = true, modifier = Modifier.weight(1f))
+            TextButton(onClick = { val n = other.trim(); if (n.isNotEmpty() && tried.none { it.name.equals(n, true) }) onChange(tried + de.bauchgefuehl.app.data.Tried(n)); other = "" }) { Text("Hinzufügen") }
+        }
     }
 }

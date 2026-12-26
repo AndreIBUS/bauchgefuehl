@@ -359,8 +359,11 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         val sx = mapOf("w" to "weiblich", "m" to "männlich", "d" to "divers")[p.sex]
         return listOfNotNull(
             "Profil: " + (listOfNotNull(sx, p.age?.let { "$it Jahre" }, p.height?.let { "$it cm" }).joinToString(", ").ifEmpty { "keine Angaben" }),
-            p.sub.takeIf { it.isNotEmpty() }?.let { "Reizdarm-Typ: ${K.SUBTYPES[it]}" },
-            p.since?.let { "Beschwerden seit $it" },
+            de.bauchgefuehl.app.report.subtypeText(p.sub, Subtype.of(stools))?.let { "Reizdarm-Typ: $it" },
+            de.bauchgefuehl.app.data.History.startText(p)?.let { "Beschwerden seit $it" },
+            de.bauchgefuehl.app.data.History.treatText(p.tried)?.let { "Bisherige Behandlungen: $it" },
+            Rome.of(stools, p.since)?.let { r -> "Rom-IV-Abgleich: " + (if (r.fits) "passt" else "passt nicht vollständig") + " (" + r.lines.joinToString("; ") { (if (it.ok) "✓ " else "– ") + it.text } + ")" },
+            p.checks.sortedBy { it.ts }.takeLast(4).takeIf { it.isNotEmpty() }?.let { l -> "Fragebögen: " + l.joinToString("; ") { Checks.text(it) } },
             (p.dx.map { K.DX[it] ?: it } + listOf(p.dxo).filter { it.isNotBlank() }).takeIf { it.isNotEmpty() }?.let { "Vorerkrankungen: ${it.joinToString(", ")}" },
             p.done.takeIf { it.isNotEmpty() }?.let { l -> "Abgeklärt: ${l.joinToString(", ") { K.DONE[it] ?: it }}" },
             p.fam.takeIf { it.isNotEmpty() }?.let { l -> "Familie: ${l.joinToString(", ") { K.FAM[it] ?: it }}" },

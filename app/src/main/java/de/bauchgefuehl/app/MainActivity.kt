@@ -147,7 +147,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
     ) { pad ->
         Box(Modifier.padding(pad)) {
             when (tab) {
-                0 -> DiaryScreen(entries, days, update, profile = profile,
+                0 -> DiaryScreen(entries, days, update, profile = profile, onCheck = { c -> scope.launch { repo.saveProfile(profile.copy(checks = profile.checks + c)) } },
                     medOn = prefs.medOn, medTimes = prefs.medTimes, medSlots = prefs.medSlots,
                     onSaveAll = { l -> scope.launch { l.forEach { repo.save(it) }; Toast.makeText(ctx, if (l.firstOrNull() is de.bauchgefuehl.app.data.Meal) "Mahlzeit eingetragen" else "${l.size} Medikamente eingetragen", Toast.LENGTH_SHORT).show() } },
                     onReintro = { c, m -> scope.launch { m?.let { repo.save(it) }; repo.saveProfile(profile.copy(reintro = profile.reintro.map { if (it.id == c.id) c else it })) } },

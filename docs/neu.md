@@ -4,6 +4,11 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.33.0
+- Profil: Reizdarm-Typ aus dem Tagebuch (Rom IV), Beginn der Beschwerden, bisherige Behandlungen
+- Arztbericht: Abgleich mit den Rom-IV-Kriterien; freiwillige Fragebögen zu Beschwerden und Stimmung (mit Quellen)
+- Stuhlgang: „Nicht rechtzeitig geschafft“ unter Optionale Angaben
+
 ## 0.32.1
 - Tagebuch kompakter: mehr auf einen Blick, ohne zu scrollen
 - Tagesring antippen erklärt die Farben

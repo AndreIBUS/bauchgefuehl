@@ -96,8 +96,9 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         val bmi = if (weight != null && p.height != null) weight / ((p.height / 100.0) * (p.height / 100.0)) else null
         val rows = listOfNotNull(
             "Person" to listOfNotNull(sx, p.age?.let { "$it Jahre" }, p.height?.let { "$it cm" }, weight?.let { "${it.de()} kg" }, bmi?.let { "BMI ${it.de()}" }).joinToString(", ").ifEmpty { "keine Angaben" },
-            p.sub.takeIf { it.isNotEmpty() }?.let { "Reizdarm-Typ" to (K.SUBTYPES[it] ?: it) },
-            p.since?.let { "Beschwerden seit" to "$it" },
+            subtypeText(p.sub, de.bauchgefuehl.app.logic.Subtype.of(a.stools))?.let { "Reizdarm-Typ" to it },
+            de.bauchgefuehl.app.data.History.startText(p)?.let { "Beschwerden seit" to it },
+            de.bauchgefuehl.app.data.History.treatText(p.tried)?.let { "Bisherige Behandlungen" to it },
             (p.dx.map { K.DX[it] ?: it } + listOf(p.dxo).filter { it.isNotBlank() }).takeIf { it.isNotEmpty() }?.let { "Vorerkrankungen" to it.joinToString(", ") },
             "Bereits abgeklärt" to (p.done.map { K.DONE[it] ?: it }.joinToString(", ").ifEmpty { "nichts angegeben" }),
             p.fam.takeIf { it.isNotEmpty() }?.let { "Familie" to it.joinToString(", ") { k -> K.FAM[k] ?: k } },
@@ -106,6 +107,16 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         )
         b += Heading("Profil")
         rows.forEachIndexed { i, (k, v) -> b += Row(listOf("**$k**", v), listOf(0.28f, 0.72f), zebra = i % 2 == 0) }
+        Rome.of(a.stools, p.since)?.let { r ->
+            b += Heading("Abgleich mit den Rom-IV-Kriterien", "Aus ${r.weeks} Wochen Tagebuch; ersetzt keine Diagnose. Quelle: ${Checks.ROME_SRC}")
+            r.lines.forEach { l -> b += TextBlock((if (l.ok) "✓ " else "– ") + l.text, after = 1.5f) }
+            b += TextBlock(if (r.fits) "**Das Tagebuch passt zu den Rom-IV-Kriterien.**" else "Das Tagebuch erfüllt die Rom-IV-Kriterien (noch) nicht vollständig.", after = 3f)
+        }
+        val inPeriod = p.checks.filter { a.firstTs.let { f -> f == null || it.ts >= f } }.sortedBy { it.ts }
+        if (inPeriod.isNotEmpty()) {
+            b += Heading("Fragebögen", listOfNotNull(Checks.SEV_SRC.takeIf { inPeriod.any { it.kind == "sev" } }, Checks.PHQ_SRC.takeIf { inPeriod.any { it.kind == "phq" } }).joinToString(" "))
+            inPeriod.forEach { c -> b += TextBlock("${java.time.Instant.ofEpochMilli(c.ts).atZone(java.time.ZoneId.systemDefault()).toLocalDate().let { "%02d.%02d.%d".format(it.dayOfMonth, it.monthValue, it.year) }}: ${Checks.text(c)}", bullet = "•", after = 1.5f) }
+        }
 
         // Medikation
         b += Heading("Medikation", "Aus dem Medikationsplan und den Angaben im Profil; Einnahmen im Zeitraum laut Tagebuch.")
@@ -465,4 +476,12 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
                 w, zebra = i % 2 == 1, repeatHeader = head, colors = listOf(null, null, if (hasBad) Pdf.BAD else null, null))
         }
     }
+}
+
+
+/** „angegeben RDS-D · laut Tagebuch RDS-D: 32 % Typ 6–7, 3 % Typ 1–2 (85 Stuhlgänge)“. */
+internal fun subtypeText(sub: String, calc: de.bauchgefuehl.app.logic.Subtype.Result?): String? {
+    val own = sub.takeIf { it.isNotEmpty() }?.let { (if (calc != null) "angegeben " else "") + (K.SUBTYPES[it] ?: it) }
+    val c = calc?.let { "laut Tagebuch ${it.label}: ${it.detail}" }
+    return listOfNotNull(own, c).joinToString(" · ").ifEmpty { null }
 }

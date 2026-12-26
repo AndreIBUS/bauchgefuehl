@@ -146,6 +146,12 @@ data class Profile(
     val favs: List<Fav> = emptyList(),
     /** Eigene Erfahrungen, die die App mit den Einträgen abgleicht. */
     val beliefs: List<Belief> = emptyList(),
+    /** Womit die Beschwerden begannen ([History.START]). */
+    val start: List<String> = emptyList(),
+    /** Bisherige Behandlungen und ihre Wirkung. */
+    val tried: List<Tried> = emptyList(),
+    /** Freiwillige Fragebögen (Beschwerde-Check, Stimmungs-Check). */
+    val checks: List<Check> = emptyList(),
 ) {
     /** Medikamente zur Mahlzeit, die eine Menge vorschlagen. */
     val dosedMeds get() = mealMeds.filter { it.recommends }
@@ -230,7 +236,8 @@ object Codec {
         Reintro.fromJson(o.optJSONArray("reintro")),
         // Ab 0.22: Medikamente zur Mahlzeit; ältere Profile haben nur das Enzym
         o.optJSONArray("mealMeds")?.let { MealMeds.fromJson(it) } ?: listOfNotNull(MealMeds.fromLegacy(o.s("enzName"), o.lOrNull("enzUnits"), o.iOrNull("enzPerG"))),
-        Questions.fromJson(o.optJSONArray("questions")), Favorites.fromJson(o.optJSONArray("favs")), Beliefs.fromJson(o.optJSONArray("beliefs")))
+        Questions.fromJson(o.optJSONArray("questions")), Favorites.fromJson(o.optJSONArray("favs")), Beliefs.fromJson(o.optJSONArray("beliefs")),
+        o.strs("start"), History.fromJson(o.optJSONArray("tried")), Checks.fromJson(o.optJSONArray("checks")))
 
     fun profileJson(p: Profile): JSONObject = JSONObject().apply {
         put("id", "profile"); put("type", "profile"); put("ts", System.currentTimeMillis())
@@ -246,5 +253,8 @@ object Codec {
         if (p.questions.isNotEmpty()) put("questions", Questions.toJson(p.questions))
         if (p.beliefs.isNotEmpty()) put("beliefs", Beliefs.toJson(p.beliefs))
         if (p.favs.isNotEmpty()) put("favs", Favorites.toJson(p.favs))
+        if (p.start.isNotEmpty()) put("start", arr(p.start))
+        if (p.tried.isNotEmpty()) put("tried", History.toJson(p.tried))
+        if (p.checks.isNotEmpty()) put("checks", Checks.toJson(p.checks))
     }
 }

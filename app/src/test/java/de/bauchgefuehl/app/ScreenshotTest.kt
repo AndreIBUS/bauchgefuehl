@@ -243,7 +243,9 @@ class ScreenshotTest {
         val entries = base + base.filterIsInstance<de.bauchgefuehl.app.data.Stool>().filter { it.bad }.take(5).map {
             Mood(ts = it.ts - 30 * 60_000L, stress = 5, mood = 5, sleepQ = null, flags = listOf("schwitzen", "kreislauf")) }
         val p = runBlocking { repo.profile.first() }.copy(plan = listOf(PlanMed("L-Thyroxin", "50 µg", "1-0-0-0", note = "nüchtern"), PlanMed("Pantoprazol", "20 mg", "1-0-0-0"), PlanMed("Buscopan", "10 mg", kind = "bei Bedarf")),
-            done = listOf("blut", "ultra"), fam = listOf("krebs"), intol = "Laktose (leicht)",
+            done = listOf("blut", "ultra"), fam = listOf("krebs"), intol = "Laktose (leicht)", start = listOf("infekt"),
+            tried = listOf(Tried("Flohsamen", "gut"), Tried("Buscopan", "kaum"), Tried("Amitriptylin", "schlecht")),
+            checks = listOf(Check(System.currentTimeMillis() - 40 * 86_400_000L, "sev", listOf(6, 6, 7, 6, 5)), Check(System.currentTimeMillis() - 5 * 86_400_000L, "sev", listOf(4, 4, 5, 5, 3)), Check(System.currentTimeMillis() - 5 * 86_400_000L, "phq", listOf(1, 1, 1, 0))),
             beliefs = listOf(Belief("Zwiebeln und Knoblauch machen meinen Bauch unruhig", "tag", "fruktan"), Belief("Zu wenig Schlaf bekommt mir nicht", "sleep")),
             questions = listOf(DocQuestion("Passt meine Dosis von Pangrol 40000, oder soll sie angepasst werden?"), DocQuestion("Sollte ich auf Zöliakie getestet werden?"), DocQuestion("Ich schlafe schlecht wegen Bauchkrämpfen – was hilft?"), DocQuestion("Alte Frage", on = false)))
         val r = de.bauchgefuehl.app.report.DoctorReport(entries, days, p, 90, "Erika Mustermann", version = "test")
@@ -285,6 +287,43 @@ class ScreenshotTest {
             de.bauchgefuehl.app.ui.BeliefSection(bl, an) {} } } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/18a-erfahrungen.png")
+    }
+
+    @Test fun history() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx); seed(repo)
+        val entries = runBlocking { repo.entries.first() }; val days = runBlocking { repo.days.first() }
+        val p = runBlocking { repo.profile.first() }.copy(start = listOf("infekt"),
+            tried = listOf(Tried("Flohsamen", "gut"), Tried("Buscopan", "kaum"), Tried("Amitriptylin", "schlecht"), Tried("Low-FODMAP-Ernährung", "gut")))
+        val an = de.bauchgefuehl.app.logic.Analysis(entries, days, p)
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.ProfileScreen(p, analysis = an) {} } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/19a-profil-typ.png")
+    }
+
+    @Test fun checksCard() {
+        val now = System.currentTimeMillis(); val d = 86_400_000L
+        val c = listOf(Check(now - 70 * d, "sev", listOf(6, 7, 6, 7, 5)), Check(now - 40 * d, "sev", listOf(5, 5, 5, 6, 4)), Check(now - 35 * d, "phq", listOf(1, 1, 0, 1)), Check(now - 5 * d, "sev", listOf(3, 4, 4, 4, 2)))
+        rule.setContent { BauchTheme("light") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { de.bauchgefuehl.app.ui.ChecksSection(c) {} } } }
+        rule.waitForIdle(); rule.onRoot().captureRoboImage("$out/19c-frageboegen.png")
+    }
+
+    @Test fun checkDialogSev() {
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.CheckDialog("sev", {}) {} } }
+        rule.waitForIdle(); rule.onRoot().captureRoboImage("$out/19d-beschwerde-check.png")
+    }
+
+    @Test fun checkDialogPhq() {
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.CheckDialog("phq", {}) {} } }
+        rule.waitForIdle(); rule.onRoot().captureRoboImage("$out/19e-stimmungs-check.png")
+    }
+
+    @Test fun treatments() {
+        val p = Profile(tried = listOf(Tried("Flohsamen", "gut"), Tried("Buscopan", "kaum"), Tried("Amitriptylin", "schlecht"), Tried("Low-FODMAP-Ernährung", "gut")))
+        rule.setContent { BauchTheme("light") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+            de.bauchgefuehl.app.ui.TriedSection(p.tried) {} } } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/19b-behandlungen.png")
     }
 
     @Test fun omens() {

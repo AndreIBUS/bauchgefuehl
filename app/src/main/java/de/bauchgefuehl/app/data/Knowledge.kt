@@ -217,9 +217,9 @@ object K {
     )
     val SFLAGS = linkedMapOf("ohne" to "Ohne Erfolg", "blut" to "Blut", "schleim" to "Schleim", "unvollst" to "Unvollständig entleert", "fettig" to "Fettig/schwimmt", "krampf" to "Krämpfe",
         "winde" to "Davor vermehrt Winde", "windegeruch" to "Winde riechen streng",
-        "pressen" to "Starkes Pressen", "unverdaut" to "Unverdautes sichtbar")
+        "pressen" to "Starkes Pressen", "unverdaut" to "Unverdautes sichtbar", "nichtgeschafft" to "Nicht rechtzeitig geschafft")
     /** Merkmale, die nur unter „Optionale Angaben“ stehen. */
-    val SFLAGS_MORE = setOf("pressen", "unverdaut")
+    val SFLAGS_MORE = setOf("pressen", "unverdaut", "nichtgeschafft")
     val COLOR = linkedMapOf("braun" to "braun", "hell" to "hell/lehmfarben", "gelb" to "gelblich", "gruen" to "grünlich", "schwarz" to "schwarz/teerartig", "rot" to "rötlich")
     val AMOUNT = linkedMapOf(1 to "wenig", 2 to "normal", 3 to "viel")
     fun colorWarning(c: String) = when (c) {
@@ -243,7 +243,7 @@ object K {
     val DX = linkedMapOf("rds" to "Reizdarm diagnostiziert", "laktose" to "Laktoseintoleranz", "fruktose" to "Fruktosemalabsorption", "sibo" to "SIBO",
         "zoeliakie" to "Zöliakie", "ced" to "Morbus Crohn / Colitis", "divertikel" to "Divertikel", "galle" to "Gallenblase entfernt", "schilddruese" to "Schilddrüse",
         "diabetes" to "Diabetes", "endo" to "Endometriose", "psych" to "Angst / Depression", "migraene" to "Migräne", "fibro" to "Fibromyalgie",
-        "epi" to "Bauchspeicheldrüsen-Unterfunktion")
+        "epi" to "Bauchspeicheldrüsen-Unterfunktion", "blinddarm" to "Blinddarm entfernt", "kaiserschnitt" to "Kaiserschnitt", "bauchop" to "Andere Bauch-OP")
     val DONE = linkedMapOf("zoel" to "Zöliakie-Test", "spiegel" to "Darmspiegelung", "blut" to "Blutbild", "calpro" to "Calprotectin im Stuhl", "h2" to "H2-Atemtest", "ultra" to "Ultraschall")
     val FAM = linkedMapOf("krebs" to "Darmkrebs", "pankreaskrebs" to "Bauchspeicheldrüsenkrebs", "magenkrebs" to "Magenkrebs", "ced" to "Crohn / Colitis",
         "zoel" to "Zöliakie", "pankreatitis" to "Bauchspeicheldrüsenentzündung", "dm1" to "Diabetes Typ 1", "dm2" to "Diabetes Typ 2", "rds" to "Reizdarm")

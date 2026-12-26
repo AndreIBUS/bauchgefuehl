@@ -1,0 +1,48 @@
+package de.bauchgefuehl.app
+
+import de.bauchgefuehl.app.data.*
+import de.bauchgefuehl.app.logic.Subtype
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34])
+class HistoryTest {
+    private fun st(b: Int, i: Int, end: Int? = null) = Stool(ts = 1_700_000_000_000 + i * 3_600_000L, bristol = b, urgency = 3, pain = 0, bloating = 0, flags = emptyList(), bristolEnd = end)
+
+    @Test fun subtypeRomeIV() {
+        assertNull(Subtype.of((0 until 10).map { st(4, it) }))
+        val d = Subtype.of((0 until 20).map { st(if (it % 3 == 0) 6 else 4, it) })!!
+        assertEquals("D", d.sub); assertEquals(35, d.loose); assertEquals(0, d.hard)
+        val c = Subtype.of((0 until 20).map { st(if (it % 2 == 0) 1 else 4, it) })!!
+        assertEquals("C", c.sub)
+        val m = Subtype.of((0 until 20).map { st(if (it % 2 == 0) 2 else 4, it, if (it % 2 == 0) 7 else null) })!!
+        assertEquals("M", m.sub)
+        assertEquals("U", Subtype.of((0 until 20).map { st(if (it == 0) 6 else 4, it) })!!.sub)
+    }
+
+    @Test fun profileRoundTrip() {
+        val p = Profile(since = 2018, start = listOf("infekt", "stress"), tried = listOf(Tried("Flohsamen", "gut"), Tried("Buscopan", "kaum"), Tried("Eigenes Mittel")))
+        val back = Codec.parseProfile(JSONObject(Codec.profileJson(p).toString()))
+        assertEquals(p.start, back.start); assertEquals(p.tried, back.tried)
+        assertEquals("2018 · Beginn: Magen-Darm-Infekt, Belastende Zeit", History.startText(back))
+        assertEquals("Geholfen: Flohsamen · Kaum geholfen: Buscopan · Ohne Angabe: Eigenes Mittel", History.treatText(back.tried))
+        assertTrue(Codec.parseProfile(JSONObject("{}")).tried.isEmpty())
+    }
+
+    @Test fun checksAndRome() {
+        val sev = Check(1L, "sev", listOf(5, 4, 6, 7, 3))
+        assertEquals(250, Checks.sevScore(sev.v)); assertEquals("mittel", Checks.sevLabel(250))
+        assertTrue(Checks.phqFlag(listOf(2, 1, 0, 0))); assertFalse(Checks.phqFlag(listOf(1, 1, 1, 1)))
+        val p = Profile(checks = listOf(sev, Check(2L, "phq", listOf(0, 1, 2, 3))))
+        assertEquals(p.checks, Codec.parseProfile(JSONObject(Codec.profileJson(p).toString())).checks)
+        assertTrue(Checks.due(p.checks, "sev", now = 30L * 86_400_000L)); assertFalse(Checks.due(emptyList(), "sev"))
+        // 4 Wochen, jeden zweiten Tag Schmerz beim Stuhlgang, oft breiig
+        val day = 86_400_000L
+        val stools = (0 until 28).map { Stool(ts = 1_700_000_000_000 + it * day, bristol = if (it % 2 == 0) 6 else 4, urgency = 3, pain = if (it % 2 == 0) 4 else 0, bloating = 0, flags = emptyList()) }
+        val r = de.bauchgefuehl.app.logic.Rome.of(stools, since = 2018)!!
+        assertTrue(r.lines.first().ok); assertTrue(r.fits)
+        assertFalse(de.bauchgefuehl.app.logic.Rome.of(stools.map { it.copy(pain = 0, bristol = 4) }, 2018)!!.fits)
+    }
+}

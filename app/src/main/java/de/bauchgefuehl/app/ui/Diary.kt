@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -60,7 +61,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                 onCalm: (Stool, Int) -> Unit = { _, _ -> }, waterGoal: Int = 2000, glassMl: Int = 250, kcalGoal: Int = 0,
                 onWater: (LocalDate, Double) -> Unit = { _, _ -> }, repairCount: Int = 0, repairBusy: Boolean = false,
                 onRepair: () -> Unit = {}, onHideRepair: () -> Unit = {}, cycleWorse: Boolean = false,
-                onPeriodStart: () -> Unit = {}, onPeriodEnd: (Menses) -> Unit = {},
+                onPeriodStart: () -> Unit = {}, onPeriodEnd: (Menses) -> Unit = {}, onCheck: (Check) -> Unit = {},
                 onReintro: (Reintro.Challenge, Meal?) -> Unit = { _, _ -> },
                 medOn: Boolean = false, medTimes: List<Pair<Int, Int>> = MedRoutine.DEFAULT_TIMES, medSlots: Map<String, Set<Int>> = emptyMap(),
                 onSaveAll: (List<Entry>) -> Unit = {}, onEdit: (Edit) -> Unit) {
@@ -83,6 +84,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
             }
         }
         if (day == today && ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE).getBoolean("streak_on", true)) item { StreakCard(entries, medOn) }
+        if (day == today) listOf("sev", "phq").firstOrNull { Checks.due(profile.checks, it) }?.let { k -> item(key = "check") { CheckDue(k, profile, onCheck) } }
         if (profile.sex == "w" || entries.any { it is Menses }) item { CycleCard(entries, cycleWorse, onPeriodStart, onPeriodEnd, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -599,6 +601,29 @@ private fun StreakCard(entries: List<Entry>, medOn: Boolean) {
                     androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 14.sp), color = LocalExtra.current.muted)
             }
             Text("ⓘ", color = MaterialTheme.colorScheme.primary, fontSize = 18.sp, modifier = Modifier.padding(start = Space.s))
+        }
+    }
+}
+
+
+/** Erinnerung an den monatlichen Fragebogen – nur, wenn er schon einmal ausgefüllt wurde; mit ✕ bis zum nächsten Mal ausblendbar. */
+@Composable
+private fun CheckDue(kind: String, profile: Profile, onCheck: (Check) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val sp = remember { ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
+    val last = Checks.last(profile.checks, kind)?.ts ?: 0L
+    var hidden by remember(last) { mutableStateOf(sp.getLong("check_hide_$kind", 0L) > last) }
+    var open by remember { mutableStateOf(false) }
+    if (hidden) return
+    if (open) CheckDialog(kind, onDismiss = { open = false }) { c -> open = false; onCheck(c) }
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                FitText(if (kind == "sev") "Beschwerde-Check fällig" else "Stimmungs-Check fällig", MaterialTheme.typography.titleMedium)
+                FitText("Dauert eine Minute, zeigt den Verlauf", androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 14.sp), color = LocalExtra.current.muted)
+            }
+            Button(onClick = { open = true }) { Text("Los") }
+            IconButton(onClick = { sp.edit().putLong("check_hide_$kind", System.currentTimeMillis()).apply(); hidden = true }) { Icon(Icons.Default.Close, "Ausblenden") }
         }
     }
 }

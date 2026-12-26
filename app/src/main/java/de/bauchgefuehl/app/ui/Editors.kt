@@ -956,7 +956,7 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
         if (!empty) {
             Section("Optionale Angaben", more) { more = it }
             if (more) {
-                Muted("Farbe, Menge, Pressen und Unverdautes – nur, wenn du magst. Fließt in Warnzeichen und Arztbericht ein.")
+                Muted("Farbe, Menge und mehr – nur, wenn du magst. Fließt in Warnzeichen und Arztbericht ein.")
                 Label("Farbe")
                 ChipsSingle(K.COLOR.values.toList(), K.COLOR[color] ?: "") { v -> val k = K.COLOR.entries.first { it.value == v }.key; color = if (color == k) null else k }
                 color?.takeIf { it in setOf("schwarz", "rot", "hell") }?.let { Text(K.colorWarning(it), color = LocalExtra.current.warn, modifier = Modifier.padding(top = 6.dp)) }

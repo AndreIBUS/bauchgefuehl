@@ -24,6 +24,11 @@ object Questions {
         if (a.stools.any { "blut" in it.flags }) out += "Ich hatte Blut im Stuhl – was muss abgeklärt werden?"
         if ("zoel" !in p.done && "zoeliakie" !in p.dx) out += "Sollte ich auf Zöliakie getestet werden?"
         if (p.sub in listOf("D", "M") && "calpro" !in p.done) out += "Ist ein Calprotectin-Test im Stuhl sinnvoll?"
+        if ("infekt" in p.start || "reise" in p.start) out += "Kann mein Reizdarm nach einem Infekt entstanden sein, und was hilft dann?"
+        if ("antibio" in p.start) out += "Die Beschwerden begannen nach Antibiotika – kann die Darmflora die Ursache sein?"
+        if (p.tried.isNotEmpty() && p.tried.none { it.res == "gut" }) out += "Bisher hat nichts richtig geholfen – welche Behandlung käme als Nächstes infrage?"
+        val calc = de.bauchgefuehl.app.logic.Subtype.of(a.stools)
+        if (calc != null && p.sub.isNotEmpty() && calc.sub != p.sub && calc.sub != "U") out += "Mein Tagebuch passt eher zu ${calc.label} – ändert das die Behandlung?"
         if ((p.age ?: 0) >= 50 && "spiegel" !in p.done) out += "Ist eine Darmspiegelung (Vorsorge) bei mir fällig?"
         a.mealMedStats.forEach { (mm, e) ->
             if (e.coverage != null && e.coverage < 0.85 || (e.badUnder.r ?: 0.0) > 0.4 || (e.badOk.r ?: 0.0) > 0.4) out += "Passt meine Dosis von ${mm.name}, oder soll sie angepasst werden?"
