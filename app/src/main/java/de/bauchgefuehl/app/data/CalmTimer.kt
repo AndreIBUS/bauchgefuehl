@@ -26,7 +26,7 @@ object CalmTimer {
     }
 
     fun start(c: Context, at: Long = System.currentTimeMillis()) {
-        sp(c).edit().putLong("calm_start", at).remove("calm_id").apply(); state.value = Running(at, null)
+        sp(c).edit().putLong("calm_start", at).remove("calm_id").remove("calm_hidden").apply(); state.value = Running(at, null)
         notify(c)
     }
 
@@ -38,7 +38,11 @@ object CalmTimer {
         sp(c).edit().putString("calm_id", id).apply(); state.value = r.copy(stoolId = id); notify(c)
     }
 
-    fun clear(c: Context) { sp(c).edit().remove("calm_start").remove("calm_id").apply(); state.value = null; notify(c) }
+    /** Benachrichtigung weggewischt: nicht wieder anzeigen; die Uhr läuft im Tagebuch weiter. */
+    fun hide(c: Context) { sp(c).edit().putBoolean("calm_hidden", true).apply() }
+    fun hidden(c: Context) = sp(c).getBoolean("calm_hidden", false)
+
+    fun clear(c: Context) { sp(c).edit().remove("calm_start").remove("calm_id").remove("calm_hidden").apply(); state.value = null; notify(c) }
 
     fun minutes(r: Running, now: Long = System.currentTimeMillis()) = ((now - r.start) / 60_000L).toInt().coerceAtLeast(1)
 }

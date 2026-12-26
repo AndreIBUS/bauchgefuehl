@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 
-class Repo(ctx: Context) {
+class Repo(private val ctx: Context) {
     private val dao = AppDb.get(ctx).dao()
 
     val entries: Flow<List<Entry>> = dao.entries().map { rows -> rows.mapNotNull { if (it.type == "profile" || it.type == "dish") null else Codec.parse(JSONObject(it.json)) } }
@@ -18,7 +18,11 @@ class Repo(ctx: Context) {
     suspend fun entriesOnce(): List<Entry> = dao.entriesOnce().mapNotNull { if (it.type == "profile" || it.type == "dish") null else Codec.parse(JSONObject(it.json)) }
     suspend fun profileOnce(): Profile = dao.entriesOnce().firstOrNull { it.type == "profile" }?.let { Codec.parseProfile(JSONObject(it.json)) } ?: Profile()
     suspend fun save(e: Entry) = dao.put(EntryRow(e.id, e.type, e.ts, Codec.toJson(e).toString()))
-    suspend fun delete(id: String) = dao.delete(id)
+    suspend fun delete(id: String) {
+        dao.delete(id)
+        // Läuft die Stoppuhr „Ruhe im Bauch“ für diesen Eintrag, mit ihm beenden
+        if (CalmTimer.load(ctx)?.stoolId == id) CalmTimer.clear(ctx)
+    }
     suspend fun saveProfile(p: Profile) = dao.put(EntryRow("profile", "profile", System.currentTimeMillis(), Codec.profileJson(p).toString()))
     suspend fun saveDish(d: Dish) = dao.put(EntryRow(d.id, "dish", d.ts, Codec.dishJson(d).toString()))
     suspend fun saveDays(d: List<HealthDay>) = dao.putDays(d)
