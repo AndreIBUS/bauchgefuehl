@@ -75,6 +75,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
     val hd = days.firstOrNull { it.date == day.toString() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { val now = java.time.LocalTime.now(); Header(Greeting.hello(now.hour), Greeting.prompt(now.hour, entries.filter { it.ts.localDate() == today }), kicker = today.long()) }
+        if (update != null) item { SectionCard { UpdateBox(update, onSkipUpdate) } }
         item {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null)), Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Medikament", Edit.D(null)))

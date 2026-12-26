@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.34.2
+- Update-Hinweis erscheint wieder oben im Tagebuch, sobald eine neue Version da ist
+
 ## 0.34.1
 - Einstellungen → Smartwatch: Erinnerungen und Stoppuhr auf der Uhr einzeln abschaltbar
 
