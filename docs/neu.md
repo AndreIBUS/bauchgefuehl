@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.38.0
+- Neu: Toiletten-Hilfe unterwegs – Karte zum Vorzeigen in 6 Sprachen, Toiletten in der Nähe, Euroschlüssel und Tipps
+- Schnellzugriff: App-Symbol gedrückt halten → „Toilette“
+
 ## 0.37.2
 - Auswertung: kürzere Beschriftungen, damit die Schrift groß bleibt; Erklärung beim Antippen
 

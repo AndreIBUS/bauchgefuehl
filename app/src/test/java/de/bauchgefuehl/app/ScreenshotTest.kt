@@ -361,6 +361,19 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/16d-schmerzort.png")
     }
 
+    @Test fun toiletScreen() {
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.ToiletScreen {} } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/21a-toilette.png")
+    }
+
+    @Test fun toiletCard() {
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.ToiletScreen {} } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Karte zeigen").performClick(); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/21b-toilette-karte.png")
+    }
+
     @Test fun practiceList() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.PracticeScreen(null, Repo(ctx)) {} } }
