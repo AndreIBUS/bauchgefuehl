@@ -568,7 +568,13 @@ private fun QuickTile(k: String, label: String, modifier: Modifier, onClick: () 
     Surface(onClick = onClick, interactionSource = src, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp,
         modifier = modifier.height(82.dp).graphicsLayer { scaleX = scale; scaleY = scale }) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(Modifier.size(42.dp).clip(CircleShape).background(catColor(k).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { QuickIcon(k, Modifier.size(28.dp)) }
+            if (k == "meal") Column(Modifier.size(46.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // Collage aus den vier Mahlzeit-Symbolen
+                listOf(listOf("Frühstück", "Mittagessen"), listOf("Abendessen", "Snack")).forEach { r ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { r.forEach { MealIcon(it, Modifier.size(22.dp)) } }
+                }
+            }
+            else Box(Modifier.size(42.dp).clip(CircleShape).background(catColor(k).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { QuickIcon(k, Modifier.size(28.dp)) }
             FitText(label, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 13.sp, fontWeight = FontWeight.Bold), modifier = Modifier.padding(top = 4.dp, start = 3.dp, end = 3.dp))
         }
     }

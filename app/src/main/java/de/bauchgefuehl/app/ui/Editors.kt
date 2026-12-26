@@ -1026,11 +1026,11 @@ fun PainMap(sel: Set<String>, onToggle: (String) -> Unit) {
                     }
                 }
                 val ink = cs.onSurfaceVariant.copy(alpha = 0.55f)
-                // Rippenbogen und Nabel
-                drawPath(androidx.compose.ui.graphics.Path().apply {
-                    moveTo(0.24f * w, 0.05f * h); quadraticBezierTo(0.40f * w, 0.20f * h, 0.50f * w, 0.17f * h); quadraticBezierTo(0.60f * w, 0.20f * h, 0.76f * w, 0.05f * h)
-                }, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(3f))
-                drawCircle(ink, 0.016f * w, pt(0.5f, gy0 + (gy1 - gy0) / 2))
+                // Bauchnabel: kleine senkrechte Mulde mit Schatten
+                val nc = pt(0.5f, gy0 + (gy1 - gy0) / 2); val nw = 0.045f * w; val nh = 0.075f * w
+                drawOval(cs.onSurfaceVariant.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(nc.x - nw / 2, nc.y - nh / 2), androidx.compose.ui.geometry.Size(nw, nh))
+                drawOval(ink, androidx.compose.ui.geometry.Offset(nc.x - nw / 2, nc.y - nh / 2), androidx.compose.ui.geometry.Size(nw, nh), style = androidx.compose.ui.graphics.drawscope.Stroke(3f))
+                drawArc(ink, 200f, 140f, false, androidx.compose.ui.geometry.Offset(nc.x - nw * 0.3f, nc.y - nh * 0.25f), androidx.compose.ui.geometry.Size(nw * 0.6f, nh * 0.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f))
                 drawPath(torso, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(4f))
             }
             Text("rechts", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.width(48.dp))
