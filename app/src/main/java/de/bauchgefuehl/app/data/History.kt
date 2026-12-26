@@ -32,9 +32,29 @@ object History {
 
     val SMOKE = linkedMapOf("" to "keine Angabe", "nie" to "nie", "frueher" to "früher", "aktuell" to "aktuell")
 
-    /** z. B. „Rauchen früher · E-Zigarette früher“. */
-    fun smokeText(p: Profile): String? = listOfNotNull(
-        p.smoke.takeIf { it.isNotEmpty() }?.let { "Rauchen ${SMOKE[it]}" }, p.vape.takeIf { it.isNotEmpty() }?.let { "E-Zigarette ${SMOKE[it]}" },
+    /** Packungsjahre: Zigaretten pro Tag / 20 × Jahre. Null, wenn Angaben fehlen. */
+    fun packYears(p: Profile, now: Int = java.time.LocalDate.now().year): Double? {
+        val from = p.smokeFrom ?: return null; val per = p.smokePerDay ?: return null
+        val to = if (p.smoke == "aktuell") now else p.smokeTo ?: return null
+        return (to - from).coerceAtLeast(0) * per / 20.0
+    }
+
+    private fun span(kind: String, from: Int?, to: Int?, now: Int): List<String> = listOfNotNull(
+        when { from != null && kind == "aktuell" -> "seit $from"; from != null && to != null -> "$from–$to"; from != null -> "ab $from"; to != null -> "bis $to"; else -> null },
+        if (kind == "frueher" && to != null) (now - to).let { if (it <= 0) "dieses Jahr aufgehört" else "aufgehört vor $it ${if (it == 1) "Jahr" else "Jahren"}" } else null,
+    )
+
+    /** z. B. „Rauchen früher: 2005–2015, 15 am Tag, ≈ 7,5 Packungsjahre, aufgehört vor 11 Jahren · E-Zigarette früher: 2016–2019, mit Nikotin“. */
+    fun smokeText(p: Profile, now: Int = java.time.LocalDate.now().year): String? = listOfNotNull(
+        p.smoke.takeIf { it.isNotEmpty() }?.let { k ->
+            val d = if (k == "nie") emptyList() else span(k, p.smokeFrom, p.smokeTo, now).take(1) + listOfNotNull(p.smokePerDay?.let { "$it am Tag" },
+                packYears(p, now)?.let { "≈ ${"%.1f".format(java.util.Locale.GERMANY, it).removeSuffix(",0")} Packungsjahre" }) + span(k, p.smokeFrom, p.smokeTo, now).drop(1)
+            "Rauchen ${SMOKE[k]}" + if (d.isNotEmpty()) ": " + d.joinToString(", ") else ""
+        },
+        p.vape.takeIf { it.isNotEmpty() }?.let { k ->
+            val d = if (k == "nie") emptyList() else span(k, p.vapeFrom, p.vapeTo, now).take(1) + listOfNotNull(mapOf("ja" to "mit Nikotin", "nein" to "ohne Nikotin")[p.vapeNic]) + span(k, p.vapeFrom, p.vapeTo, now).drop(1)
+            "E-Zigarette ${SMOKE[k]}" + if (d.isNotEmpty()) ": " + d.joinToString(", ") else ""
+        },
     ).joinToString(" · ").ifEmpty { null }
 
     /** z. B. „Geholfen: Flohsamen · Kaum geholfen: Buscopan · Nicht vertragen: Amitriptylin“. */

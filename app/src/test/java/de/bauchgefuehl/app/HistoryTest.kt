@@ -33,6 +33,11 @@ class HistoryTest {
         val qb = Codec.parseProfile(JSONObject(Codec.profileJson(q).toString()))
         assertEquals("2019 · Beginn: Reise · Heimreise aus der Türkei", History.startText(qb))
         assertEquals("Rauchen früher · E-Zigarette früher", History.smokeText(qb))
+        val r = Profile(smoke = "frueher", smokeFrom = 2005, smokeTo = 2015, smokePerDay = 15, vape = "frueher", vapeFrom = 2016, vapeTo = 2019, vapeNic = "ja")
+        val rb = Codec.parseProfile(JSONObject(Codec.profileJson(r).toString()))
+        assertEquals(7.5, History.packYears(rb, 2026)!!, 0.01)
+        assertEquals("Rauchen früher: 2005–2015, 15 am Tag, ≈ 7,5 Packungsjahre, aufgehört vor 11 Jahren · E-Zigarette früher: 2016–2019, mit Nikotin, aufgehört vor 7 Jahren", History.smokeText(rb, 2026))
+        assertEquals(10.0, History.packYears(Profile(smoke = "aktuell", smokeFrom = 2016, smokePerDay = 20), 2026)!!, 0.01)
     }
 
     @Test fun checksAndRome() {

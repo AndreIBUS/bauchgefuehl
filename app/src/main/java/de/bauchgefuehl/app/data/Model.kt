@@ -156,6 +156,9 @@ data class Profile(
     val startNote: String = "",
     /** Rauchen und E-Zigarette: "" keine Angabe, "nie", "frueher", "aktuell". */
     val smoke: String = "", val vape: String = "",
+    /** Rauchen: von–bis (Jahr) und Zigaretten pro Tag; E-Zigarette: von–bis und ob mit Nikotin ("ja", "nein", ""). */
+    val smokeFrom: Int? = null, val smokeTo: Int? = null, val smokePerDay: Int? = null,
+    val vapeFrom: Int? = null, val vapeTo: Int? = null, val vapeNic: String = "",
 ) {
     /** Medikamente zur Mahlzeit, die eine Menge vorschlagen. */
     val dosedMeds get() = mealMeds.filter { it.recommends }
@@ -242,7 +245,8 @@ object Codec {
         o.optJSONArray("mealMeds")?.let { MealMeds.fromJson(it) } ?: listOfNotNull(MealMeds.fromLegacy(o.s("enzName"), o.lOrNull("enzUnits"), o.iOrNull("enzPerG"))),
         Questions.fromJson(o.optJSONArray("questions")), Favorites.fromJson(o.optJSONArray("favs")), Beliefs.fromJson(o.optJSONArray("beliefs")),
         o.strs("start"), History.fromJson(o.optJSONArray("tried")), Checks.fromJson(o.optJSONArray("checks")),
-        o.s("startNote"), o.s("smoke"), o.s("vape"))
+        o.s("startNote"), o.s("smoke"), o.s("vape"),
+        o.iOrNull("smokeFrom"), o.iOrNull("smokeTo"), o.iOrNull("smokePerDay"), o.iOrNull("vapeFrom"), o.iOrNull("vapeTo"), o.s("vapeNic"))
 
     fun profileJson(p: Profile): JSONObject = JSONObject().apply {
         put("id", "profile"); put("type", "profile"); put("ts", System.currentTimeMillis())
@@ -264,5 +268,7 @@ object Codec {
         if (p.startNote.isNotBlank()) put("startNote", p.startNote)
         if (p.smoke.isNotEmpty()) put("smoke", p.smoke)
         if (p.vape.isNotEmpty()) put("vape", p.vape)
+        p.smokeFrom?.let { put("smokeFrom", it) }; p.smokeTo?.let { put("smokeTo", it) }; p.smokePerDay?.let { put("smokePerDay", it) }
+        p.vapeFrom?.let { put("vapeFrom", it) }; p.vapeTo?.let { put("vapeTo", it) }; if (p.vapeNic.isNotEmpty()) put("vapeNic", p.vapeNic)
     }
 }

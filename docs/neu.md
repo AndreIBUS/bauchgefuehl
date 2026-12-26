@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.33.2
+- Profil: Rauchen mit Zeitraum, Menge pro Tag und Packungsjahren; E-Zigarette mit Zeitraum und Nikotin
+
 ## 0.33.1
 - Bisherige Behandlungen: mehr Auswahl (u. a. Akupunktur, Osteopathie, verschiedene Ernährungsformen), nach Art sortiert
 - Profil: Näheres zum Beginn, Rauchen und E-Zigarette, Stuhluntersuchung auf Erreger/Parasiten

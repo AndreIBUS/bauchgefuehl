@@ -34,9 +34,17 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
     var startNote by remember(p) { mutableStateOf(p.startNote) }
     var smoke by remember(p) { mutableStateOf(p.smoke) }
     var vape by remember(p) { mutableStateOf(p.vape) }
+    var smokeFrom by remember(p) { mutableStateOf(p.smokeFrom?.toString() ?: "") }
+    var smokeTo by remember(p) { mutableStateOf(p.smokeTo?.toString() ?: "") }
+    var smokePerDay by remember(p) { mutableStateOf(p.smokePerDay?.toString() ?: "") }
+    var vapeFrom by remember(p) { mutableStateOf(p.vapeFrom?.toString() ?: "") }
+    var vapeTo by remember(p) { mutableStateOf(p.vapeTo?.toString() ?: "") }
+    var vapeNic by remember(p) { mutableStateOf(p.vapeNic) }
     fun current() = Profile(sex, born.toIntOrNull(), height.toIntOrNull(), sub, since.toIntOrNull(), dx.toList(), dxo.trim(), done.toList(), fam.toList(), sym.toList(),
         meds.trim(), intol.trim(), plan = plan, reintro = p.reintro, mealMeds = mealMeds, questions = p.questions, favs = p.favs, beliefs = beliefs,
-        start = start.toList(), tried = tried, checks = checks, startNote = startNote.trim(), smoke = smoke, vape = vape)
+        start = start.toList(), tried = tried, checks = checks, startNote = startNote.trim(), smoke = smoke, vape = vape,
+        smokeFrom = smokeFrom.toIntOrNull(), smokeTo = smokeTo.toIntOrNull().takeIf { smoke == "frueher" }, smokePerDay = smokePerDay.toIntOrNull(),
+        vapeFrom = vapeFrom.toIntOrNull(), vapeTo = vapeTo.toIntOrNull().takeIf { vape == "frueher" }, vapeNic = vapeNic)
     fun Set<String>.tog(k: String) = if (k in this) this - k else this + k
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -69,7 +77,22 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             Label("Aktuell bemerkt"); ChipsMulti(K.SYM, sym) { sym = sym.tog(it) }
             val S = de.bauchgefuehl.app.data.History.SMOKE
             Label("Rauchen"); ChipsSingle(S.values.toList(), S[smoke] ?: "keine Angabe") { v -> smoke = S.entries.first { it.value == v }.key }
+            if (smoke == "frueher" || smoke == "aktuell") Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                NumField(if (smoke == "aktuell") "Seit (Jahr)" else "Von (Jahr)", smokeFrom, { smokeFrom = it }, Modifier.weight(1f), decimal = false)
+                if (smoke == "frueher") NumField("Aufgehört", smokeTo, { smokeTo = it }, Modifier.weight(1f), decimal = false)
+                NumField("Pro Tag", smokePerDay, { smokePerDay = it }, Modifier.weight(1f), decimal = false)
+            }
+            de.bauchgefuehl.app.data.History.packYears(current())?.let { py -> Explain("≈ ${"%.1f".format(java.util.Locale.GERMANY, py).removeSuffix(",0")} Packungsjahre",
+                "Packungsjahre = Zigaretten pro Tag ÷ 20 × Jahre. Das übliche Maß, mit dem Ärztinnen und Ärzte die Belastung durch Rauchen einschätzen.", Modifier.padding(top = 4.dp)) }
             Label("E-Zigarette / Vapen"); ChipsSingle(S.values.toList(), S[vape] ?: "keine Angabe") { v -> vape = S.entries.first { it.value == v }.key }
+            if (vape == "frueher" || vape == "aktuell") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    NumField(if (vape == "aktuell") "Seit (Jahr)" else "Von (Jahr)", vapeFrom, { vapeFrom = it }, Modifier.weight(1f), decimal = false)
+                    if (vape == "frueher") NumField("Aufgehört", vapeTo, { vapeTo = it }, Modifier.weight(1f), decimal = false)
+                }
+                val N = linkedMapOf("" to "keine Angabe", "ja" to "mit Nikotin", "nein" to "ohne Nikotin")
+                ChipsSingle(N.values.toList(), N[vapeNic] ?: "keine Angabe") { v -> vapeNic = N.entries.first { it.value == v }.key }
+            }
             OutlinedTextField(meds, { meds = it }, label = { Text("Regelmäßige Medikamente (mit Komma)") }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp))
             if (plan.isNotEmpty()) { Label("Aus dem Medikationsplan"); MedPlanList(plan) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
