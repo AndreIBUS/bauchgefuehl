@@ -53,9 +53,9 @@ fun Header(title: String, sub: String? = null, kicker: String? = null, trailing:
     val ink = headerInk()
     val bg = if (light) Modifier.background(MaterialTheme.colorScheme.background)
              else Modifier.clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)).background(HeaderGradient)
-    Box(Modifier.fillMaxWidth().then(bg).statusBarsPadding().padding(start = Space.xl, end = Space.s, top = Space.m, bottom = if (light) Space.xs else Space.xl)) {
+    Box(Modifier.fillMaxWidth().then(bg).statusBarsPadding().padding(start = Space.xl, end = Space.s, top = Space.s, bottom = if (light) Space.xs else Space.l)) {
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(de.bauchgefuehl.app.R.drawable.ic_launcher_fg), null,
-            Modifier.align(Alignment.TopEnd).size(if (light) 52.dp else 60.dp))
+            Modifier.align(Alignment.TopEnd).size(if (light) 48.dp else 52.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 56.dp)) {
             Column(Modifier.weight(1f)) {
                 if (kicker != null) FitText(kicker, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight.SemiBold), color = ink.copy(alpha = .7f))

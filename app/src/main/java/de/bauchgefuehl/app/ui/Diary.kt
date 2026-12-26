@@ -75,7 +75,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { val now = java.time.LocalTime.now(); Header(Greeting.hello(now.hour), Greeting.prompt(now.hour, entries.filter { it.ts.localDate() == today }), kicker = today.long()) }
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null)), Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Medikament", Edit.D(null)))
                     .forEach { (k, label, e) ->
                         QuickTile(k, label, Modifier.weight(1f)) { onEdit(e) }
@@ -86,7 +86,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
         if (profile.sex == "w" || entries.any { it is Menses }) item { CycleCard(entries, cycleWorse, onPeriodStart, onPeriodEnd, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (day == today) "Heute" else day.long(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(if (day == today) "Heute" else day.long(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = { day = day.minusDays(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Vorheriger Tag") }
                 IconButton(onClick = { day = day.plusDays(1) }, enabled = day < today) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Nächster Tag") }
             }
@@ -232,9 +232,9 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
     SectionCard(if (isToday) null else "Tagesbilanz") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SideStat("Gegessen", kcalIn.roundToInt().toString(), Modifier.weight(1f))
-            Box(Modifier.weight(2f).aspectRatio(1.0f), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(2f).aspectRatio(1.2f), contentAlignment = Alignment.Center) {
                 KcalArc(if (budget != null && budget > 0) (kcalIn / budget).toFloat() else 0f)
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 14.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 20.dp)) {
                     if (budget != null) {
                         val left = (budget - kcalIn).roundToInt()
                         Muted(if (left >= 0) (if (isToday) "Übrig heute" else "Übrig") else "Zu viel")
@@ -250,7 +250,7 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
             SideStat("Bewegung", if (hd?.kcalActive != null) "+${active.roundToInt()}" else "–", Modifier.weight(1f))
         }
         val mac = Macros.of(meals.flatMap { it.items }).copy(fat = fat)
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MacroBar("Kohlenhydrate", mac.carb ?: 0.0, goal?.let { (it * 0.5 / 4).roundToInt() }, Color(0xFF8E9BE0), Modifier.weight(1f),
                 mac.sugar?.takeIf { it >= 1 }?.let { "Zucker ${it.roundToInt()} g" })
             MacroBar("Eiweiß", mac.protein ?: 0.0, goal?.let { (it * 0.2 / 4).roundToInt() }, Color(0xFFE48FA6), Modifier.weight(1f))
@@ -274,7 +274,7 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
         }
         if (!isToday) hd?.kcalTotal?.let { Muted("Gesamtverbrauch laut Health Connect: %,d kcal".format(DE, it.roundToInt()), Modifier.padding(top = 2.dp)) }
         if (goal == null) Muted("Für ein Kalorienziel Geschlecht, Geburtsjahr und Größe im Profil eintragen (Gewicht kommt aus Health Connect) – oder ein Ziel in den Einstellungen festlegen.", Modifier.padding(top = 6.dp))
-        if (hd?.kcalActive == null) Muted("Bewegung kommt aus Health Connect – in den Einstellungen unter „Freigaben“ Kalorien erlauben.", Modifier.padding(top = 4.dp))
+        if (hd?.kcalActive == null) Explain("Bewegung: Kalorien freigeben", "Bewegung kommt aus Health Connect – in den Einstellungen unter „Freigaben“ Kalorien erlauben.", Modifier.padding(top = 4.dp))
     }
 }
 
@@ -542,10 +542,10 @@ private fun QuickTile(k: String, label: String, modifier: Modifier, onClick: () 
     val pressed by src.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.94f else 1f, label = "tile")
     Surface(onClick = onClick, interactionSource = src, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp,
-        modifier = modifier.height(100.dp).graphicsLayer { scaleX = scale; scaleY = scale }) {
+        modifier = modifier.height(82.dp).graphicsLayer { scaleX = scale; scaleY = scale }) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(Modifier.size(50.dp).clip(CircleShape).background(catColor(k).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { QuickIcon(k, Modifier.size(34.dp)) }
-            FitText(label, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 13.sp, fontWeight = FontWeight.Bold), modifier = Modifier.padding(top = 6.dp, start = 3.dp, end = 3.dp))
+            Box(Modifier.size(42.dp).clip(CircleShape).background(catColor(k).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { QuickIcon(k, Modifier.size(28.dp)) }
+            FitText(label, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 13.sp, fontWeight = FontWeight.Bold), modifier = Modifier.padding(top = 4.dp, start = 3.dp, end = 3.dp))
         }
     }
 }
@@ -561,12 +561,28 @@ private fun StreakCard(entries: List<Entry>, medOn: Boolean) {
     }
     val done = areas.count { it.second }
     val streak = remember(entries) { Greeting.streak(entries, today) }
-    SectionCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+    var info by remember { mutableStateOf(false) }
+    if (info) AlertDialog(onDismissRequest = { info = false }, confirmButton = { TextButton(onClick = { info = false }) { Text("OK") } },
+        title = { Text("Tagesring") },
+        text = { Column {
+            Text("Der Ring zeigt, welche Bereiche heute schon eingetragen sind – jedes Stück in der Farbe seines Bereichs:")
+            areas.forEach { (k, ok) ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(catColor(k)))
+                    Text((if (ok) "✓ " else "○ ") + when (k) { "meal" -> "Mahlzeit"; "stool" -> "Stuhlgang"; "mood" -> "Befinden"; else -> "Medikament" },
+                        fontWeight = if (ok) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+            Text("„Tage in Folge“ zählt die Tage mit mindestens einem Eintrag. Fehlt ein Tag, beginnt die Zählung neu. Ausblenden: Einstellungen → Darstellung.",
+                modifier = Modifier.padding(top = 10.dp))
+        } })
+    Card(onClick = { info = true }, modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s), shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer), elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
+        Row(Modifier.padding(horizontal = Space.l, vertical = Space.m), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
                 val track = LocalExtra.current.soft
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    val st = androidx.compose.ui.graphics.drawscope.Stroke(7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    val st = androidx.compose.ui.graphics.drawscope.Stroke(6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                     val n = areas.size; val gap = 14f; val seg = 360f / n
                     areas.forEachIndexed { i, (k, ok) ->
                         drawArc(if (ok) catColor(k) else track, -90f + i * seg + gap / 2, seg - gap, false,
@@ -574,7 +590,7 @@ private fun StreakCard(entries: List<Entry>, medOn: Boolean) {
                             size = androidx.compose.ui.geometry.Size(size.width - st.width, size.height - st.width), style = st)
                     }
                 }
-                Text("$done/${areas.size}", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                Text("$done/${areas.size}", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
             }
             Column(Modifier.weight(1f).padding(start = Space.l)) {
                 FitText(when { streak >= 2 -> "$streak Tage in Folge dabei"; done == areas.size -> "Heute alles eingetragen"; else -> "Heute ${done} von ${areas.size} Bereichen" },
@@ -582,6 +598,7 @@ private fun StreakCard(entries: List<Entry>, medOn: Boolean) {
                 FitText(if (streak >= 2) "Je mehr Tage, desto genauer die Auswertung" else "Jeder Eintrag macht die Auswertung genauer",
                     androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 14.sp), color = LocalExtra.current.muted)
             }
+            Text("ⓘ", color = MaterialTheme.colorScheme.primary, fontSize = 18.sp, modifier = Modifier.padding(start = Space.s))
         }
     }
 }

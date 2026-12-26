@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.32.1
+- Tagebuch kompakter: mehr auf einen Blick, ohne zu scrollen
+- Tagesring antippen erklärt die Farben
+
 ## 0.32.0
 - Neues, frisches Design mit Farbverlauf, eigenen Farben je Bereich und neuen Symbolen
 - Begrüßung je nach Tageszeit, Tagesring und „Tage in Folge“ (abschaltbar)
