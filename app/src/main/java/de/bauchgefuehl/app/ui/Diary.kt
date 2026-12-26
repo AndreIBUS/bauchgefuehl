@@ -48,6 +48,8 @@ sealed interface Edit {
     data class P(val e: Menses?) : Edit
     /** Geführte Übung starten (null) oder Eintrag bearbeiten. */
     data class X(val e: Practice?) : Edit
+    /** Toiletten-Hilfe unterwegs (Karte zum Vorzeigen, Toiletten in der Nähe). */
+    data object T : Edit
     /** Eigenes Gericht anlegen (null) oder bearbeiten. */
     data class G(val d: Dish?) : Edit
     /** Geführtes Wiedereinführen der FODMAPs. */
@@ -87,15 +89,9 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
             }
         }
         item {
-            Surface(onClick = { onEdit(Edit.X(null)) }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Übung für Bauch und Kopf", fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Muted(Practices.lastText(entries), maxLines = 1)
-                    }
-                    Text("Starten ›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HelperTile("Übung", "für Bauch und Kopf", Modifier.weight(1f)) { onEdit(Edit.X(null)) }
+                HelperTile("Toilette", "Hilfe unterwegs", Modifier.weight(1f)) { onEdit(Edit.T) }
             }
         }
         if (day == today && ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE).getBoolean("streak_on", true)) item { StreakCard(entries, medOn) }
@@ -560,6 +556,19 @@ object Greeting {
 private fun catColor(k: String) = when (k) { "meal" -> Cat.meal; "stool" -> Cat.stool; "mood" -> Cat.mood; else -> Cat.med }
 
 /** Eintragen-Kachel: weiß, mit farbigem Symbolkreis; gibt beim Antippen leicht nach. */
+@Composable
+private fun HelperTile(title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 2.dp, modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+            Column(Modifier.weight(1f)) {
+                FitText(title, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                FitText(sub, androidx.compose.ui.text.TextStyle(fontSize = 12.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        }
+    }
+}
+
 @Composable
 private fun QuickTile(k: String, label: String, modifier: Modifier, onClick: () -> Unit) {
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }

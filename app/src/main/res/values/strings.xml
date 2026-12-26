@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Bauchgefühl</string>
+    <string name="shortcut_toilet">Toilette</string>
+    <string name="shortcut_toilet_long">Toiletten-Hilfe unterwegs</string>
 </resources>

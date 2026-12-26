@@ -256,7 +256,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         val hrvs = dayValues.values.mapNotNull { it.third }.sorted()
         if (hrvs.size >= 7) {
             val med = hrvs[hrvs.size / 2]
-            dayGroup("Niedrige HRV (Stresszeichen)") { (it.third ?: Double.MAX_VALUE) < med * 0.85 }
+            dayGroup("Niedrige HRV") { (it.third ?: Double.MAX_VALUE) < med * 0.85 }
         }
         // Werte der Uhr aus Health Connect
         fun hcGroup(label: String, f: (HealthDay) -> Boolean) {
@@ -268,11 +268,11 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             hcGroup("Ohne Training") { (it.exerciseMin ?: 0) == 0 && (it.steps != null || it.hrAvg != null) }
         }
         val hrs = days.mapNotNull { it.hrAvg }.sorted()
-        if (hrs.size >= 7) { val med = hrs[hrs.size / 2]; hcGroup("Puls erhöht (Tagesschnitt ab ${med + 8})") { (it.hrAvg ?: 0) >= med + 8 } }
-        hcGroup("Sauerstoff zeitweise unter 92 %") { (it.spo2Min ?: 100.0) < 92.0 }
+        if (hrs.size >= 7) { val med = hrs[hrs.size / 2]; hcGroup("Puls erhöht (ab ${med + 8})") { (it.hrAvg ?: 0) >= med + 8 } }
+        hcGroup("Sauerstoff unter 92 %") { (it.spo2Min ?: 100.0) < 92.0 }
         moodGroup("Während der Periode") { "periode" in it.flags }
-        moodGroup("Wenn etwas ansteht (Termin, Arbeit, unterwegs)") { m -> m.flags.any { it in K.OUTINGS } }
-        moodGroup("Große Sorge wegen Toilette (5–10)") { (it.anx ?: -1) >= 5 }
+        moodGroup("Wenn etwas ansteht") { m -> m.flags.any { it in K.OUTINGS } }
+        moodGroup("Große Toilettensorge") { (it.anx ?: -1) >= 5 }
         for ((_, g) in meds.groupBy { it.name.trim().lowercase() }) if (g.size >= 2)
             out += LifeRow("Nach ${g.first().name}", g.size, "Einnahmen", rate(g.map { win(it.ts, 2 * H, 48 * H) }))
         out

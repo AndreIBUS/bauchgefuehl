@@ -30,6 +30,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private lateinit var prefs: Prefs
     private val openMood = mutableStateOf(false)
     private val openMeal = mutableStateOf(false)
+    private val openToilet = mutableStateOf(false)
 
     /** Hochformat festhalten oder der Drehung des Geräts folgen (Einstellungen → Darstellung). */
     private fun applyOrientation() {
@@ -56,7 +57,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             androidx.compose.runtime.LaunchedEffect(prefs.portrait) { applyOrientation() }
             val d = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, prefs.fontScale(d.fontScale))) {
-                Box { App(repo, prefs, openMood, openMeal); if (AppLock.locked.value) LockScreen(this@MainActivity) }
+                Box { App(repo, prefs, openMood, openMeal, openToilet); if (AppLock.locked.value) LockScreen(this@MainActivity) }
             }
         } }
     }
@@ -70,12 +71,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         when (i?.getStringExtra(Reminders.EXTRA_OPEN)) {
             "mood" -> { openMood.value = true; Reminders.dismiss(this) }
             "meal" -> openMeal.value = true
+            "toilet" -> openToilet.value = true
         }
     }
 }
 
 @Composable
-fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: MutableState<Boolean> = mutableStateOf(false)) {
+fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: MutableState<Boolean> = mutableStateOf(false), openToilet: MutableState<Boolean> = mutableStateOf(false)) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val entries by repo.entries.collectAsStateWithLifecycle(emptyList())
@@ -86,6 +88,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
     var edit by remember { mutableStateOf<Edit?>(null) }
 
     LaunchedEffect(openMood.value) { if (openMood.value) { edit = Edit.O(null); openMood.value = false } }
+    LaunchedEffect(openToilet.value) { if (openToilet.value) { edit = Edit.T; openToilet.value = false } }
     LaunchedEffect(openMeal.value) { if (openMeal.value) { tab = 0; edit = Edit.M(null); openMeal.value = false } }
     // Health Connect bei jedem Öffnen abgleichen (höchstens einmal pro Minute; 90 Tage einmal täglich, sonst die letzten 10 Tage)
     var resumes by remember { mutableIntStateOf(0) }
@@ -121,6 +124,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
             is Edit.D -> MedEditor(e.e, entries, profile, repo, done)
             is Edit.P -> PeriodEditor(e.e, repo, done)
             is Edit.X -> de.bauchgefuehl.app.ui.PracticeScreen(e.e, repo, done)
+            Edit.T -> de.bauchgefuehl.app.ui.ToiletScreen(done)
             Edit.R -> ReintroScreen(profile, entries, onSave = { l -> scope.launch { repo.saveProfile(profile.copy(reintro = l)) } }, onClose = done)
             is Edit.G -> MealEditor(null, entries, profile, repo, dishes.filter { it.id != e.d?.id }, dishMode = true, dish = e.d, onDone = done)
         }
