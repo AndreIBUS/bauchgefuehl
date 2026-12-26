@@ -29,6 +29,7 @@ class Repo(private val ctx: Context) {
 
     /** Perioden aus Health Connect übernehmen, ohne selbst eingetragene oder bearbeitete zu überschreiben. */
     suspend fun mergePeriods(hc: List<Menses>): Int {
+        if (!profileOnce().cycleOn) return 0 // Zyklus im Profil abgeschaltet (z. B. Wechseljahre)
         val have = dao.entriesOnce().filter { it.type == "period" }.mapNotNull { Codec.parse(JSONObject(it.json)) as? Menses }
         var n = 0
         for (p in hc) {

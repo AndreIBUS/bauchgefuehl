@@ -103,6 +103,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
             "Bereits abgeklärt" to (p.done.map { K.DONE[it] ?: it }.joinToString(", ").ifEmpty { "nichts angegeben" }),
             p.fam.takeIf { it.isNotEmpty() }?.let { "Familie" to it.joinToString(", ") { k -> K.FAM[k] ?: k } },
             History.smokeText(p)?.let { "Rauchen" to it },
+            mapOf("wechsel" to "Wechseljahre, keine Periode mehr", "aus" to "keine Periode")[p.cycle]?.takeIf { p.sex != "m" }?.let { "Zyklus" to it },
             p.sym.takeIf { it.isNotEmpty() }?.let { "Aktuell bemerkt" to it.joinToString(", ") { k -> K.SYM[k] ?: k } },
             p.intol.takeIf { it.isNotBlank() }?.let { "Unverträglichkeiten" to it },
         )
@@ -190,7 +191,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         a.mealMedStats.forEach { (mm, e) ->
             if (e.coverage != null && e.coverage < 0.85) out += 1 to "**${mm.name}:** im Schnitt nur ${pct(e.coverage)} der rechnerischen Menge eingenommen (${e.under} von ${e.logged} Mahlzeiten zu wenig)" + (if (e.badUnder.r != null && e.badOk.r != null && e.badUnder.r!! - e.badOk.r!! >= 0.15) "; danach öfter Beschwerden (${pct(e.badUnder.r)} statt ${pct(e.badOk.r)})." else ".")
         }
-        if (profile.sex == "w" && a.cycle.hasData && a.cycle.worseAround(a.cycleStats)) out += 1 to "**Zyklus:** Beschwerden rund um die Periode deutlich stärker."
+        if (profile.sex == "w" && profile.cycleOn && a.cycle.hasData && a.cycle.worseAround(a.cycleStats)) out += 1 to "**Zyklus:** Beschwerden rund um die Periode deutlich stärker."
         a.life.filter { a.badShare != null && it.rate.r != null && it.rate.r!! - a.badShare >= 0.15 && it.n >= 3 }.take(3).takeIf { it.isNotEmpty() }?.let { l ->
             out += 0 to "**Alltag:** mehr auffällige Stuhlgänge – " + l.joinToString("; ") { "${it.label}: ${pct(it.rate.r)}" } + " (sonst ${pct(a.badShare)})."
         }

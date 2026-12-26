@@ -159,7 +159,11 @@ data class Profile(
     /** Rauchen: von–bis (Jahr) und Zigaretten pro Tag; E-Zigarette: von–bis und ob mit Nikotin ("ja", "nein", ""). */
     val smokeFrom: Int? = null, val smokeTo: Int? = null, val smokePerDay: Int? = null,
     val vapeFrom: Int? = null, val vapeTo: Int? = null, val vapeNic: String = "",
+    /** Zyklus erfassen: "" = ja, "wechsel" = nein, Wechseljahre, "aus" = nein, anderer Grund. */
+    val cycle: String = "",
 ) {
+    /** Zyklus-Funktionen (Karte, Periode-Haken, Hinweise) anzeigen? */
+    val cycleOn get() = cycle.isEmpty() && sex != "m"
     /** Medikamente zur Mahlzeit, die eine Menge vorschlagen. */
     val dosedMeds get() = mealMeds.filter { it.recommends }
     val age: Int? get() = born?.let { java.time.LocalDate.now().year - it }
@@ -246,7 +250,7 @@ object Codec {
         Questions.fromJson(o.optJSONArray("questions")), Favorites.fromJson(o.optJSONArray("favs")), Beliefs.fromJson(o.optJSONArray("beliefs")),
         o.strs("start"), History.fromJson(o.optJSONArray("tried")), Checks.fromJson(o.optJSONArray("checks")),
         o.s("startNote"), o.s("smoke"), o.s("vape"),
-        o.iOrNull("smokeFrom"), o.iOrNull("smokeTo"), o.iOrNull("smokePerDay"), o.iOrNull("vapeFrom"), o.iOrNull("vapeTo"), o.s("vapeNic"))
+        o.iOrNull("smokeFrom"), o.iOrNull("smokeTo"), o.iOrNull("smokePerDay"), o.iOrNull("vapeFrom"), o.iOrNull("vapeTo"), o.s("vapeNic"), o.s("cycle"))
 
     fun profileJson(p: Profile): JSONObject = JSONObject().apply {
         put("id", "profile"); put("type", "profile"); put("ts", System.currentTimeMillis())
@@ -270,5 +274,6 @@ object Codec {
         if (p.vape.isNotEmpty()) put("vape", p.vape)
         p.smokeFrom?.let { put("smokeFrom", it) }; p.smokeTo?.let { put("smokeTo", it) }; p.smokePerDay?.let { put("smokePerDay", it) }
         p.vapeFrom?.let { put("vapeFrom", it) }; p.vapeTo?.let { put("vapeTo", it) }; if (p.vapeNic.isNotEmpty()) put("vapeNic", p.vapeNic)
+        if (p.cycle.isNotEmpty()) put("cycle", p.cycle)
     }
 }

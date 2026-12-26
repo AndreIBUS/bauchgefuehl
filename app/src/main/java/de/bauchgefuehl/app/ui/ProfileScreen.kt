@@ -40,11 +40,12 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
     var vapeFrom by remember(p) { mutableStateOf(p.vapeFrom?.toString() ?: "") }
     var vapeTo by remember(p) { mutableStateOf(p.vapeTo?.toString() ?: "") }
     var vapeNic by remember(p) { mutableStateOf(p.vapeNic) }
+    var cycle by remember(p) { mutableStateOf(p.cycle) }
     fun current() = Profile(sex, born.toIntOrNull(), height.toIntOrNull(), sub, since.toIntOrNull(), dx.toList(), dxo.trim(), done.toList(), fam.toList(), sym.toList(),
         meds.trim(), intol.trim(), plan = plan, reintro = p.reintro, mealMeds = mealMeds, questions = p.questions, favs = p.favs, beliefs = beliefs,
         start = start.toList(), tried = tried, checks = checks, startNote = startNote.trim(), smoke = smoke, vape = vape,
         smokeFrom = smokeFrom.toIntOrNull(), smokeTo = smokeTo.toIntOrNull().takeIf { smoke == "frueher" }, smokePerDay = smokePerDay.toIntOrNull(),
-        vapeFrom = vapeFrom.toIntOrNull(), vapeTo = vapeTo.toIntOrNull().takeIf { vape == "frueher" }, vapeNic = vapeNic)
+        vapeFrom = vapeFrom.toIntOrNull(), vapeTo = vapeTo.toIntOrNull().takeIf { vape == "frueher" }, vapeNic = vapeNic, cycle = cycle)
     fun Set<String>.tog(k: String) = if (k in this) this - k else this + k
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -53,6 +54,12 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             Label("Geschlecht")
             val sexes = linkedMapOf("" to "keine Angabe", "w" to "weiblich", "m" to "männlich", "d" to "divers")
             ChipsSingle(sexes.values.toList(), sexes[sex] ?: "keine Angabe") { v -> sex = sexes.entries.first { it.value == v }.key }
+            if (sex == "w" || sex == "d") {
+                Label("Zyklus erfassen")
+                val cy = linkedMapOf("" to "ja", "wechsel" to "nein, Wechseljahre", "aus" to "nein, anderer Grund")
+                ChipsSingle(cy.values.toList(), cy[cycle] ?: "ja") { v -> cycle = cy.entries.first { it.value == v }.key }
+                if (cycle.isNotEmpty()) Muted("Zyklus-Karte, Haken „Periode“ und Zyklus-Hinweise sind ausgeblendet. Bisherige Einträge bleiben erhalten.")
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
                 NumField("Geburtsjahr", born, { born = it }, Modifier.weight(1f), decimal = false)
                 NumField("Größe (cm)", height, { height = it }, Modifier.weight(1f), decimal = false)

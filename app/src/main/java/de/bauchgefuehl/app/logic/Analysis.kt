@@ -324,8 +324,8 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         if ("zoel" !in p.done && "zoeliakie" !in p.dx) out += 1 to "Die Leitlinie empfiehlt, eine Zöliakie per Bluttest auszuschließen (vor einer glutenfreien Ernährung)."
         if (p.sub in listOf("D", "M") && "calpro" !in p.done) out += 1 to "Bei Durchfall-betontem Reizdarm wird Calprotectin im Stuhl empfohlen, um eine Darmentzündung auszuschließen."
         cycle.avgCramps?.takeIf { it >= 7 && "endo" !in p.dx }?.let { out += 1 to "Starke Regelschmerzen (im Schnitt ${it.de()}/10). Zusammen mit Darmbeschwerden rund um die Periode kann eine Endometriose dahinterstecken. Gynäkologisch abklären lassen." }
-        if (p.sex == "w" && "endo" !in p.dx && (cycle.hasData) && cycle.worseAround(cycleStats)) out += 1 to "Deine Darmbeschwerden sind rund um die Periode deutlich stärker. Das ist bei Reizdarm häufig, kann aber auch auf eine Endometriose hinweisen. Gynäkologisch ansprechen."
-        else if (p.sex == "w" && "endo" !in p.dx && (cycle.hasData || moods.any { "periode" in it.flags })) out += 0 to "Hängen die Beschwerden mit dem Zyklus zusammen, kann eine gynäkologische Abklärung (z. B. Endometriose) sinnvoll sein."
+        if (p.sex == "w" && p.cycleOn && "endo" !in p.dx && (cycle.hasData) && cycle.worseAround(cycleStats)) out += 1 to "Deine Darmbeschwerden sind rund um die Periode deutlich stärker. Das ist bei Reizdarm häufig, kann aber auch auf eine Endometriose hinweisen. Gynäkologisch ansprechen."
+        else if (p.sex == "w" && p.cycleOn && "endo" !in p.dx && (cycle.hasData || moods.any { "periode" in it.flags })) out += 0 to "Hängen die Beschwerden mit dem Zyklus zusammen, kann eine gynäkologische Abklärung (z. B. Endometriose) sinnvoll sein."
         if (("reise" in p.start || "infekt" in p.start) && "erreger" !in p.done) out += 1 to "Die Beschwerden begannen nach einer Reise oder einem Infekt. Dann sollte der Stuhl auf Erreger und Parasiten (z. B. Lamblien) untersucht werden, falls noch nicht geschehen – etwa beim Hausarzt oder in einem Tropeninstitut."
         val year = LocalDate.now().year
         if (p.smoke == "frueher" && p.smokeTo != null && year - p.smokeTo <= 5) out += 0 to "Rauchstopp vor ${year - p.smokeTo} ${if (year - p.smokeTo == 1) "Jahr" else "Jahren"}: In den ersten Jahren nach dem Aufhören tritt eine Colitis ulcerosa etwas häufiger auf. Bei Blut oder Schleim im Stuhl oder anhaltendem Durchfall ärztlich abklären lassen. Weiter rauchfrei zu bleiben ist trotzdem richtig."
@@ -372,6 +372,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             p.done.takeIf { it.isNotEmpty() }?.let { l -> "Abgeklärt: ${l.joinToString(", ") { K.DONE[it] ?: it }}" },
             p.fam.takeIf { it.isNotEmpty() }?.let { l -> "Familie: ${l.joinToString(", ") { K.FAM[it] ?: it }}" },
             History.smokeText(p)?.let { "Lebensstil: $it" },
+            mapOf("wechsel" to "Zyklus: Wechseljahre, keine Periode mehr", "aus" to "Zyklus: keine Periode")[p.cycle]?.takeIf { p.sex != "m" },
             p.sym.takeIf { it.isNotEmpty() }?.let { l -> "Aktuell bemerkt: ${l.joinToString(", ") { K.SYM[it] ?: it }}" },
             p.intol.takeIf { it.isNotBlank() }?.let { "Unverträglichkeiten: $it" },
             "Regelmäßige Medikamente: ${p.meds.ifBlank { "keine angegeben" }}",

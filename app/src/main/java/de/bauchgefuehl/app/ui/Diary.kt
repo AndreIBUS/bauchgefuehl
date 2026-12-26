@@ -86,7 +86,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
         }
         if (day == today && ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE).getBoolean("streak_on", true)) item { StreakCard(entries, medOn) }
         if (day == today) listOf("sev", "phq").firstOrNull { Checks.due(profile.checks, it) }?.let { k -> item(key = "check") { CheckDue(k, profile, onCheck) } }
-        if (profile.sex == "w" || entries.any { it is Menses }) item { CycleCard(entries, cycleWorse, onPeriodStart, onPeriodEnd, onEdit) }
+        if (profile.cycleOn && (profile.sex == "w" || entries.any { it is Menses })) item { CycleCard(entries, cycleWorse, onPeriodStart, onPeriodEnd, onEdit) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (day == today) "Heute" else day.long(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

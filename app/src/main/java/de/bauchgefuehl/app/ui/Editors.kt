@@ -1016,7 +1016,7 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
             NumField("Gewicht (kg)", weight, { weight = it }, Modifier.weight(1f))
         }
         Label("Sonstiges")
-        ChipsMulti(K.OFLAGS.filterKeys { it !in K.OUTINGS && (it != "periode" || profile.sex != "m") }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
+        ChipsMulti(K.OFLAGS.filterKeys { it !in K.OUTINGS && (it != "periode" || profile.cycleOn) }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
         if ("fieber" in flags || "krank" in flags || temp.isNotBlank()) {
             NumField("Temperatur (°C)", temp, { temp = it }, Modifier.fillMaxWidth().padding(top = 8.dp))
             Muted("Ab 38 °C wird „Fieber“ gesetzt. Infekt- und Fiebertage zählen nicht zur Auslöser-Suche.", Modifier.padding(top = 4.dp))

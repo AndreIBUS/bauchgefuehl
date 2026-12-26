@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.35.0
+- Profil: Zyklus erfassen abschaltbar, z. B. ab den Wechseljahren – Karte, Periode-Haken und Hinweise verschwinden, Einträge bleiben
+
 ## 0.34.3
 - Stoppuhr: weggewischte Benachrichtigung kommt nicht wieder, gelöschter Eintrag beendet die Uhr
 - Stoppuhr zeigt „Läuft seit … Uhr“ (auch auf der Smartwatch)

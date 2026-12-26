@@ -37,6 +37,8 @@ class HistoryTest {
         val rb = Codec.parseProfile(JSONObject(Codec.profileJson(r).toString()))
         assertEquals(7.5, History.packYears(rb, 2026)!!, 0.01)
         assertEquals("Rauchen früher: 2005–2015, 15 am Tag, ≈ 7,5 Packungsjahre, aufgehört vor 11 Jahren · E-Zigarette früher: 2016–2019, mit Nikotin, aufgehört vor 7 Jahren", History.smokeText(rb, 2026))
+        val cy = Codec.parseProfile(JSONObject(Codec.profileJson(Profile(sex = "w", cycle = "wechsel")).toString()))
+        assertEquals("wechsel", cy.cycle); org.junit.Assert.assertFalse(cy.cycleOn); org.junit.Assert.assertTrue(Profile(sex = "w").cycleOn)
         assertEquals(10.0, History.packYears(Profile(smoke = "aktuell", smokeFrom = 2016, smokePerDay = 20), 2026)!!, 0.01)
     }
 
