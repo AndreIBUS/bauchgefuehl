@@ -877,6 +877,7 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     var flags by remember { mutableStateOf(existing?.flags?.toSet() ?: emptySet()) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var odor by remember { mutableStateOf(existing?.odor) }
+    var spots by remember { mutableStateOf(existing?.spots?.toSet() ?: emptySet()) }
     var color by remember { mutableStateOf(existing?.color) }
     var amount by remember { mutableStateOf(existing?.amount) }
     var more by remember { mutableStateOf(existing?.color != null || existing?.amount != null || existing?.flags?.any { it in K.SFLAGS_MORE } == true) }
@@ -895,7 +896,7 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
         scope.launch {
             val id = existing?.id ?: newId()
             repo.save(Stool(id, time.resolve(), b, urg, pain, bloat, flags.toList(), note.trim(), if (timerStart > 0) null else duration.toIntOrNull(),
-                bEnd.takeIf { changes && !empty && it != b }, odor.takeIf { !empty }, color.takeIf { !empty }, amount.takeIf { !empty }))
+                bEnd.takeIf { changes && !empty && it != b }, odor.takeIf { !empty }, color.takeIf { !empty }, amount.takeIf { !empty }, if (pain > 0) K.SPOTS.keys.filter { it in spots } else emptyList()))
             if (timerStart > 0) { CalmTimer.attach(ctx, id); Toast.makeText(ctx, "Die Uhr läuft weiter. Tippe im Tagebuch auf „Jetzt ist Ruhe“.", Toast.LENGTH_LONG).show() }
             if ("blut" in flags) Toast.makeText(ctx, "Gespeichert. Blut im Stuhl bitte ärztlich abklären lassen.", Toast.LENGTH_LONG).show()
             else if (!empty && color in setOf("schwarz", "rot", "hell")) Toast.makeText(ctx, "Gespeichert. " + K.colorWarning(color!!), Toast.LENGTH_LONG).show()
@@ -946,6 +947,7 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
         Muted(if (timerStart > 0) "Du kannst jetzt speichern – die Uhr läuft weiter, auch wenn du die App schließt, und ist oben in der Statusleiste zu sehen. Stoppen mit „Jetzt ist Ruhe“ im Tagebuch oder direkt in der Benachrichtigung."
             else "Vom Drang bis der Bauch wieder ruhig ist, inklusive weiterer Gänge. Optional, auch später nachtragbar.")
         LabeledSlider("Bauchschmerz", pain, 0..10, { pain = it })
+        if (pain > 0) { Label("Wo tut es weh?"); PainMap(spots) { k -> spots = if (k in spots) spots - k else spots + k } }
         LabeledSlider("Blähungen", bloat, 0..10, { bloat = it })
         if (!empty) {
             Label("Geruch")
@@ -970,6 +972,31 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     }
 }
 
+/** Bauchkarte zum Antippen: 3 × 3 Felder, so wie man an sich herunterschaut (rechts ist rechts). */
+@Composable
+fun PainMap(sel: Set<String>, onToggle: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(start = 92.dp)) {
+            listOf("links", "Mitte", "rechts").forEach { Text(it, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+        }
+        listOf("o" to "Oberbauch", "m" to "Nabel", "u" to "Unterbauch").forEach { (r, rl) ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Text(rl, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, maxLines = 1, modifier = Modifier.width(92.dp))
+                listOf("l", "m", "r").forEach { c ->
+                    val k = r + c; val on = k in sel
+                    Box(Modifier.weight(1f).padding(horizontal = 2.dp).height(40.dp)
+                        .background(if (on) cs.primary else cs.surfaceVariant, RoundedCornerShape(10.dp))
+                        .clickable { onToggle(k) }, contentAlignment = Alignment.Center) {
+                        if (on) Text("●", color = cs.onPrimary)
+                    }
+                }
+            }
+        }
+        Muted(if (sel.isEmpty()) "So, wie du an dir herunterschaust. Mehrere Felder möglich, optional." else K.SPOTS.filterKeys { it in sel }.values.joinToString(", "), Modifier.padding(top = 4.dp))
+    }
+}
+
 @Composable
 fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -987,6 +1014,8 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
     var anxOn by remember { mutableStateOf(existing?.anx != null) }
     var anx by remember { mutableIntStateOf(existing?.anx ?: 5) }
     var temp by remember { mutableStateOf(existing?.temp?.toString()?.replace('.', ',') ?: "") }
+    var facs by remember { mutableStateOf((profile.factors + (existing?.flags.orEmpty().filter { it.startsWith("x:") }.map { it.removePrefix("x:") })).distinct()) }
+    var newFac by remember { mutableStateOf("") }
     EditorScaffold("Befinden", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         scope.launch {
             repo.save(Mood(existing?.id ?: newId(), time.resolve(), stress, mood, if (sleepOn) sleepQ else null, sleepH.toDoubleDe(), steps.toLongOrNull(),
@@ -1014,6 +1043,20 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             NumField("Ruhepuls", hr, { hr = it }, Modifier.weight(1f), decimal = false)
             NumField("Gewicht (kg)", weight, { weight = it }, Modifier.weight(1f))
+        }
+        Label("Eigene Faktoren")
+        if (facs.isNotEmpty()) ChipsMulti(facs.associate { "x:$it" to it }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
+        else Muted("Lege an, was du beobachten willst, z. B. Kaffee, Alkohol, spät gegessen, Wetterumschwung. Die Statistik zeigt dann, ob der Bauch danach unruhiger ist.")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(newFac, { newFac = it }, label = { Text("Neuer Faktor") }, singleLine = true, modifier = Modifier.weight(1f))
+            TextButton(onClick = {
+                val n = newFac.trim().take(30)
+                if (n.isNotEmpty()) {
+                    if (facs.none { it.equals(n, true) }) { facs = facs + n; scope.launch { repo.saveProfile(profile.copy(factors = (profile.factors + n).distinct())) } }
+                    flags = flags + "x:${facs.first { it.equals(n, true) }}"
+                }
+                newFac = ""
+            }) { Text("Hinzufügen") }
         }
         Label("Sonstiges")
         ChipsMulti(K.OFLAGS.filterKeys { it !in K.OUTINGS && (it != "periode" || profile.cycleOn) }, flags) { f -> flags = if (f in flags) flags - f else flags + f }

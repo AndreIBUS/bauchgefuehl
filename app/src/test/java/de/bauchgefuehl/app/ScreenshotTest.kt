@@ -352,6 +352,24 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/18b-koerper.png")
     }
 
+    @Test fun painMap() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val st = de.bauchgefuehl.app.data.Stool(ts = System.currentTimeMillis(), bristol = 6, urgency = 6, pain = 6, bloating = 5, flags = emptyList(), spots = listOf("ul", "mm"))
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.StoolEditor(st, Repo(ctx)) {} } }
+        rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Blähungen")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/16d-schmerzort.png")
+    }
+
+    @Test fun ownFactors() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val mo = Mood(ts = System.currentTimeMillis(), stress = 5, mood = 6, sleepQ = null, flags = listOf("x:Kaffee", "x:spät gegessen", "haut"))
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.MoodEditor(mo, Profile(factors = listOf("Kaffee", "Alkohol", "spät gegessen", "Wetterumschwung")), Repo(ctx)) {} } }
+        rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Neuer Faktor")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/18d-eigene-faktoren.png")
+    }
+
     @Test fun mealIcons() {
         rule.setContent { BauchTheme("light") {
             androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.padding(16.dp)) {

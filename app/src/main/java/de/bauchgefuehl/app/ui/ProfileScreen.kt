@@ -30,6 +30,7 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
     var beliefs by remember(p) { mutableStateOf(p.beliefs) }
     var start by remember(p) { mutableStateOf(p.start.toSet()) }
     var tried by remember(p) { mutableStateOf(p.tried) }
+    var factors by remember(p) { mutableStateOf(p.factors) }
     var checks by remember(p) { mutableStateOf(p.checks) }
     var startNote by remember(p) { mutableStateOf(p.startNote) }
     var smoke by remember(p) { mutableStateOf(p.smoke) }
@@ -45,7 +46,7 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
         meds.trim(), intol.trim(), plan = plan, reintro = p.reintro, mealMeds = mealMeds, questions = p.questions, favs = p.favs, beliefs = beliefs,
         start = start.toList(), tried = tried, checks = checks, startNote = startNote.trim(), smoke = smoke, vape = vape,
         smokeFrom = smokeFrom.toIntOrNull(), smokeTo = smokeTo.toIntOrNull().takeIf { smoke == "frueher" }, smokePerDay = smokePerDay.toIntOrNull(),
-        vapeFrom = vapeFrom.toIntOrNull(), vapeTo = vapeTo.toIntOrNull().takeIf { vape == "frueher" }, vapeNic = vapeNic, cycle = cycle)
+        vapeFrom = vapeFrom.toIntOrNull(), vapeTo = vapeTo.toIntOrNull().takeIf { vape == "frueher" }, vapeNic = vapeNic, cycle = cycle, factors = factors)
     fun Set<String>.tog(k: String) = if (k in this) this - k else this + k
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -115,6 +116,15 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             OutlinedTextField(intol, { intol = it }, label = { Text("Bekannte Unverträglichkeiten / Allergien") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
         TriedSection(tried) { tried = it; onSave(current()) }
+        SectionCard("Eigene Faktoren") {
+            Explain("Was willst du beobachten?", "Eigene Punkte wie Kaffee, Alkohol, spät gegessen oder Wetterumschwung. Du hakst sie im Befinden an; die Statistik zeigt, ob der Bauch in den 24 Stunden danach unruhiger ist. Antippen entfernt einen Faktor, bisherige Einträge bleiben.")
+            if (factors.isNotEmpty()) ChipsMulti(factors.associateWith { it }, factors.toSet()) { f -> factors = factors - f; onSave(current()) }
+            var nf by remember { mutableStateOf("") }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.padding(top = Space.s)) {
+                OutlinedTextField(nf, { nf = it }, label = { Text("Neuer Faktor") }, singleLine = true, modifier = Modifier.weight(1f))
+                TextButton(onClick = { val n = nf.trim().take(30); if (n.isNotEmpty() && factors.none { it.equals(n, true) }) { factors = factors + n; onSave(current()) }; nf = "" }) { Text("Hinzufügen") }
+            }
+        }
         ChecksSection(checks) { checks = it; onSave(current()) }
         MealMedSection(mealMeds) { mealMeds = it; onSave(current()) }
         BeliefSection(beliefs, analysis) { beliefs = it; onSave(current()) }

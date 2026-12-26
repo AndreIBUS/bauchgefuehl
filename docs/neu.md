@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.36.0
+- Stuhlgang: Bauchkarte „Wo tut es weh?“, ausgewertet und im Arztbericht
+- Befinden: eigene Faktoren (z. B. Kaffee, Alkohol) mit Auswertung, neu auch „Haut: Ausschlag/Juckreiz“
+
 ## 0.35.0
 - Profil: Zyklus erfassen abschaltbar, z. B. ab den Wechseljahren – Karte, Periode-Haken und Hinweise verschwinden, Einträge bleiben
 

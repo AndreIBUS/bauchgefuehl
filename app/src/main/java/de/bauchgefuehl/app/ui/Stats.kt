@@ -75,6 +75,21 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
                 a.life.forEach { BarRow(it.label, "${it.n} ${it.unit}", it.rate.r, a.badShare, a.badShare != null && (it.rate.r ?: 0.0) - a.badShare >= 0.15, pct(it.rate.r)) }
             }
         }
+        if (a.factorRows.isNotEmpty() || a.profile.factors.isNotEmpty()) item {
+            SectionCard("Eigene Faktoren") {
+                Explain("Auffällig in 24 h danach · Strich: Schnitt", "Anteil auffälliger Stuhlgänge (Bristol 1–2 oder 6–7, oder Schmerz ab 5) in den 24 Stunden nach einem Befinden-Eintrag mit diesem Faktor. Rechts der mittlere Bauchschmerz danach. Infekt- und Fiebertage zählen nicht.")
+                if (a.factorRows.isEmpty()) Muted("Noch zu wenige Daten. Jeder Faktor braucht mindestens 3 Einträge im Befinden.", Modifier.padding(top = 8.dp))
+                a.factorRows.forEach { f -> BarRow(f.name, "${f.n}×", f.rate.r, a.badShare, a.factorHot(f), pct(f.rate.r), f.pain?.let { "Schmerz Ø ${it.de()}" }) }
+                a.painAvg?.let { Muted("Sonst: ${pct(a.badShare)} auffällig, Schmerz Ø ${it.de()}.", Modifier.padding(top = 6.dp)) }
+            }
+        }
+        if (a.spotCounts.isNotEmpty()) item {
+            SectionCard("Wo es wehtut") {
+                Explain("Schmerzort bei Stuhlgängen", "Wie oft du welchen Bereich angetippt hast. Der häufigste Ort hilft der Ärztin bei der Einordnung.")
+                val max = a.spotCounts.first().second.toDouble()
+                a.spotCounts.forEach { (k, n) -> BarRow(K.SPOTS[k] ?: k, null, n / max, null, false, "$n×") }
+            }
+        }
         a.outing?.let { o ->
             item {
                 SectionCard("Unterwegs und Toilettensorge") {

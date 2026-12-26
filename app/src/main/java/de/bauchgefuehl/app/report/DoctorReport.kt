@@ -195,6 +195,10 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         a.life.filter { a.badShare != null && it.rate.r != null && it.rate.r!! - a.badShare >= 0.15 && it.n >= 3 }.take(3).takeIf { it.isNotEmpty() }?.let { l ->
             out += 0 to "**Alltag:** mehr auffällige Stuhlgänge – " + l.joinToString("; ") { "${it.label}: ${pct(it.rate.r)}" } + " (sonst ${pct(a.badShare)})."
         }
+        a.spotCounts.takeIf { it.isNotEmpty() }?.let { l -> out += 0 to "**Schmerzort:** " + l.take(3).joinToString(", ") { (k, n) -> "${K.SPOTS[k] ?: k} (${n}×)" } + "." }
+        a.factorRows.filter { a.factorHot(it) }.take(3).takeIf { it.isNotEmpty() }?.let { l ->
+            out += 0 to "**Eigene Beobachtungen:** mehr Beschwerden nach " + l.joinToString("; ") { "${it.name}: ${pct(it.rate.r)} auffällig" + (it.pain?.let { p -> ", Schmerz Ø ${p.de()}" } ?: "") } + " (sonst ${pct(a.badShare)}" + (a.painAvg?.let { ", Schmerz Ø ${it.de()}" } ?: "") + ")."
+        }
         a.outing?.takeIf { it.outDays >= 3 && it.visitsOut - it.visitsHome >= 0.5 }?.let { o -> out += 0 to "**Erwartungsangst:** an Tagen mit Terminen ${o.visitsOut.de()} statt ${o.visitsHome.de()} Toilettengänge." }
         a.mind.omens?.let { out += 1 to "**Vorboten:** $it." }
         return out

@@ -39,6 +39,17 @@ class HistoryTest {
         assertEquals("Rauchen früher: 2005–2015, 15 am Tag, ≈ 7,5 Packungsjahre, aufgehört vor 11 Jahren · E-Zigarette früher: 2016–2019, mit Nikotin, aufgehört vor 7 Jahren", History.smokeText(rb, 2026))
         val cy = Codec.parseProfile(JSONObject(Codec.profileJson(Profile(sex = "w", cycle = "wechsel")).toString()))
         assertEquals("wechsel", cy.cycle); org.junit.Assert.assertFalse(cy.cycleOn); org.junit.Assert.assertTrue(Profile(sex = "w").cycleOn)
+        val fp = Codec.parseProfile(JSONObject(Codec.profileJson(Profile(factors = listOf("Kaffee", "Alkohol"))).toString()))
+        assertEquals(listOf("Kaffee", "Alkohol"), fp.factors)
+        val st = Codec.parse(JSONObject(Codec.toJson(Stool(ts = 1L, bristol = 4, urgency = 2, pain = 5, bloating = 2, flags = emptyList(), spots = listOf("ul", "mm"))).toString())) as Stool
+        assertEquals(listOf("ul", "mm"), st.spots)
+        val H = 3_600_000L; val t0 = 1_700_000_000_000L
+        val es = (0 until 6).flatMap { d -> val t = t0 + d * 24 * H
+            listOf(Mood(ts = t, stress = 4, mood = 6, sleepQ = null, flags = if (d % 2 == 0) listOf("x:Kaffee") else emptyList()),
+                Stool(ts = t + 3 * H, bristol = if (d % 2 == 0) 7 else 4, urgency = 3, pain = if (d % 2 == 0) 6 else 1, bloating = 2, flags = emptyList(), spots = listOf("ul"))) }
+        val an = de.bauchgefuehl.app.logic.Analysis(es, emptyList(), Profile(factors = listOf("Kaffee")))
+        val fr = an.factorRows.single(); assertEquals("Kaffee", fr.name); assertEquals(3, fr.n); assertTrue(an.factorHot(fr))
+        assertEquals(listOf("ul" to 6), an.spotCounts)
         assertEquals(10.0, History.packYears(Profile(smoke = "aktuell", smokeFrom = 2016, smokePerDay = 20), 2026)!!, 0.01)
     }
 

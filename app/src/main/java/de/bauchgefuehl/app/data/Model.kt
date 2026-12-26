@@ -72,6 +72,8 @@ data class Stool(
     /** Optionale Angaben: Farbe (Schlüssel aus K.COLOR) und Menge (1 wenig, 2 normal, 3 viel). */
     val color: String? = null,
     val amount: Int? = null,
+    /** Wo der Bauch wehtut (Schlüssel aus K.SPOTS), nur bei Schmerz. */
+    val spots: List<String> = emptyList(),
 ) : Entry() {
     override val type get() = "stool"
     /** Toilettengang ohne Erfolg (nur Drang). */
@@ -161,6 +163,8 @@ data class Profile(
     val vapeFrom: Int? = null, val vapeTo: Int? = null, val vapeNic: String = "",
     /** Zyklus erfassen: "" = ja, "wechsel" = nein, Wechseljahre, "aus" = nein, anderer Grund. */
     val cycle: String = "",
+    /** Eigene Faktoren, die im Befinden angehakt werden (als Flag "x:Name"). */
+    val factors: List<String> = emptyList(),
 ) {
     /** Zyklus-Funktionen (Karte, Periode-Haken, Hinweise) anzeigen? */
     val cycleOn get() = cycle.isEmpty() && sex != "m"
@@ -200,7 +204,7 @@ object Codec {
                 (o.optJSONArray("items") ?: JSONArray()).let { a ->
                     (0 until a.length()).map { a.getJSONObject(it) }.map(::item)
                 }, o.strs("tags"), o.s("ean"), o.s("note"), o.dOrNull("fatManual"))
-            "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration") ?: o.iOrNull("calm"), o.iOrNull("bristolEnd"), o.iOrNull("odor"), o.optString("color").ifEmpty { null }, o.iOrNull("amount"))
+            "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration") ?: o.iOrNull("calm"), o.iOrNull("bristolEnd"), o.iOrNull("odor"), o.optString("color").ifEmpty { null }, o.iOrNull("amount"), o.strs("spots"))
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
                 o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"), o.dOrNull("temp"))
             "period" -> Menses(id, ts, o.lOrNull("end"), o.iOrNull("flow"), o.iOrNull("cramps"), o.s("note"), o.s("src"))
@@ -218,7 +222,7 @@ object Codec {
                 put("items", JSONArray(e.items.map(::itemJson)))
                 put("fatManual", e.fatManual ?: JSONObject.NULL); put("fat", e.fat ?: JSONObject.NULL)
             }
-            is Stool -> { put("bristol", e.bristol); put("urgency", e.urgency); put("pain", e.pain); put("bloating", e.bloating); put("flags", arr(e.flags)); put("note", e.note)
+            is Stool -> { put("bristol", e.bristol); put("urgency", e.urgency); put("pain", e.pain); put("bloating", e.bloating); put("flags", arr(e.flags)); put("note", e.note); if (e.spots.isNotEmpty()) put("spots", arr(e.spots))
                 put("duration", e.duration ?: JSONObject.NULL); e.bristolEnd?.let { put("bristolEnd", it) }; e.odor?.let { put("odor", it) }; e.color?.let { put("color", it) }; e.amount?.let { put("amount", it) } }
             is Mood -> {
                 put("stress", e.stress); put("mood", e.mood); put("sleepQ", e.sleepQ ?: JSONObject.NULL)
@@ -250,7 +254,7 @@ object Codec {
         Questions.fromJson(o.optJSONArray("questions")), Favorites.fromJson(o.optJSONArray("favs")), Beliefs.fromJson(o.optJSONArray("beliefs")),
         o.strs("start"), History.fromJson(o.optJSONArray("tried")), Checks.fromJson(o.optJSONArray("checks")),
         o.s("startNote"), o.s("smoke"), o.s("vape"),
-        o.iOrNull("smokeFrom"), o.iOrNull("smokeTo"), o.iOrNull("smokePerDay"), o.iOrNull("vapeFrom"), o.iOrNull("vapeTo"), o.s("vapeNic"), o.s("cycle"))
+        o.iOrNull("smokeFrom"), o.iOrNull("smokeTo"), o.iOrNull("smokePerDay"), o.iOrNull("vapeFrom"), o.iOrNull("vapeTo"), o.s("vapeNic"), o.s("cycle"), o.strs("factors"))
 
     fun profileJson(p: Profile): JSONObject = JSONObject().apply {
         put("id", "profile"); put("type", "profile"); put("ts", System.currentTimeMillis())
@@ -275,5 +279,6 @@ object Codec {
         p.smokeFrom?.let { put("smokeFrom", it) }; p.smokeTo?.let { put("smokeTo", it) }; p.smokePerDay?.let { put("smokePerDay", it) }
         p.vapeFrom?.let { put("vapeFrom", it) }; p.vapeTo?.let { put("vapeTo", it) }; if (p.vapeNic.isNotEmpty()) put("vapeNic", p.vapeNic)
         if (p.cycle.isNotEmpty()) put("cycle", p.cycle)
+        if (p.factors.isNotEmpty()) put("factors", JSONArray(p.factors))
     }
 }

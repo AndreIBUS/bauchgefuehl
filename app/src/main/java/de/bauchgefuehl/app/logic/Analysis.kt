@@ -19,6 +19,8 @@ data class TriggerRow(val tag: String, val meals: Int, val with: Rate, val witho
     val hot get() = with.r != null && without.r != null && with.r!! - without.r!! >= 0.15
 }
 data class LifeRow(val label: String, val n: Int, val unit: String, val rate: Rate)
+/** Eigener Faktor: auffällige Stuhlgänge und mittlerer Bauchschmerz in 24 h nach dem Eintrag. */
+data class FactorRow(val name: String, val n: Int, val rate: Rate, val pain: Double?)
 
 class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile: Profile) {
     val meals = entries.filterIsInstance<Meal>()
@@ -210,6 +212,26 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         m
     }
 
+    /** Mittlerer Bauchschmerz aller Stuhlgänge (Vergleichswert für eigene Faktoren). */
+    val painAvg: Double? = stools.takeIf { it.isNotEmpty() }?.map { it.pain }?.average()
+
+    /** Eigene Faktoren aus dem Befinden (Flag "x:Name"), ab 3 Einträgen. */
+    val factorRows: List<FactorRow> by lazy {
+        moods.flatMap { m -> m.flags.filter { it.startsWith("x:") }.map { it.removePrefix("x:") to m } }.groupBy({ it.first }, { it.second })
+            .mapNotNull { (n, ms) ->
+                val g = ms.filter { !it.sick }; if (g.size < 3) return@mapNotNull null
+                val ws = g.map { winHealthy(it.ts, 0, 24 * H) }
+                FactorRow(n, g.size, rate(ws), ws.flatten().takeIf { it.isNotEmpty() }?.map { it.pain }?.average())
+            }.sortedByDescending { (it.rate.r ?: 0.0) }
+    }
+    /** Auffällig: deutlich mehr auffällige Stuhlgänge oder mehr Schmerz als sonst. */
+    fun factorHot(f: FactorRow) = f.rate.n >= 3 && ((badShare != null && (f.rate.r ?: 0.0) - badShare >= 0.15) || (painAvg != null && (f.pain ?: 0.0) - painAvg >= 1.5))
+
+    /** Wie oft welcher Schmerzort angegeben wurde, häufigster zuerst. */
+    val spotCounts: List<Pair<String, Int>> by lazy {
+        entries.filterIsInstance<Stool>().flatMap { it.spots }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }
+    }
+
     val life: List<LifeRow> by lazy {
         val out = mutableListOf<LifeRow>()
         fun moodGroup(label: String, f: (Mood) -> Boolean) {
@@ -324,6 +346,14 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         if ("zoel" !in p.done && "zoeliakie" !in p.dx) out += 1 to "Die Leitlinie empfiehlt, eine Zöliakie per Bluttest auszuschließen (vor einer glutenfreien Ernährung)."
         if (p.sub in listOf("D", "M") && "calpro" !in p.done) out += 1 to "Bei Durchfall-betontem Reizdarm wird Calprotectin im Stuhl empfohlen, um eine Darmentzündung auszuschließen."
         cycle.avgCramps?.takeIf { it >= 7 && "endo" !in p.dx }?.let { out += 1 to "Starke Regelschmerzen (im Schnitt ${it.de()}/10). Zusammen mit Darmbeschwerden rund um die Periode kann eine Endometriose dahinterstecken. Gynäkologisch abklären lassen." }
+        val spotN = spotCounts.sumOf { it.second }
+        val orN = spotCounts.firstOrNull { it.first == "or" }?.second ?: 0
+        if (orN >= 3 && orN * 3 >= spotN && "ultra" !in p.done) out += 1 to "Schmerzen oft im rechten Oberbauch ($orN-mal): Dort liegen Gallenblase und Leber. Ärztlich ansprechen, ob ein Ultraschall sinnvoll ist – vor allem bei Schmerzen nach fettem Essen."
+        val ur = stools.filter { "ur" in it.spots && it.pain >= 7 && it.ts > System.currentTimeMillis() - 2 * 24 * H }
+        if (ur.isNotEmpty()) out += 2 to "Starker Schmerz im rechten Unterbauch in den letzten zwei Tagen: Wird er stärker, kommt Fieber oder Übelkeit dazu, sofort ärztlich abklären lassen (Blinddarm)."
+        val skin = moods.count { "haut" in it.flags }
+        if (skin >= 3 && "zoel" !in p.done && "zoeliakie" !in p.dx) out += 1 to "Hautausschlag oder Juckreiz $skin-mal notiert: Zusammen mit Darmbeschwerden kann das zu Zöliakie (juckende Bläschen) oder einer Histaminunverträglichkeit passen. Zöliakie-Test ärztlich ansprechen."
+        else if (skin >= 3) out += 0 to "Hautausschlag oder Juckreiz $skin-mal notiert: In der Hautarzt- oder Hausarztpraxis erwähnen, auch eine Histaminunverträglichkeit kann Haut und Darm betreffen."
         if (p.sex == "w" && p.cycleOn && "endo" !in p.dx && (cycle.hasData) && cycle.worseAround(cycleStats)) out += 1 to "Deine Darmbeschwerden sind rund um die Periode deutlich stärker. Das ist bei Reizdarm häufig, kann aber auch auf eine Endometriose hinweisen. Gynäkologisch ansprechen."
         else if (p.sex == "w" && p.cycleOn && "endo" !in p.dx && (cycle.hasData || moods.any { "periode" in it.flags })) out += 0 to "Hängen die Beschwerden mit dem Zyklus zusammen, kann eine gynäkologische Abklärung (z. B. Endometriose) sinnvoll sein."
         if (("reise" in p.start || "infekt" in p.start) && "erreger" !in p.done) out += 1 to "Die Beschwerden begannen nach einer Reise oder einem Infekt. Dann sollte der Stuhl auf Erreger und Parasiten (z. B. Lamblien) untersucht werden, falls noch nicht geschehen – etwa beim Hausarzt oder in einem Tropeninstitut."
