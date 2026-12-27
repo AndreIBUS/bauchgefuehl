@@ -234,7 +234,7 @@ object K {
         "ul" to "Unterbauch links", "um" to "Unterbauch Mitte", "ur" to "Unterbauch rechts")
     /** Geruch des Stuhlgangs (Abstufung). */
     val ODOR = linkedMapOf(1 to "wie üblich", 2 to "deutlich unangenehm", 3 to "sehr stark/faulig")
-    val OFLAGS = linkedMapOf("periode" to "Periode", "sport" to "Sport", "reise" to "Reise", "krank" to "Infekt", "fieber" to "Fieber")
+    val OFLAGS = linkedMapOf("periode" to "Periode", "sport" to "Sport", "reise" to "Reise", "frei" to "Freier Tag", "krank" to "Infekt", "fieber" to "Fieber")
     /** Körperliche Beschwerden beim Befinden (Kreislauf, vegetative Zeichen). */
     val BODY = linkedMapOf("kreislauf" to "Kreislauf", "schwindel" to "Schwindel", "schwitzen" to "Schwitzen", "kaltschweiss" to "Kalter Schweiß",
         "uebelkeit" to "Übelkeit", "herzrasen" to "Herzrasen", "zittern" to "Zittern", "kopfschmerz" to "Kopfschmerzen", "erschoepft" to "Erschöpft/müde",

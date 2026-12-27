@@ -67,4 +67,14 @@ class HistoryTest {
         assertTrue(r.lines.first().ok); assertTrue(r.fits)
         assertFalse(de.bauchgefuehl.app.logic.Rome.of(stools.map { it.copy(pain = 0, bristol = 4) }, 2018)!!.fits)
     }
+
+    @Test fun dayKinds() {
+        val p = de.bauchgefuehl.app.data.Profile(working = "ja", away = listOf(de.bauchgefuehl.app.data.Away(java.time.LocalDate.of(2026, 7, 1), java.time.LocalDate.of(2026, 7, 14), "verreist", "Italien")))
+        val back = de.bauchgefuehl.app.data.Codec.parseProfile(de.bauchgefuehl.app.data.Codec.profileJson(p))
+        org.junit.Assert.assertEquals(p.away, back.away); org.junit.Assert.assertEquals("ja", back.working)
+        org.junit.Assert.assertEquals("verreist", de.bauchgefuehl.app.data.DayKind.of(java.time.LocalDate.of(2026, 7, 6), p))
+        org.junit.Assert.assertEquals("arbeit", de.bauchgefuehl.app.data.DayKind.of(java.time.LocalDate.of(2026, 7, 20), p))
+        org.junit.Assert.assertEquals("frei", de.bauchgefuehl.app.data.DayKind.of(java.time.LocalDate.of(2026, 7, 19), p))
+        org.junit.Assert.assertEquals("frei", de.bauchgefuehl.app.data.DayKind.of(java.time.LocalDate.of(2026, 7, 20), p, setOf("frei")))
+    }
 }

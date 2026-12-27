@@ -173,6 +173,10 @@ data class Profile(
     val cycle: String = "",
     /** Eigene Faktoren, die im Befinden angehakt werden (als Flag "x:Name"). */
     val factors: List<String> = emptyList(),
+    /** Berufstätig: "" keine Angabe, "ja", "schicht", "nein"; Arbeitstage 1 = Montag … 7 = Sonntag. */
+    val working: String = "", val workDays: List<Int> = listOf(1, 2, 3, 4, 5),
+    /** Urlaube und freie Zeiten. */
+    val away: List<Away> = emptyList(),
 ) {
     /** Zyklus-Funktionen (Karte, Periode-Haken, Hinweise) anzeigen? */
     val cycleOn get() = cycle.isEmpty() && sex != "m"
@@ -264,7 +268,8 @@ object Codec {
         Questions.fromJson(o.optJSONArray("questions")), Favorites.fromJson(o.optJSONArray("favs")), Beliefs.fromJson(o.optJSONArray("beliefs")),
         o.strs("start"), History.fromJson(o.optJSONArray("tried")), Checks.fromJson(o.optJSONArray("checks")),
         o.s("startNote"), o.s("smoke"), o.s("vape"),
-        o.iOrNull("smokeFrom"), o.iOrNull("smokeTo"), o.iOrNull("smokePerDay"), o.iOrNull("vapeFrom"), o.iOrNull("vapeTo"), o.s("vapeNic"), o.s("cycle"), o.strs("factors"))
+        o.iOrNull("smokeFrom"), o.iOrNull("smokeTo"), o.iOrNull("smokePerDay"), o.iOrNull("vapeFrom"), o.iOrNull("vapeTo"), o.s("vapeNic"), o.s("cycle"), o.strs("factors"),
+        o.s("working"), o.optJSONArray("workDays")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: listOf(1, 2, 3, 4, 5), DayKind.fromJson(o.optJSONArray("away")))
 
     fun profileJson(p: Profile): JSONObject = JSONObject().apply {
         put("id", "profile"); put("type", "profile"); put("ts", System.currentTimeMillis())
@@ -290,5 +295,8 @@ object Codec {
         p.vapeFrom?.let { put("vapeFrom", it) }; p.vapeTo?.let { put("vapeTo", it) }; if (p.vapeNic.isNotEmpty()) put("vapeNic", p.vapeNic)
         if (p.cycle.isNotEmpty()) put("cycle", p.cycle)
         if (p.factors.isNotEmpty()) put("factors", JSONArray(p.factors))
+        if (p.working.isNotEmpty()) put("working", p.working)
+        if (p.workDays != listOf(1, 2, 3, 4, 5)) put("workDays", JSONArray(p.workDays))
+        if (p.away.isNotEmpty()) put("away", DayKind.toJson(p.away))
     }
 }

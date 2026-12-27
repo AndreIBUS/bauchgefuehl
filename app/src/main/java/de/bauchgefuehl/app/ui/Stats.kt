@@ -95,6 +95,16 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
                 a.painAvg?.let { Muted("Sonst: ${pct(a.badShare)} auffällig, Schmerz Ø ${it.de()}.", Modifier.padding(top = 6.dp)) }
             }
         }
+        if (a.dayKinds.size >= 2) item {
+            SectionCard("Arbeit, Freizeit, Urlaub") {
+                Explain("Auffällige Stuhlgänge je Tagesart · Strich: Schnitt", "Vergleicht Tage nach Art: Arbeitstage und freie Tage (laut Profil), Urlaub (im Profil eingetragen oder „Reise“ im Befinden) und Tage mit Haken „Freier Tag“. Krankheitstage zählen nicht mit. Ruhiger im Urlaub spricht für Stress und Alltag, unruhiger auf Reisen eher für Essen, Wasser oder Tagesablauf.")
+                a.dayKinds.forEach { r ->
+                    BarRow(de.bauchgefuehl.app.data.DayKind.LABEL[r.kind] ?: r.kind, "${r.days} Tage · ${r.perDay.de()} Gänge/Tag", r.rate.r, a.badShare,
+                        r.rate.r != null && a.badShare != null && r.rate.n >= 3 && r.rate.r!! - a.badShare >= 0.15, pct(r.rate.r),
+                        listOfNotNull(r.pain?.let { "Schmerz Ø ${it.de()}" }, r.stress?.let { "Stress Ø ${it.de()}" }).joinToString(" · ").ifEmpty { null })
+                }
+            }
+        }
         if (a.spotCounts.isNotEmpty()) item {
             SectionCard("Wo es wehtut") {
                 Explain("Schmerzort bei Stuhlgängen", "Wie oft du welchen Bereich angetippt hast. Der häufigste Ort hilft der Ärztin bei der Einordnung.")

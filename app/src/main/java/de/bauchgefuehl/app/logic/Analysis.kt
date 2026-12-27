@@ -232,6 +232,20 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     /** Auffällig: deutlich mehr auffällige Stuhlgänge oder mehr Schmerz als sonst. */
     fun factorHot(f: FactorRow) = f.rate.n >= 3 && ((badShare != null && (f.rate.r ?: 0.0) - badShare >= 0.15) || (painAvg != null && (f.pain ?: 0.0) - painAvg >= 1.5))
 
+    /** Vergleich nach Tagesart (Arbeit, frei, Urlaub). */
+    data class DayKindRow(val kind: String, val days: Int, val perDay: Double, val rate: Rate, val pain: Double?, val stress: Double?)
+    val dayKinds: List<DayKindRow> by lazy {
+        val flags = moods.groupBy { it.ts.localDate() }.mapValues { (_, l) -> l.flatMap { it.flags }.toSet() }
+        val byDay = entries.filterIsInstance<Stool>().groupBy { it.ts.localDate() }
+        val logged = entries.filter { it is Stool || it is Meal || it is Mood }.map { it.ts.localDate() }.toSet().filter { it !in sickDays }
+        logged.groupBy { DayKind.of(it, profile, flags[it].orEmpty()) }.mapNotNull { (k, ds) ->
+            if (ds.size < 2) return@mapNotNull null
+            val st = ds.flatMap { d -> byDay[d].orEmpty().filter { !it.empty } }
+            DayKindRow(k, ds.size, st.size.toDouble() / ds.size, Rate(st.size, st.count { it.bad }), st.takeIf { it.isNotEmpty() }?.map { it.pain }?.average(),
+                moods.filter { it.ts.localDate() in ds }.takeIf { it.isNotEmpty() }?.map { it.stress.toDouble() }?.average())
+        }.sortedBy { DayKind.LABEL.keys.indexOf(it.kind) }
+    }
+
     /** Wie oft welcher Schmerzort angegeben wurde, häufigster zuerst. */
     val spotCounts: List<Pair<String, Int>> by lazy {
         entries.filterIsInstance<Stool>().flatMap { it.spots }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }

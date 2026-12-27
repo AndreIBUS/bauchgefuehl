@@ -45,6 +45,9 @@ object Setup {
         Step("enzyme", "Medikamente zur Mahlzeit", "Nimmst du zum Essen etwas ein, z. B. Enzyme wie Pangrol? Dann rechnet die App bei jeder Mahlzeit die passende Menge aus und prüft, ob es reicht.") { p ->
             p.mealMeds.joinToString(", ") { it.name }.ifEmpty { null }
         },
+        Step("alltag", "Arbeit und Urlaub", "Arbeitstage und Urlaube. So sieht die Auswertung, ob der Bauch in der Freizeit oder im Urlaub anders reagiert als im Arbeitsalltag.") { p ->
+            listOfNotNull(de.bauchgefuehl.app.data.DayKind.WORKING[p.working]?.takeIf { p.working.isNotEmpty() }, p.away.size.takeIf { it > 0 }?.let { "$it Urlaube" }).joinToString(", ").ifEmpty { null }
+        },
         Step("behandlung", "Bisherige Behandlungen", "Was hast du schon ausprobiert, und hat es geholfen? Das erspart im Arztgespräch viel Erinnern.") { p -> History.treatText(p.tried) },
         Step("faktoren", "Eigene Faktoren", "Optional: Was willst du beobachten, z. B. Kaffee, Alkohol oder Wetterumschwung? Du hakst es dann im Befinden an.") { p -> p.factors.joinToString(", ").ifEmpty { null } },
         Step("frageboegen", "Fragebögen", "Zwei kurze Checks für Beschwerden und Stimmung. Alle 4 Wochen wiederholt zeigen sie, ob es besser wird.") { p ->

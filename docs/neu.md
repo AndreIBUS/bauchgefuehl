@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.40.0
+- Neu: Arbeitstage und Urlaube im Profil, Haken „Freier Tag“ im Befinden
+- Auswertung und Arztbericht vergleichen Arbeitstage, freie Tage und Urlaub
+
 ## 0.39.0
 - Neu: Einrichtungs-Assistent – Profil Schritt für Schritt, zeigt was schon ausgefüllt und was offen ist
 - Neu: Tour durch die App, vom Tagebuch bis zum Arztbericht (Einstellungen → Hilfe)

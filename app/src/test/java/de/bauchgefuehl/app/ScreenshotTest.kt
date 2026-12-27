@@ -376,6 +376,14 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/22b-einrichtung-schritt.png")
     }
 
+    @Test fun workAway() {
+        val p = Profile(working = "ja", away = listOf(de.bauchgefuehl.app.data.Away(java.time.LocalDate.of(2026, 7, 1), java.time.LocalDate.of(2026, 7, 14), "verreist", "Italien"),
+            de.bauchgefuehl.app.data.Away(java.time.LocalDate.of(2026, 10, 3), java.time.LocalDate.of(2026, 10, 3), "frei")))
+        rule.setContent { BauchTheme("light") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { de.bauchgefuehl.app.ui.ProfileScreen(p, step = "alltag") {} } } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/22d-arbeit-urlaub.png")
+    }
+
     @Test fun tour() {
         rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.TourScreen(1, { _, _ -> }) {} } }
         rule.waitForIdle()

@@ -43,11 +43,14 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
     var vapeTo by remember(p) { mutableStateOf(p.vapeTo?.toString() ?: "") }
     var vapeNic by remember(p) { mutableStateOf(p.vapeNic) }
     var cycle by remember(p) { mutableStateOf(p.cycle) }
+    var working by remember(p) { mutableStateOf(p.working) }
+    var workDays by remember(p) { mutableStateOf(p.workDays) }
+    var away by remember(p) { mutableStateOf(p.away) }
     fun current() = Profile(sex, born.toIntOrNull(), height.toIntOrNull(), sub, since.toIntOrNull(), dx.toList(), dxo.trim(), done.toList(), fam.toList(), sym.toList(),
         meds.trim(), intol.trim(), plan = plan, reintro = p.reintro, mealMeds = mealMeds, questions = p.questions, favs = p.favs, beliefs = beliefs,
         start = start.toList(), tried = tried, checks = checks, startNote = startNote.trim(), smoke = smoke, vape = vape,
         smokeFrom = smokeFrom.toIntOrNull(), smokeTo = smokeTo.toIntOrNull().takeIf { smoke == "frueher" }, smokePerDay = smokePerDay.toIntOrNull(),
-        vapeFrom = vapeFrom.toIntOrNull(), vapeTo = vapeTo.toIntOrNull().takeIf { vape == "frueher" }, vapeNic = vapeNic, cycle = cycle, factors = factors)
+        vapeFrom = vapeFrom.toIntOrNull(), vapeTo = vapeTo.toIntOrNull().takeIf { vape == "frueher" }, vapeNic = vapeNic, cycle = cycle, factors = factors, working = working, workDays = workDays, away = away)
     fun Set<String>.tog(k: String) = if (k in this) this - k else this + k
     // Im Einrichtungs-Assistenten: Änderungen automatisch speichern
     if (step != null) { val cur = current(); LaunchedEffect(cur) { if (cur != p) { kotlinx.coroutines.delay(700); onSave(cur) } } }
@@ -134,6 +137,28 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             if (plan.isEmpty()) Muted("Den quadratischen Code oben rechts auf dem bundeseinheitlichen Medikationsplan scannen – die Medikamente stehen dann beim Eintragen zur Auswahl.", Modifier.padding(top = 4.dp))
             OutlinedTextField(intol, { intol = it }, label = { Text("Bekannte Unverträglichkeiten / Allergien") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
+        if (show("alltag")) SectionCard("Arbeit und Urlaub") {
+            Explain("Wozu?", "Die Auswertung vergleicht Arbeitstage, freie Tage und Urlaub: Ist der Bauch im Urlaub ruhiger, spricht das für Stress und Alltag als Auslöser. Ist er auf Reisen unruhiger, eher für anderes Essen, Wasser oder Tagesablauf.")
+            Label("Berufstätig / feste Tage")
+            val W = de.bauchgefuehl.app.data.DayKind.WORKING
+            ChipsSingle(W.values.toList(), W[working] ?: "keine Angabe") { v -> working = W.entries.first { it.value == v }.key }
+            if (working == "" || working == "ja") {
+                Label("Arbeitstage")
+                val D = de.bauchgefuehl.app.data.DayKind.DOW
+                ChipsMulti(D.indices.associate { (it + 1).toString() to D[it] }, workDays.map { it.toString() }.toSet()) { k ->
+                    val d = k.toInt(); workDays = (if (d in workDays) workDays - d else workDays + d).sorted() }
+            }
+            if (working == "schicht") Muted("Bei Schicht kennt die App deine freien Tage nicht: hake im Befinden „Freier Tag“ an.", Modifier.padding(top = 4.dp))
+            Label("Urlaub und freie Zeiten")
+            away.sortedByDescending { it.from }.forEach { a ->
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(de.bauchgefuehl.app.data.DayKind.text(a), Modifier.weight(1f))
+                    TextButton(onClick = { away = away - a; onSave(current()) }) { Text("Entfernen") }
+                }
+            }
+            AwayAdd { a -> away = away + a; onSave(current()) }
+            Muted("Unterwegs auf Reise ohne Eintrag hier? Im Befinden „Reise“ anhaken zählt ebenfalls als verreist.", Modifier.padding(top = 4.dp))
+        }
         if (show("behandlung")) TriedSection(tried) { tried = it; onSave(current()) }
         if (show("faktoren")) SectionCard("Eigene Faktoren") {
             Explain("Was willst du beobachten?", "Eigene Punkte wie Kaffee, Alkohol, spät gegessen oder Wetterumschwung. Du hakst sie im Befinden an; die Statistik zeigt, ob der Bauch in den 24 Stunden danach unruhiger ist. Antippen entfernt einen Faktor, bisherige Einträge bleiben.")
@@ -177,6 +202,34 @@ internal fun TriedSection(tried: List<de.bauchgefuehl.app.data.Tried>, onChange:
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.padding(top = Space.s)) {
             OutlinedTextField(other, { other = it }, label = { Text("Weiteres") }, singleLine = true, modifier = Modifier.weight(1f))
             TextButton(onClick = { val n = other.trim(); if (n.isNotEmpty() && tried.none { it.name.equals(n, true) }) onChange(tried + de.bauchgefuehl.app.data.Tried(n)); other = "" }) { Text("Hinzufügen") }
+        }
+    }
+}
+
+/** Neuen Urlaub / freie Zeit von–bis anlegen. */
+@Composable
+internal fun AwayAdd(onAdd: (de.bauchgefuehl.app.data.Away) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    if (!open) { OutlinedButton(onClick = { open = true }, modifier = Modifier.padding(top = 6.dp)) { Text("+ Urlaub / freie Zeit") }; return }
+    var from by remember { mutableStateOf(java.time.LocalDate.now()) }
+    var to by remember { mutableStateOf(java.time.LocalDate.now().plusDays(6)) }
+    var kind by remember { mutableStateOf("verreist") }
+    var note by remember { mutableStateOf("") }
+    fun pick(d: java.time.LocalDate, set: (java.time.LocalDate) -> Unit) =
+        android.app.DatePickerDialog(ctx, { _, y, m, day -> set(java.time.LocalDate.of(y, m + 1, day)) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+    val f = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
+    Column(Modifier.padding(top = 6.dp)) {
+        val A = de.bauchgefuehl.app.data.DayKind.AWAY
+        ChipsSingle(A.values.toList(), A[kind] ?: "") { v -> kind = A.entries.first { it.value == v }.key }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+            OutlinedButton(onClick = { pick(from) { from = it; if (to.isBefore(it)) to = it } }) { Text("von " + from.format(f)) }
+            OutlinedButton(onClick = { pick(to) { to = maxOf(it, from) } }) { Text("bis " + to.format(f)) }
+        }
+        OutlinedTextField(note, { note = it }, label = { Text("Wohin / Notiz (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            Button(onClick = { onAdd(de.bauchgefuehl.app.data.Away(from, to, kind, note.trim())); open = false }) { Text("Hinzufügen") }
+            TextButton(onClick = { open = false }) { Text("Abbrechen") }
         }
     }
 }
