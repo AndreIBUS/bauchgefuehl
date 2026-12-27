@@ -50,6 +50,10 @@ sealed interface Edit {
     data class X(val e: Practice?) : Edit
     /** Toiletten-Hilfe unterwegs (Karte zum Vorzeigen, Toiletten in der Nähe). */
     data object T : Edit
+    /** Einrichtungs-Assistent (Profil Schritt für Schritt). */
+    data object W : Edit
+    /** Tour durch die App, ab Seite [page]. */
+    data class U(val page: Int = 0) : Edit
     /** Eigenes Gericht anlegen (null) oder bearbeiten. */
     data class G(val d: Dish?) : Edit
     /** Geführtes Wiedereinführen der FODMAPs. */
@@ -86,6 +90,19 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                     .forEach { (k, label, e) ->
                         QuickTile(k, label, Modifier.weight(1f)) { onEdit(e) }
                     }
+            }
+        }
+        if (day == today && profile.sex.isEmpty() && profile.born == null && profile.sub.isEmpty() && !ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE).getBoolean("welcome_hide", false)) item(key = "welcome") {
+            var hide by remember { mutableStateOf(false) }
+            if (!hide) SectionCard {
+                Text("Willkommen bei Bauchgefühl!", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Muted("Richte in ein paar Minuten dein Profil ein, dann werden Auswertung und Arztbericht viel genauer. Die Tour zeigt dir, was wo eingetragen wird.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                    Button(onClick = { onEdit(Edit.W) }) { Text("Einrichten") }
+                    OutlinedButton(onClick = { onEdit(Edit.U(0)) }) { Text("Tour") }
+                }
+                TextButton(onClick = { ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE).edit().putBoolean("welcome_hide", true).apply(); hide = true },
+                    contentPadding = PaddingValues(0.dp)) { Text("Später – findest du unter Einstellungen → Hilfe") }
             }
         }
         item {

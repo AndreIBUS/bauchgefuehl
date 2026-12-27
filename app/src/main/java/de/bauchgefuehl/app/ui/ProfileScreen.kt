@@ -12,7 +12,8 @@ import de.bauchgefuehl.app.data.Profile
 
 @Composable
 fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onDeleteDish: (String) -> Unit = {}, known: List<de.bauchgefuehl.app.data.Med> = emptyList(),
-                  analysis: de.bauchgefuehl.app.logic.Analysis? = null, onSave: (Profile) -> Unit) {
+                  analysis: de.bauchgefuehl.app.logic.Analysis? = null, step: String? = null, onSetup: (() -> Unit)? = null, onSave: (Profile) -> Unit) {
+    fun show(k: String) = step == null || step == k
     var sex by remember(p) { mutableStateOf(p.sex) }
     var born by remember(p) { mutableStateOf(p.born?.toString() ?: "") }
     var height by remember(p) { mutableStateOf(p.height?.toString() ?: "") }
@@ -48,10 +49,22 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
         smokeFrom = smokeFrom.toIntOrNull(), smokeTo = smokeTo.toIntOrNull().takeIf { smoke == "frueher" }, smokePerDay = smokePerDay.toIntOrNull(),
         vapeFrom = vapeFrom.toIntOrNull(), vapeTo = vapeTo.toIntOrNull().takeIf { vape == "frueher" }, vapeNic = vapeNic, cycle = cycle, factors = factors)
     fun Set<String>.tog(k: String) = if (k in this) this - k else this + k
+    // Im Einrichtungs-Assistenten: Änderungen automatisch speichern
+    if (step != null) { val cur = current(); LaunchedEffect(cur) { if (cur != p) { kotlinx.coroutines.delay(700); onSave(cur) } } }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Header("Dein Profil", "Fließt in Auswertung und Warnzeichen ein")
-        SectionCard {
+    Column(if (step == null) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxWidth()) {
+        if (step == null) Header("Dein Profil", "Fließt in Auswertung und Warnzeichen ein")
+        if (step == null && onSetup != null) Surface(onClick = onSetup, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Einrichtungs-Assistent", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    Muted("Schritt für Schritt, zeigt was noch offen ist", maxLines = 1)
+                }
+                Text("›", color = MaterialTheme.colorScheme.primary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            }
+        }
+        if (show("person")) SectionCard("Über dich") {
             Label("Geschlecht")
             val sexes = linkedMapOf("" to "keine Angabe", "w" to "weiblich", "m" to "männlich", "d" to "divers")
             ChipsSingle(sexes.values.toList(), sexes[sex] ?: "keine Angabe") { v -> sex = sexes.entries.first { it.value == v }.key }
@@ -65,6 +78,8 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
                 NumField("Geburtsjahr", born, { born = it }, Modifier.weight(1f), decimal = false)
                 NumField("Größe (cm)", height, { height = it }, Modifier.weight(1f), decimal = false)
             }
+        }
+        if (show("reizdarm")) SectionCard("Reizdarm") {
             Label("Reizdarm-Typ")
             ChipsSingle(K.SUBTYPES.values.toList(), K.SUBTYPES[sub] ?: "unbekannt") { v -> sub = K.SUBTYPES.entries.first { it.value == v }.key }
             val calc = remember(analysis) { analysis?.let { de.bauchgefuehl.app.logic.Subtype.recent(it.stools) } }
@@ -77,12 +92,14 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             Label("Begonnen nach"); ChipsMulti(de.bauchgefuehl.app.data.History.START, start) { start = start.tog(it) }
             OutlinedTextField(startNote, { startNote = it }, label = { Text("Näheres, z. B. Heimreise aus dem Urlaub") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
-        SectionCard("Gesundheit") {
+        if (show("gesundheit")) SectionCard("Gesundheit") {
             Label("Diagnosen und Vorerkrankungen"); ChipsMulti(K.DX, dx) { dx = dx.tog(it) }
             OutlinedTextField(dxo, { dxo = it }, label = { Text("Weitere Vorerkrankungen / Operationen") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             Label("Bereits abgeklärt"); ChipsMulti(K.DONE, done) { done = done.tog(it) }
             Label("In der Familie"); ChipsMulti(K.FAM, fam) { fam = fam.tog(it) }
             Label("Aktuell bemerkt"); ChipsMulti(K.SYM, sym) { sym = sym.tog(it) }
+        }
+        if (show("lebensstil")) SectionCard("Lebensstil") {
             val S = de.bauchgefuehl.app.data.History.SMOKE
             Label("Rauchen"); ChipsSingle(S.values.toList(), S[smoke] ?: "keine Angabe") { v -> smoke = S.entries.first { it.value == v }.key }
             if (smoke == "frueher" || smoke == "aktuell") Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
@@ -101,6 +118,8 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
                 val N = linkedMapOf("" to "keine Angabe", "ja" to "mit Nikotin", "nein" to "ohne Nikotin")
                 ChipsSingle(N.values.toList(), N[vapeNic] ?: "keine Angabe") { v -> vapeNic = N.entries.first { it.value == v }.key }
             }
+        }
+        if (show("medis")) SectionCard("Medikamente und Unverträglichkeiten") {
             OutlinedTextField(meds, { meds = it }, label = { Text("Regelmäßige Medikamente (mit Komma)") }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp))
             if (plan.isNotEmpty()) { Label("Aus dem Medikationsplan"); MedPlanList(plan) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
@@ -115,8 +134,8 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             if (plan.isEmpty()) Muted("Den quadratischen Code oben rechts auf dem bundeseinheitlichen Medikationsplan scannen – die Medikamente stehen dann beim Eintragen zur Auswahl.", Modifier.padding(top = 4.dp))
             OutlinedTextField(intol, { intol = it }, label = { Text("Bekannte Unverträglichkeiten / Allergien") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
-        TriedSection(tried) { tried = it; onSave(current()) }
-        SectionCard("Eigene Faktoren") {
+        if (show("behandlung")) TriedSection(tried) { tried = it; onSave(current()) }
+        if (show("faktoren")) SectionCard("Eigene Faktoren") {
             Explain("Was willst du beobachten?", "Eigene Punkte wie Kaffee, Alkohol, spät gegessen oder Wetterumschwung. Du hakst sie im Befinden an; die Statistik zeigt, ob der Bauch in den 24 Stunden danach unruhiger ist. Antippen entfernt einen Faktor, bisherige Einträge bleiben.")
             if (factors.isNotEmpty()) ChipsMulti(factors.associateWith { it }, factors.toSet()) { f -> factors = factors - f; onSave(current()) }
             var nf by remember { mutableStateOf("") }
@@ -125,10 +144,10 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
                 TextButton(onClick = { val n = nf.trim().take(30); if (n.isNotEmpty() && factors.none { it.equals(n, true) }) { factors = factors + n; onSave(current()) }; nf = "" }) { Text("Hinzufügen") }
             }
         }
-        ChecksSection(checks) { checks = it; onSave(current()) }
-        MealMedSection(mealMeds) { mealMeds = it; onSave(current()) }
-        BeliefSection(beliefs, analysis) { beliefs = it; onSave(current()) }
-        Button(onClick = {
+        if (show("frageboegen")) ChecksSection(checks) { checks = it; onSave(current()) }
+        if (show("enzyme")) MealMedSection(mealMeds) { mealMeds = it; onSave(current()) }
+        if (show("erfahrungen")) BeliefSection(beliefs, analysis) { beliefs = it; onSave(current()) }
+        if (step == null) Button(onClick = {
             onSave(current())
         }, modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp)) { Text("Profil speichern") }
     }

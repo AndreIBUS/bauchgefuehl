@@ -86,6 +86,8 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
     val dishes by repo.dishes.collectAsStateWithLifecycle(emptyList())
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var edit by remember { mutableStateOf<Edit?>(null) }
+    // Aus der Tour heraus geöffnete Eingabe: danach zurück zur Tour
+    var tourBack by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(openMood.value) { if (openMood.value) { edit = Edit.O(null); openMood.value = false } }
     LaunchedEffect(openToilet.value) { if (openToilet.value) { edit = Edit.T; openToilet.value = false } }
@@ -116,7 +118,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
     val e = edit
     if (e != null) {
         BackHandler { edit = null }
-        val done = { edit = null }
+        val done = { edit = tourBack?.let { Edit.U(it) }; tourBack = null }
         when (e) {
             is Edit.M -> MealEditor(e.e, entries, profile, repo, dishes, e.preset, e.ts, template = e.template, onDone = done)
             is Edit.S -> StoolEditor(e.e, repo, done)
@@ -125,6 +127,14 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
             is Edit.P -> PeriodEditor(e.e, repo, done)
             is Edit.X -> de.bauchgefuehl.app.ui.PracticeScreen(e.e, repo, done)
             Edit.T -> de.bauchgefuehl.app.ui.ToiletScreen(done)
+            Edit.W -> de.bauchgefuehl.app.ui.SetupScreen(profile, remember(entries, days, profile) { Analysis(entries, days, profile) }, entries.filterIsInstance<de.bauchgefuehl.app.data.Med>(),
+                onSave = { p -> scope.launch { repo.saveProfile(p) } }, onSettings = { edit = null; tab = 3 }, onTour = { edit = Edit.U(0) }, onDone = done)
+            is Edit.U -> de.bauchgefuehl.app.ui.TourScreen(e.page, onAction = { page, a ->
+                when (a) {
+                    "stats" -> { edit = null; tab = 1 }
+                    else -> { tourBack = page; edit = when (a) { "meal" -> Edit.M(null); "stool" -> Edit.S(null); "mood" -> Edit.O(null); "med" -> Edit.D(null); else -> Edit.X(null) } }
+                }
+            }, onDone = done)
             Edit.R -> ReintroScreen(profile, entries, onSave = { l -> scope.launch { repo.saveProfile(profile.copy(reintro = l)) } }, onClose = done)
             is Edit.G -> MealEditor(null, entries, profile, repo, dishes.filter { it.id != e.d?.id }, dishMode = true, dish = e.d, onDone = done)
         }
@@ -182,8 +192,8 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
                     ctx.getSharedPreferences("update", android.content.Context.MODE_PRIVATE).edit().putString("skipped", update?.version).apply(); update = null
                 }) { edit = it }
                 1 -> StatsScreen(analysis, prefs, { q -> scope.launch { repo.saveProfile(profile.copy(questions = q)) } }) { edit = Edit.R }
-                2 -> ProfileScreen(profile, dishes, { id -> scope.launch { repo.delete(id) } }, entries.filterIsInstance<de.bauchgefuehl.app.data.Med>(), analysis) { p -> scope.launch { repo.saveProfile(p); Toast.makeText(ctx, "Profil gespeichert", Toast.LENGTH_SHORT).show() } }
-                else -> androidx.compose.runtime.CompositionLocalProvider(de.bauchgefuehl.app.ui.LocalCollapsibleCards provides true) { SettingsScreen(repo, prefs, dishes, onEditDish = { edit = Edit.G(it) }) { analysis } }
+                2 -> ProfileScreen(profile, dishes, { id -> scope.launch { repo.delete(id) } }, entries.filterIsInstance<de.bauchgefuehl.app.data.Med>(), analysis, onSetup = { edit = Edit.W }) { p -> scope.launch { repo.saveProfile(p); Toast.makeText(ctx, "Profil gespeichert", Toast.LENGTH_SHORT).show() } }
+                else -> androidx.compose.runtime.CompositionLocalProvider(de.bauchgefuehl.app.ui.LocalCollapsibleCards provides true) { SettingsScreen(repo, prefs, dishes, onEditDish = { edit = Edit.G(it) }, onSetup = { edit = Edit.W }, onTour = { edit = Edit.U(0) }) { analysis } }
             }
         }
     }

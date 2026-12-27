@@ -361,6 +361,27 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/16d-schmerzort.png")
     }
 
+    @Test fun setupOverview() {
+        val p = Profile(sex = "w", born = 1982, height = 168, sub = "M", since = 2018, mealMeds = emptyList())
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.SetupScreen(p, null, emptyList(), {}, {}, {}) {} } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/22a-einrichtung.png")
+    }
+
+    @Test fun setupStep() {
+        val p = Profile(sex = "w", born = 1982, height = 168, sub = "M", since = 2018)
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.SetupScreen(p, null, emptyList(), {}, {}, {}) {} } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Dein Reizdarm").performClick(); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/22b-einrichtung-schritt.png")
+    }
+
+    @Test fun tour() {
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.TourScreen(1, { _, _ -> }) {} } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/22c-tour.png")
+    }
+
     @Test fun toiletScreen() {
         rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.ToiletScreen {} } }
         rule.waitForIdle()

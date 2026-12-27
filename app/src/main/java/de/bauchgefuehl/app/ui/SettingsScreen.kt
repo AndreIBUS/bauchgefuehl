@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
-fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onEditDish: (de.bauchgefuehl.app.data.Dish?) -> Unit = {}, analysis: () -> Analysis) {
+fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onEditDish: (de.bauchgefuehl.app.data.Dish?) -> Unit = {}, onSetup: () -> Unit = {}, onTour: () -> Unit = {}, analysis: () -> Analysis) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
@@ -81,6 +81,11 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                 OutlinedButton(onClick = { (ctx as? android.app.Activity)?.let { Help.print(it) } }) { Text("Drucken / als PDF") }
             }
             Muted("Beim Drucken als Drucker „Als PDF speichern“ wählen.", Modifier.padding(top = 6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                OutlinedButton(onClick = onSetup) { Text("Einrichtung") }
+                OutlinedButton(onClick = onTour) { Text("Tour durch die App") }
+            }
+            Muted("Einrichtung: dein Profil Schritt für Schritt, zeigt was schon ausgefüllt ist. Tour: was wo eingetragen wird, bis zum Arztbericht.", Modifier.padding(top = 6.dp))
         }
         if (help) HelpDialog { help = false }
 
