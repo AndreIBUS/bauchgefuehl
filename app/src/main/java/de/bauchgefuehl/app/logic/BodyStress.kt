@@ -1,6 +1,8 @@
 package de.bauchgefuehl.app.logic
 
 import de.bauchgefuehl.app.data.HealthDay
+import de.bauchgefuehl.app.data.Mood
+import java.time.ZoneId
 import java.time.LocalDate
 
 /**
@@ -16,8 +18,17 @@ object BodyStress {
 
     private fun median(l: List<Double>) = l.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
 
-    fun of(days: List<HealthDay>): Map<LocalDate, Day> {
-        val byDate = days.associateBy { LocalDate.parse(it.date) }
+    /** [moods]: von Hand eingetragener Ruhepuls füllt Tage, an denen Health Connect keinen liefert. */
+    fun of(days: List<HealthDay>, moods: List<Mood> = emptyList()): Map<LocalDate, Day> {
+        val zone = ZoneId.systemDefault()
+        val manual = moods.filter { it.hr != null }.sortedBy { it.ts }
+            .associate { java.time.Instant.ofEpochMilli(it.ts).atZone(zone).toLocalDate() to it.hr!! }
+        val byDate = days.associateBy { LocalDate.parse(it.date) }.toMutableMap()
+        for ((d, hr) in manual) {
+            val h = byDate[d]
+            if (h == null) byDate[d] = HealthDay(d.toString(), restHr = hr)
+            else if (h.restHr == null) byDate[d] = h.copy(restHr = hr)
+        }
         val out = mutableMapOf<LocalDate, Day>()
         for ((d, h) in byDate) {
             if (h.hrv == null && h.restHr == null) continue

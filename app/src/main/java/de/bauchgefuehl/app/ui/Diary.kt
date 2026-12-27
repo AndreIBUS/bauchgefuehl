@@ -81,7 +81,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
     val today = LocalDate.now()
     val list = entries.filter { it.ts.localDate() == day }.sortedBy { it.ts }
     val hd = days.firstOrNull { it.date == day.toString() }
-    val bodyStress = remember(days) { de.bauchgefuehl.app.logic.BodyStress.of(days) }
+    val bodyStress = remember(days, entries) { de.bauchgefuehl.app.logic.BodyStress.of(days, entries.filterIsInstance<Mood>()) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { val now = java.time.LocalTime.now(); Header(Greeting.hello(now.hour), Greeting.prompt(now.hour, entries.filter { it.ts.localDate() == today }), kicker = today.long()) }
         if (update != null) item { SectionCard { UpdateBox(update, onSkipUpdate) } }
@@ -122,6 +122,9 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                 IconButton(onClick = { day = day.plusDays(1) }, enabled = day < today) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Nächster Tag") }
             }
         }
+        if (hd == null) bodyStress[day]?.let { bs -> item {
+            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { Pill("Anspannung laut Uhr: ${bs.label}", hot = bs.level == 2) }
+        } }
         if (hd != null) item {
             FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 hd.steps?.let { Pill("%,d Schritte".format(DE, it)) }

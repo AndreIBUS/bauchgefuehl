@@ -98,4 +98,16 @@ class HistoryTest {
         assertEquals(1, m[base.plusDays(10)]!!.level)
         org.junit.Assert.assertNull(m[base])
     }
+
+    @Test fun bodyStressManual() {
+        val zone = java.time.ZoneId.systemDefault()
+        val base = java.time.LocalDate.of(2026, 1, 1)
+        fun mo(d: Int, hr: Int) = Mood(ts = base.plusDays(d.toLong()).atTime(8, 0).atZone(zone).toInstant().toEpochMilli(), stress = 3, mood = 6, sleepQ = null, hr = hr)
+        val moods = (0 until 10).map { mo(it, 57) } + mo(10, 66)
+        val m = de.bauchgefuehl.app.logic.BodyStress.of(emptyList(), moods)
+        assertEquals(2, m[base.plusDays(10)]!!.level)
+        // Health Connect geht vor
+        val m2 = de.bauchgefuehl.app.logic.BodyStress.of(listOf(de.bauchgefuehl.app.data.HealthDay(base.plusDays(10).toString(), restHr = 57)), moods)
+        assertEquals(1, m2[base.plusDays(10)]!!.level)
+    }
 }

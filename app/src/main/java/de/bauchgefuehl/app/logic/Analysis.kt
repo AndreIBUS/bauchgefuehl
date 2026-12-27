@@ -252,7 +252,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     }
 
     /** Anspannung laut Uhr (aus HRV und Ruhepuls) je Tag. */
-    val bodyStress by lazy { BodyStress.of(days) }
+    val bodyStress by lazy { BodyStress.of(days, moods) }
     /** Alle Blutzuckerwerte (mg/dl): Tageshöchstwerte aus Health Connect und Messungen von Hand. */
     val glucoseValues: List<Double> by lazy { days.mapNotNull { it.glucoseMax } + moods.mapNotNull { it.glucose?.toDouble() } }
     /** Blutdruck: (systolisch, diastolisch) aus Health Connect und von Hand. */

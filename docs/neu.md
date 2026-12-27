@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.42.3
+- „Anspannung laut Uhr“ nutzt auch den Ruhepuls, den du im Befinden von Hand einträgst – für Uhren, deren App ihn nicht an Health Connect gibt
+
 ## 0.42.2
 - Puls aus Health Connect robuster gelesen; Ruhepuls wird aus den Pulswerten errechnet, wenn die Uhr-App ihn nicht liefert (z. B. Mi Fitness)
 - „Was liefert meine Uhr?“ zeigt Lesefehler bzw. wann zuletzt Werte kamen
