@@ -574,7 +574,7 @@ private fun catColor(k: String) = when (k) { "meal" -> Cat.meal; "stool" -> Cat.
 
 /** Eintragen-Kachel: weiß, mit farbigem Symbolkreis; gibt beim Antippen leicht nach. */
 @Composable
-private fun HelperTile(title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun HelperTile(title: String, sub: String, modifier: Modifier, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 2.dp, modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
             Column(Modifier.weight(1f)) {

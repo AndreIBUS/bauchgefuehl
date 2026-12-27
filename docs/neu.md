@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.40.2
+- Einrichtung und Tour jetzt auch als Kacheln oben im Profil
+
 ## 0.40.1
 - Schichtarbeit: im Befinden Früh-, Spät-, Nachtschicht oder Frei wählen, die Auswertung vergleicht die Schichten
 

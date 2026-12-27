@@ -12,7 +12,7 @@ import de.bauchgefuehl.app.data.Profile
 
 @Composable
 fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onDeleteDish: (String) -> Unit = {}, known: List<de.bauchgefuehl.app.data.Med> = emptyList(),
-                  analysis: de.bauchgefuehl.app.logic.Analysis? = null, step: String? = null, onSetup: (() -> Unit)? = null, onSave: (Profile) -> Unit) {
+                  analysis: de.bauchgefuehl.app.logic.Analysis? = null, step: String? = null, onSetup: (() -> Unit)? = null, onTour: (() -> Unit)? = null, onSave: (Profile) -> Unit) {
     fun show(k: String) = step == null || step == k
     var sex by remember(p) { mutableStateOf(p.sex) }
     var born by remember(p) { mutableStateOf(p.born?.toString() ?: "") }
@@ -57,15 +57,9 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
 
     Column(if (step == null) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxWidth()) {
         if (step == null) Header("Dein Profil", "Fließt in Auswertung und Warnzeichen ein")
-        if (step == null && onSetup != null) Surface(onClick = onSetup, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Einrichtungs-Assistent", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                    Muted("Schritt für Schritt, zeigt was noch offen ist", maxLines = 1)
-                }
-                Text("›", color = MaterialTheme.colorScheme.primary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            }
+        if (step == null && onSetup != null) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HelperTile("Einrichtung", "Schritt für Schritt", Modifier.weight(1f), onSetup)
+            onTour?.let { HelperTile("Tour", "durch die App", Modifier.weight(1f), it) }
         }
         if (show("person")) SectionCard("Über dich") {
             Label("Geschlecht")
