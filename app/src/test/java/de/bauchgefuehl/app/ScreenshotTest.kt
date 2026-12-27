@@ -342,6 +342,25 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/18c-vorboten.png")
     }
 
+    @Test fun sleepDetails() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx)
+        val mo = Mood(ts = System.currentTimeMillis(), stress = 4, mood = 6, sleepQ = 6, wakes = 2, sleepScore = 78, bed = "23:15", up = "06:40")
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.MoodEditor(mo, Profile(sex = "m"), repo) {} } }
+        rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Wert Ring/Uhr (0–100)")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/23a-schlaf.png")
+    }
+
+    @Test fun medRoutine() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx)
+        val plan = listOf(de.bauchgefuehl.app.data.PlanMed("Candesartan", "8 mg", "1/2-0-0-0"), de.bauchgefuehl.app.data.PlanMed("Vitamin D3", "2000 I.E.", "1-0-0-0"))
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.MedEditor(null, emptyList(), Profile(plan = plan, meds = "Q10 200 mg"), repo) {} } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/23b-med-routine.png")
+    }
+
     @Test fun bodySymptoms() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = Repo(ctx)

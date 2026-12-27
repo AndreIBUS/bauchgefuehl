@@ -96,6 +96,12 @@ data class Mood(
     val anx: Int? = null,
     /** Körpertemperatur in °C, wenn gemessen. */
     val temp: Double? = null,
+    /** Wie oft nachts aufgewacht (5 = 5 oder öfter). */
+    val wakes: Int? = null,
+    /** Schlafwert von Ring oder Uhr (0–100), von Hand übertragen. */
+    val sleepScore: Int? = null,
+    /** Eingeschlafen und aufgewacht („HH:mm“), von Hand. */
+    val bed: String? = null, val up: String? = null,
 ) : Entry() {
     override val type get() = "mood"
     /** Infekt oder Fieber (ab 38 °C): solche Tage verfälschen die Auslöser-Suche. */
@@ -218,7 +224,7 @@ object Codec {
                 }, o.strs("tags"), o.s("ean"), o.s("note"), o.dOrNull("fatManual"))
             "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration") ?: o.iOrNull("calm"), o.iOrNull("bristolEnd"), o.iOrNull("odor"), o.optString("color").ifEmpty { null }, o.iOrNull("amount"), o.strs("spots"))
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
-                o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"), o.dOrNull("temp"))
+                o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"), o.dOrNull("temp"), o.iOrNull("wakes"), o.iOrNull("sleepScore"), o.optString("bed").ifEmpty { null }, o.optString("up").ifEmpty { null })
             "practice" -> Practice(id, ts, o.s("kind"), o.optInt("minutes"), o.iOrNull("before"), o.iOrNull("after"), o.s("note"))
             "period" -> Menses(id, ts, o.lOrNull("end"), o.iOrNull("flow"), o.iOrNull("cramps"), o.s("note"), o.s("src"))
             "med" -> Med(id, ts, o.s("name"), o.s("dose"), o.s("kind"), o.s("note"), o.s("mealId").ifEmpty { null }, o.lOrNull("units"), o.lOrNull("recUnits"), o.s("pzn"),
@@ -241,7 +247,7 @@ object Codec {
                 put("stress", e.stress); put("mood", e.mood); put("sleepQ", e.sleepQ ?: JSONObject.NULL)
                 put("sleepH", e.sleepH ?: JSONObject.NULL); put("steps", e.steps ?: JSONObject.NULL); put("hr", e.hr ?: JSONObject.NULL)
                 put("weight", e.weight ?: JSONObject.NULL); put("flags", arr(e.flags)); put("note", e.note); put("anx", e.anx ?: JSONObject.NULL)
-                e.temp?.let { put("temp", it) }
+                e.temp?.let { put("temp", it) }; e.wakes?.let { put("wakes", it) }; e.sleepScore?.let { put("sleepScore", it) }; e.bed?.let { put("bed", it) }; e.up?.let { put("up", it) }
             }
             is Menses -> {
                 put("end", e.end ?: JSONObject.NULL); put("flow", e.flow ?: JSONObject.NULL); put("cramps", e.cramps ?: JSONObject.NULL)

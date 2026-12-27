@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.41.0
+- Schlaf: nachts aufgewacht, Einschlafen/Aufwachen und Wert vom Ring oder der Uhr eintragen; aus Health Connect kommen Zeiten und Wachphasen automatisch
+- Medikamente: tägliche Routine mit einem Tipp eintragen, eigene Mittel mit „Nehme ich jeden Tag“ aufnehmen
+
 ## 0.40.2
 - Einrichtung und Tour jetzt auch als Kacheln oben im Profil
 

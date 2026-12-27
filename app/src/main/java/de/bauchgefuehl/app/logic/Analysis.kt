@@ -148,7 +148,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             }
             "tag" -> mealCheck { b.key in it.tags || (b.key == "alkohol" && de.bauchgefuehl.app.logic.Intake.day(listOf(it)).alcoholG > 0) }
             "sleep" -> {
-                val badSleep = (dayValues.filter { (it.value.first ?: 99.0) < 6 }.keys + moods.filter { (it.sleepQ ?: 10) <= 4 }.map { it.ts.localDate() }).toSet() - sickDays
+                val badSleep = (dayValues.filter { (it.value.first ?: 99.0) < 6 }.keys + moods.filter { (it.sleepQ ?: 10) <= 4 || (it.wakes ?: 0) >= 3 || (it.sleepScore ?: 100) < 60 }.map { it.ts.localDate() }).toSet() - sickDays
                 val known = (dayValues.filter { it.value.first != null }.keys + moods.filter { it.sleepQ != null }.map { it.ts.localDate() }).toSet() - sickDays
                 val good = known - badSleep
                 result(badSleep.size, "Tage", rate(badSleep.map { win(it.startMs(), 0, 24 * H) }), rate(good.map { win(it.startMs(), 0, 24 * H) }),
@@ -264,6 +264,10 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         moodGroup("Stress hoch (7–10)") { it.stress >= 7 }
         moodGroup("Stress niedrig (1–4)") { it.stress <= 4 }
         dayGroup("Schlaf unter 6 Std.") { (it.first ?: 99.0) < 6 }
+        run {
+            val g = (days.filter { (it.wakes ?: 0) >= 3 }.map { LocalDate.parse(it.date) } + moods.filter { (it.wakes ?: 0) >= 3 }.map { it.ts.localDate() }).toSet() - sickDays
+            if (g.size >= 2) out += LifeRow("Nachts 3× oder öfter wach", g.size, "Tage", rate(g.map { d -> win(d.startMs(), 0, 24 * H) }))
+        }
         dayGroup("Schlaf ab 7 Std.") { (it.first ?: 0.0) >= 7 }
         dayGroup("Ab 8.000 Schritte") { (it.second ?: 0) >= 8000 }
         dayGroup("Unter 4.000 Schritte") { (it.second ?: Long.MAX_VALUE) < 4000 }

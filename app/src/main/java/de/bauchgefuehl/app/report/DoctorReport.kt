@@ -474,7 +474,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
                     (s.color?.takeIf { it != "braun" }?.let { ", " + K.COLOR[it] } ?: "") + (if (s.amount == 3) ", viel" else if (s.amount == 1) ", wenig" else "")
             }
             val moods = es.filterIsInstance<Mood>().joinToString("\n") { mo ->
-                "Stimmung ${mo.mood}, Stress ${mo.stress}" + (mo.sleepH?.let { ", Schlaf ${it.de()} h" } ?: "") + (if (mo.sick) ", krank" else "") + (mo.temp?.let { ", ${it.de()} °C" } ?: "") +
+                "Stimmung ${mo.mood}, Stress ${mo.stress}" + (mo.sleepH?.let { ", Schlaf ${it.de()} h" } ?: "") + (mo.wakes?.let { if (it == 0) ", durchgeschlafen" else ", $it× wach" } ?: "") + (mo.sleepScore?.let { ", Schlafwert $it" } ?: "") + (if (mo.bed != null && mo.up != null) ", ${mo.bed}–${mo.up}" else "") + (if (mo.sick) ", krank" else "") + (mo.temp?.let { ", ${it.de()} °C" } ?: "") +
                     mo.flags.mapNotNull { K.BODY[it] }.takeIf { it.isNotEmpty() }?.joinToString(", ", ", ").orEmpty()
             }
             val meds = es.filterIsInstance<Med>().groupBy { it.name }.map { (n, g) ->

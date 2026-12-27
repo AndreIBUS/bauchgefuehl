@@ -124,7 +124,8 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
         if (hd != null) item {
             FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 hd.steps?.let { Pill("%,d Schritte".format(DE, it)) }
-                hd.sleepMin?.let { Pill("Schlaf ${it / 60}:${"%02d".format(it % 60)} h") }
+                hd.sleepMin?.let { Pill("Schlaf ${it / 60}:${"%02d".format(it % 60)} h" + (if (hd.sleepStart != null && hd.sleepEnd != null) " · ${hd.sleepStart}–${hd.sleepEnd}" else "")) }
+                hd.wakes?.let { Pill(if (it == 0) "durchgeschlafen" else "$it× wach") }
                 hd.restHr?.let { Pill("Ruhepuls $it") }
                 hd.hrv?.let { Pill("HRV ${it.roundToInt()} ms") }
                 hd.hrAvg?.let { Pill("Puls Ø $it") }
@@ -205,7 +206,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                 is Mood -> {
                     Text("Befinden · Stress ${e.stress}", fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Pill("Stimmung ${e.mood}"); e.sleepQ?.let { Pill("Schlaf $it/10") }; e.sleepH?.let { Pill("%.1f Std.".format(DE, it).replace(",0 ", " ")) }
+                        Pill("Stimmung ${e.mood}"); e.sleepQ?.let { Pill("Schlaf $it/10") }; e.wakes?.let { Pill(if (it == 0) "durchgeschlafen" else if (it >= 5) "5×+ wach" else "$it× wach") }; e.sleepScore?.let { Pill("Ring/Uhr $it") }; if (e.bed != null && e.up != null) Pill("${e.bed}–${e.up}"); e.sleepH?.let { Pill("%.1f Std.".format(DE, it).replace(",0 ", " ")) }
                         e.anx?.let { Pill("Toilettensorge $it/10", hot = it >= 5) }
                         e.temp?.let { Pill("%.1f °C".format(DE, it), hot = it >= 38) }
                         e.flags.forEach { Pill(K.OUTINGS[it] ?: K.OFLAGS[it] ?: de.bauchgefuehl.app.data.DayKind.SHIFTS[it] ?: K.BODY[it] ?: it.removePrefix("x:"), hot = it in K.BODY) }

@@ -29,7 +29,7 @@ class HealthPubMedTest {
             execSQL("INSERT INTO health_days (date, steps, kcalTotal) VALUES ('2026-12-01', 5000, 2100.0)")
             version = 2; close()
         }
-        val db = Room.databaseBuilder(ctx, AppDb::class.java, "mig.db").addMigrations(AppDb.M1_2, AppDb.M2_3).allowMainThreadQueries().build()
+        val db = Room.databaseBuilder(ctx, AppDb::class.java, "mig.db").addMigrations(AppDb.M1_2, AppDb.M2_3, AppDb.M3_4).allowMainThreadQueries().build()
         val d = db.dao().days().first().single()
         assertEquals(5000L, d.steps); assertNull(d.hrAvg); assertNull(d.spo2)
         db.dao().putDays(listOf(d.copy(hrAvg = 70, spo2 = 96.5, exerciseMin = 30)))

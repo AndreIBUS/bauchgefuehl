@@ -23,6 +23,8 @@ data class HealthDay(
     val tempMax: Double? = null,
     /** Training (Minuten) und Atemfrequenz (Atemzüge/Min.). */
     val exerciseMin: Int? = null, val respRate: Double? = null,
+    /** Nachtschlaf: eingeschlafen und aufgewacht („HH:mm“), Wachphasen zwischendurch (ab 5 Min.). */
+    val sleepStart: String? = null, val sleepEnd: String? = null, val wakes: Int? = null,
 )
 
 @Dao
@@ -36,7 +38,7 @@ interface AppDao {
     @Upsert suspend fun putDays(d: List<HealthDay>)
 }
 
-@Database(entities = [EntryRow::class, HealthDay::class], version = 3, exportSchema = false)
+@Database(entities = [EntryRow::class, HealthDay::class], version = 4, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): AppDao
     companion object {
@@ -53,8 +55,13 @@ abstract class AppDb : RoomDatabase() {
                     db.execSQL("ALTER TABLE health_days ADD COLUMN $c")
             }
         }
+        val M3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                for (c in listOf("sleepStart TEXT", "sleepEnd TEXT", "wakes INTEGER")) db.execSQL("ALTER TABLE health_days ADD COLUMN $c")
+            }
+        }
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
-            inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "bauchgefuehl.db").addMigrations(M1_2, M2_3).build().also { inst = it }
+            inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "bauchgefuehl.db").addMigrations(M1_2, M2_3, M3_4).build().also { inst = it }
         }
     }
 }

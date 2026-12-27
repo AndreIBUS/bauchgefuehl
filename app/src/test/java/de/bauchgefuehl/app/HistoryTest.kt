@@ -80,4 +80,10 @@ class HistoryTest {
         org.junit.Assert.assertEquals("nacht", de.bauchgefuehl.app.data.DayKind.of(java.time.LocalDate.of(2026, 7, 19), sp, setOf("s:nacht")))
         org.junit.Assert.assertEquals("alltag", de.bauchgefuehl.app.data.DayKind.of(java.time.LocalDate.of(2026, 7, 19), sp))
     }
+
+    @Test fun sleepFields() {
+        val m = de.bauchgefuehl.app.data.Mood(ts = 1L, stress = 3, mood = 6, sleepQ = 5, wakes = 3, sleepScore = 71, bed = "23:00", up = "06:30")
+        val back = Codec.parse(JSONObject(Codec.toJson(m).toString())) as de.bauchgefuehl.app.data.Mood
+        assertEquals(m, back)
+    }
 }

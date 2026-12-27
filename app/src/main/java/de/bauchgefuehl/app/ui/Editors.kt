@@ -1048,6 +1048,13 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
     var sleepOn by remember { mutableStateOf(existing?.sleepQ != null || (existing == null && LocalTime.now().hour < 11)) }
     var sleepQ by remember { mutableIntStateOf(existing?.sleepQ ?: 6) }
     var sleepH by remember { mutableStateOf(existing?.sleepH?.toString()?.replace('.', ',') ?: "") }
+    var wakes by remember { mutableStateOf(existing?.wakes) }
+    var score by remember { mutableStateOf(existing?.sleepScore?.toString() ?: "") }
+    var bed by remember { mutableStateOf(existing?.bed ?: "") }
+    var up by remember { mutableStateOf(existing?.up ?: "") }
+    fun hm(s: String) = Regex("^(\\d{1,2})[:.,]?(\\d{2})?$").find(s.trim())?.let { m -> val h = m.groupValues[1].toInt(); val mi = m.groupValues[2].ifEmpty { "0" }.toInt(); if (h in 0..23 && mi in 0..59) h * 60 + mi else null }
+    fun fmt(m: Int?) = m?.let { "%02d:%02d".format(it / 60, it % 60) }
+    val calcH = hm(bed)?.let { b -> hm(up)?.let { u -> ((u - b + 1440) % 1440) / 60.0 } }
     var steps by remember { mutableStateOf(existing?.steps?.toString() ?: "") }
     var hr by remember { mutableStateOf(existing?.hr?.toString() ?: "") }
     var weight by remember { mutableStateOf(existing?.weight?.toString()?.replace('.', ',') ?: "") }
@@ -1060,9 +1067,10 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
     var newFac by remember { mutableStateOf("") }
     EditorScaffold("Befinden", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         scope.launch {
-            repo.save(Mood(existing?.id ?: newId(), time.resolve(), stress, mood, if (sleepOn) sleepQ else null, sleepH.toDoubleDe(), steps.toLongOrNull(),
+            repo.save(Mood(existing?.id ?: newId(), time.resolve(), stress, mood, if (sleepOn) sleepQ else null, sleepH.toDoubleDe() ?: calcH?.takeIf { sleepOn && it in 1.0..16.0 }, steps.toLongOrNull(),
                 hr.toIntOrNull(), weight.toDoubleDe(), (flags + listOfNotNull("fieber".takeIf { (temp.toDoubleDe() ?: 0.0) >= 38.0 })).toList(), note.trim(), if (anxOn) anx else null,
-                temp.toDoubleDe()?.takeIf { it in 34.0..43.0 }))
+                temp.toDoubleDe()?.takeIf { it in 34.0..43.0 }, if (sleepOn) wakes else null, if (sleepOn) score.toIntOrNull()?.takeIf { it in 0..100 } else null,
+                if (sleepOn) fmt(hm(bed)) else null, if (sleepOn) fmt(hm(up)) else null))
             onDone()
         }
     }) {
@@ -1074,12 +1082,28 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
         Section("Sorge, ob und wo ich zur Toilette kann", anxOn) { anxOn = it }
         if (anxOn) LabeledSlider("Sorge", anx, 0..10, { anx = it }, "keine", "sehr groß")
         Section("Schlaf letzte Nacht bewerten", sleepOn) { sleepOn = it }
-        if (sleepOn) LabeledSlider("Schlafqualität", sleepQ, 1..10, { sleepQ = it })
+        if (sleepOn) {
+            LabeledSlider("Schlafqualität", sleepQ, 1..10, { sleepQ = it })
+            Label("Nachts aufgewacht")
+            val WK = linkedMapOf("0" to "gar nicht", "1" to "1×", "2" to "2×", "3" to "3×", "4" to "4×", "5" to "5× und öfter")
+            ChipsSingle(WK.values.toList(), WK[wakes?.toString()] ?: "") { v -> val k = WK.entries.first { it.value == v }.key.toInt(); wakes = if (wakes == k) null else k }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                OutlinedTextField(bed, { bed = it.take(5) }, label = { Text("Eingeschlafen") }, placeholder = { Text("23:00") }, singleLine = true, isError = bed.isNotBlank() && hm(bed) == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                OutlinedTextField(up, { up = it.take(5) }, label = { Text("Aufgewacht") }, placeholder = { Text("6:30") }, singleLine = true, isError = up.isNotBlank() && hm(up) == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                NumField(if (calcH != null && sleepH.isBlank()) "Schlaf (Std.) ≈ ${"%.1f".format(calcH).replace(".", ",")}" else "Schlaf (Std.)", sleepH, { sleepH = it }, Modifier.weight(1f))
+                NumField("Wert Ring/Uhr (0–100)", score, { score = it.filter { c -> c.isDigit() }.take(3) }, Modifier.weight(1f), decimal = false)
+            }
+            Muted("Den Schlafwert deines Smartrings oder deiner Uhr kannst du hier abschreiben, wenn er nicht über Health Connect kommt.", Modifier.padding(top = 4.dp))
+        }
         Label("Körperliche Beschwerden")
         ChipsMulti(K.BODY, flags) { f -> flags = if (f in flags) flags - f else flags + f }
         Label("Optional, falls nicht aus Health Connect")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumField("Schlaf (Std.)", sleepH, { sleepH = it }, Modifier.weight(1f))
+            if (!sleepOn) NumField("Schlaf (Std.)", sleepH, { sleepH = it }, Modifier.weight(1f))
             NumField("Schritte", steps, { steps = it }, Modifier.weight(1f), decimal = false)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
@@ -1167,7 +1191,9 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var pzn by remember { mutableStateOf(existing?.pzn ?: "") }
     var pznInfo by remember { mutableStateOf<String?>(null) }
+    var daily by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
+    val inRoutine = name.trim().takeIf { it.isNotEmpty() }?.let { n -> MedRoutine.defaults(profile).keys.any { it.equals(n, true) } }
     val known = remember(entries) { entries.filterIsInstance<Med>().filter { it.pzn.isNotBlank() }.sortedByDescending { it.ts } }
     fun applyPzn(p: String) {
         pzn = p
@@ -1180,9 +1206,37 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
         val p = if (pzn.isBlank()) "" else Pzn.normalize(pzn)?.takeIf(Pzn::valid)
         if (p == null) { Toast.makeText(ctx, "Die PZN ist ungültig (Prüfziffer passt nicht)", Toast.LENGTH_SHORT).show(); return@EditorScaffold }
         InputLog.add("Medikament gespeichert: ${name.trim()}", "Dosis: ${dose.trim()} · $kind" + if (p.isNotBlank()) " · PZN $p" else "")
-        scope.launch { repo.save((existing ?: Med(ts = 0, name = "", dose = "", kind = "")).copy(id = existing?.id ?: newId(), ts = time.resolve(), name = name.trim(), dose = dose.trim(), kind = kind, note = note.trim(), pzn = p)); onDone() }
+        scope.launch {
+            repo.save((existing ?: Med(ts = 0, name = "", dose = "", kind = "")).copy(id = existing?.id ?: newId(), ts = time.resolve(), name = name.trim(), dose = dose.trim(), kind = if (daily) "regelmäßig" else kind, note = note.trim(), pzn = p))
+            if (daily && inRoutine == false) repo.saveProfile(profile.copy(meds = (profile.meds.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() } + name.trim()).joinToString(", ")))
+            onDone()
+        }
     }) {
         TimeButton(time)
+        if (existing == null) {
+            val sp = remember { ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
+            val ov = remember { MedRoutine.overridesFromJson(sp.getString("med_slots", null)) }
+            val times = remember { Prefs.medTimesFrom(sp) }
+            val meds = remember(entries) { entries.filterIsInstance<Med>() }
+            val slots = (0..3).map { it to MedRoutine.doses(profile, ov, it) }.filter { it.second.isNotEmpty() }
+            if (slots.isNotEmpty()) {
+                Label("Deine tägliche Routine")
+                slots.forEach { (slot, doses) ->
+                    val open = MedRoutine.open(doses, meds, MedRoutine.window(java.time.LocalDate.now(), times, slot))
+                    if (open.isEmpty()) Muted("${MedRoutine.SLOTS[slot]}: heute alles eingetragen ✓", Modifier.padding(top = 4.dp))
+                    else Column(Modifier.padding(top = 6.dp)) {
+                        FilledTonalButton(onClick = {
+                            scope.launch {
+                                MedRoutine.toMeds(open, time.resolve(), slot).forEach { repo.save(it) }
+                                Toast.makeText(ctx, "${open.size} Medikamente eingetragen", Toast.LENGTH_SHORT).show(); onDone()
+                            }
+                        }) { Text(if (open.size == 1) "${MedRoutine.SLOTS[slot]}: ${open[0].label} eintragen" else "${MedRoutine.SLOTS[slot]}: alle ${open.size} eintragen") }
+                        if (open.size > 1) Muted(open.joinToString(", ") { it.label }, maxLines = 2)
+                    }
+                }
+                Muted("Ändern, wer wann dran ist, und Erinnerung mit Uhrzeit: Einstellungen → Erinnerung an Medikamente.", Modifier.padding(top = 6.dp))
+            }
+        }
         if (profile.plan.isNotEmpty()) {
             Label("Aus deinem Medikationsplan")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1198,6 +1252,13 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
             if (pzn.isBlank()) known.firstOrNull { it.name.equals(n, true) }?.let { pzn = it.pzn } }
         OutlinedTextField(name, { name = it }, label = { Text("z. B. Buscopan, Loperamid, Flohsamen") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(dose, { dose = it }, label = { Text("Dosis, z. B. 10 mg oder 1 Tablette") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        if (existing == null && inRoutine == false) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Nehme ich jeden Tag", fontWeight = FontWeight.SemiBold)
+                Muted("Kommt in deine Routine (morgens) und steht dann hier oben zum Eintragen mit einem Tipp bereit.")
+            }
+            Switch(daily, { daily = it })
+        }
         Label("PZN (Pharmazentralnummer)")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(pzn, { pzn = it.filter { c -> c.isDigit() }.take(8); pznInfo = null }, label = { Text("8 Ziffern, optional") }, singleLine = true,

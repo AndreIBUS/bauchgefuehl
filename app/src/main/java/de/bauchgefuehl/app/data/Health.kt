@@ -66,7 +66,8 @@ object Health {
         return out
     }
 
-    data class Night(val date: LocalDate, val minutes: Int, val sources: Set<String>, val sessions: Int)
+    data class Night(val date: LocalDate, val minutes: Int, val sources: Set<String>, val sessions: Int,
+                     val start: String? = null, val end: String? = null, val wakes: Int? = null)
 
     private val AWAKE = setOf(SleepSessionRecord.STAGE_TYPE_AWAKE, SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED, SleepSessionRecord.STAGE_TYPE_OUT_OF_BED)
 
@@ -79,7 +80,18 @@ object Health {
             val sleep = merge(l.map { it.startTime to it.endTime })
             val awake = merge(l.flatMap { s -> s.stages.filter { it.stage in AWAKE }.map { it.startTime to it.endTime } })
             val min = (total(sleep) - total(intersect(sleep, awake))).toMinutes().toInt()
-            Night(d, min, l.map { it.metadata.dataOrigin.packageName }.toSet(), l.size)
+            // Nachtschlaf: Einträge, die vor 14 Uhr enden (Nickerchen am Nachmittag zählen nicht)
+            val night = merge(l.filter { it.endTime.atZone(zone).hour < 14 }.map { it.startTime to it.endTime })
+            val hm = { i: Instant -> i.atZone(zone).toLocalTime().let { "%02d:%02d".format(it.hour, it.minute) } }
+            val nightAwake = merge(l.filter { it.endTime.atZone(zone).hour < 14 }.flatMap { s -> s.stages.filter { it.stage in AWAKE }.map { it.startTime to it.endTime } })
+            val wakes = if (night.isEmpty()) null else {
+                val from = night.first().first; val to = night.last().second
+                // Wachphasen ab 5 Minuten, nicht am Anfang oder Ende; Lücken zwischen zwei Schlafeinträgen zählen auch
+                val inner = nightAwake.filter { Duration.between(it.first, it.second).toMinutes() >= 5 && it.first > from.plusSeconds(120) && it.second < to.minusSeconds(120) }
+                val gaps = night.zipWithNext().count { (a, b) -> Duration.between(a.second, b.first).toMinutes() >= 5 }
+                (inner.size + gaps).takeIf { l.any { s -> s.stages.isNotEmpty() } || night.size > 1 }
+            }
+            Night(d, min, l.map { it.metadata.dataOrigin.packageName }.toSet(), l.size, night.firstOrNull()?.first?.let(hm), night.lastOrNull()?.second?.let(hm), wakes)
         }.sortedBy { it.date }
 
     private fun merge(iv: List<Pair<Instant, Instant>>): List<Pair<Instant, Instant>> {
@@ -303,7 +315,7 @@ object Health {
             tt.forEach { (d, v) -> upd(d) { it.copy(kcalTotal = v) } }
         }
         if (HealthPermission.getReadPermission(SleepSessionRecord::class) in ok) runCatching {
-            for (n in nights(readAll(client, SleepSessionRecord::class, from.minusSeconds(86400), to), zone)) upd(n.date) { it.copy(sleepMin = n.minutes) }
+            for (n in nights(readAll(client, SleepSessionRecord::class, from.minusSeconds(86400), to), zone)) upd(n.date) { it.copy(sleepMin = n.minutes, sleepStart = n.start, sleepEnd = n.end, wakes = n.wakes) }
         }
         if (HealthPermission.getReadPermission(RestingHeartRateRecord::class) in ok) runCatching {
             for ((d, l) in readAll(client, RestingHeartRateRecord::class, from, to).groupBy { it.time.atZone(zone).toLocalDate() })
