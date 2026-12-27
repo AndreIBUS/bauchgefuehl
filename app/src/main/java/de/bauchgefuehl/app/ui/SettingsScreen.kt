@@ -364,7 +364,8 @@ private fun SourceCheck() {
         l.forEach { s ->
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                 Text(s.label, Modifier.width(150.dp), fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp))
-                Text(when { !s.allowed -> "nicht freigegeben"; s.count == 0 -> "keine Werte"; else -> "${s.count} · ${s.apps.joinToString(", ")}" },
+                Text(when { !s.allowed -> "nicht freigegeben"; s.count == 0 && s.error?.startsWith("letzter Wert") == true -> "in 7 Tagen keine Werte, ${s.error}"; s.count == 0 && s.error != null -> "Lesefehler – ${s.error}"; s.count == 0 -> "keine Werte"
+                    else -> "${s.count} · ${s.apps.joinToString(", ")}" + (s.error?.let { " ($it)" } ?: "") },
                     fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp),
                     color = if (s.allowed && s.count > 0) MaterialTheme.colorScheme.onSurface else LocalExtra.current.muted)
             }

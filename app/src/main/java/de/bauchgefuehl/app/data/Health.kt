@@ -52,7 +52,7 @@ object Health {
         "Blutzucker" to BloodGlucoseRecord::class, "Blutdruck" to BloodPressureRecord::class,
     )
 
-    data class Source(val label: String, val allowed: Boolean, val count: Int, val apps: Set<String>)
+    data class Source(val label: String, val allowed: Boolean, val count: Int, val apps: Set<String>, val error: String? = null)
 
     /** Welche Datenarten der letzten 7 Tage ankommen und aus welchen Apps. */
     suspend fun sources(c: Context): List<Source> {
@@ -60,9 +60,41 @@ object Health {
         val from = LocalDate.now().minusDays(7).atStartOfDay(zone).toInstant(); val to = Instant.now()
         return CHECK.map { (label, type) ->
             if (HealthPermission.getReadPermission(type) !in ok) return@map Source(label, false, 0, emptySet())
-            val l = runCatching { readAll(client, type, from, to) }.getOrDefault(emptyList())
+            // Puls & Co. haben viele Messpunkte je Eintrag: in kleinen Seiten lesen, sonst ist die Antwort zu groß
+            val r = runCatching { readAll(client, type, from, to, pageSize = if (type == HeartRateRecord::class) 50 else 1000) }
+            r.exceptionOrNull()?.let { e ->
+                // Zweiter Versuch nur für den letzten Tag
+                val l2 = runCatching { readAll(client, type, Instant.now().minus(Duration.ofDays(1)), to, pageSize = 20) }
+                return@map l2.getOrNull()?.let { l -> Source(label, true, l.size, l.map { appName(c, it.metadata.dataOrigin.packageName) }.toSet(), "nur letzter Tag lesbar") }
+                    ?: Source(label, true, 0, emptySet(), "${e.javaClass.simpleName}: ${e.message?.take(120)}")
+            }
+            val l = r.getOrThrow()
+            if (l.isEmpty()) {
+                // Nichts in 7 Tagen: wann kam zuletzt etwas? (z. B. hat die Uhr-App aufgehört zu übertragen)
+                val last = runCatching {
+                    var hit: String? = null; var k = 1
+                    while (hit == null && k <= 12) {
+                        val b = from.minus(Duration.ofDays(7L * (k - 1))); val a = b.minus(Duration.ofDays(7))
+                        val rs = readAll(client, type, a, b, pageSize = 20)
+                        rs.maxByOrNull { recTime(it) }?.let { rec -> hit = recTime(rec).atZone(zone).toLocalDate().let { d -> "%02d.%02d.".format(d.dayOfMonth, d.monthValue) } + " von " + appName(c, rec.metadata.dataOrigin.packageName) }
+                        k++
+                    }
+                    hit
+                }.getOrNull()
+                return@map Source(label, true, 0, emptySet(), last?.let { "letzter Wert am $it" })
+            }
             Source(label, true, l.size, l.map { appName(c, it.metadata.dataOrigin.packageName) }.toSet())
         }
+    }
+
+    private fun recTime(r: Record): Instant = when (r) {
+        is HeartRateRecord -> r.endTime
+        is RestingHeartRateRecord -> r.time
+        is HeartRateVariabilityRmssdRecord -> r.time
+        is OxygenSaturationRecord -> r.time
+        is StepsRecord -> r.endTime
+        is SleepSessionRecord -> r.endTime
+        else -> r.metadata.lastModifiedTime
     }
 
     fun available(c: Context) = HealthConnectClient.getSdkStatus(c) == HealthConnectClient.SDK_AVAILABLE
@@ -71,10 +103,10 @@ object Health {
     suspend fun granted(c: Context): Set<String> =
         if (!available(c)) emptySet() else runCatching { HealthConnectClient.getOrCreate(c).permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
 
-    private suspend fun <T : Record> readAll(client: HealthConnectClient, type: KClass<T>, from: Instant, to: Instant): List<T> {
+    private suspend fun <T : Record> readAll(client: HealthConnectClient, type: KClass<T>, from: Instant, to: Instant, pageSize: Int = 1000): List<T> {
         val out = mutableListOf<T>(); var token: String? = null
         do {
-            val r = client.readRecords(ReadRecordsRequest(type, TimeRangeFilter.between(from, to), pageToken = token))
+            val r = client.readRecords(ReadRecordsRequest(type, TimeRangeFilter.between(from, to), pageSize = pageSize, pageToken = token))
             out += r.records; token = r.pageToken
         } while (!token.isNullOrEmpty())
         return out
@@ -359,6 +391,22 @@ object Health {
             val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(HeartRateRecord.BPM_AVG, HeartRateRecord.BPM_MAX),
                 TimeRangeFilter.between(start.atStartOfDay(), java.time.LocalDateTime.now()), java.time.Period.ofDays(1)))
             for (b in res) b.result[HeartRateRecord.BPM_AVG]?.let { avg -> upd(b.startTime.toLocalDate()) { it.copy(hrAvg = avg.toInt(), hrMax = b.result[HeartRateRecord.BPM_MAX]?.toInt()) } }
+        }
+        // Ruhepuls selbst schätzen, wenn die Uhr-App ihn nicht als eigene Datenart schreibt (z. B. Mi Fitness):
+        // 10.-Perzentil aller Pulswerte des Tages (meist im Schlaf), ab 30 Messwerten. Nur die letzten 30 Tage.
+        if (HealthPermission.getReadPermission(HeartRateRecord::class) in ok) runCatching {
+            val since = maxOf(start, today.minusDays(30))
+            var d = since
+            while (!d.isAfter(today)) {
+                val a = d.atStartOfDay(zone).toInstant(); val b = d.plusDays(1).atStartOfDay(zone).toInstant()
+                val samples = runCatching { readAll(client, HeartRateRecord::class, a, b, pageSize = 50) }.getOrDefault(emptyList())
+                    .flatMap { r -> r.samples.filter { it.time >= a && it.time < b }.map { it.beatsPerMinute } }.filter { it in 30..220 }.sorted()
+                if (samples.size >= 30) {
+                    val est = samples[samples.size / 10].toInt(); val avg = samples.average().toInt(); val max = samples.last().toInt()
+                    upd(d) { it.copy(restHr = it.restHr ?: est, hrAvg = it.hrAvg ?: avg, hrMax = it.hrMax ?: max) }
+                }
+                d = d.plusDays(1)
+            }
         }
         if (HealthPermission.getReadPermission(ExerciseSessionRecord::class) in ok) runCatching {
             val res = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(setOf(ExerciseSessionRecord.EXERCISE_DURATION_TOTAL),
