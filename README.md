@@ -2,7 +2,7 @@
 
 [![Bauchgefühl – QR-Code zum Herunterladen](docs/teilen.png)](https://github.com/AndreIBUS/bauchgefuehl/releases/latest)
 
-**Download:** [neueste Version (APK)](https://github.com/AndreIBUS/bauchgefuehl/releases/latest) · Bild zum Teilen: [docs/teilen.png](docs/teilen.png)
+**Download:** [neueste Version (APK)](https://github.com/AndreIBUS/bauchgefuehl/releases/latest) · Bild zum Teilen: [docs/teilen.png](docs/teilen.png) · Video (56 s, Hochformat): [docs/Bauchgefuehl-Promo.mp4](docs/Bauchgefuehl-Promo.mp4)
 
 Kostenloses Verdauungstagebuch für Android, gedacht für Menschen mit Reizdarm und ähnlichen Beschwerden.
 
