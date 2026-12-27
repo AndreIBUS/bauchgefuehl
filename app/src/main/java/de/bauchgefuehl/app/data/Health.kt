@@ -174,9 +174,21 @@ object Health {
         return sb.toString()
     }
 
-    fun appName(c: Context, pkg: String): String = runCatching {
-        c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString()
-    }.getOrDefault(pkg)
+    /** Bekannte Apps, deren Namen Android ohne Sichtbarkeits-Freigabe nicht verrät. */
+    private val KNOWN = mapOf(
+        "com.xiaomi.wearable" to "Mi Fitness", "com.mi.health" to "Mi Health", "com.huami.watch.hmwatchmanager" to "Zepp",
+        "com.xiaomi.hm.health" to "Zepp Life", "com.google.android.apps.fitness" to "Google Fit", "com.google.android.apps.healthdata" to "Health Connect",
+        "com.samsung.android.app.shealth" to "Samsung Health", "com.fitbit.FitbitMobile" to "Fitbit", "com.garmin.android.apps.connectmobile" to "Garmin Connect",
+        "com.withings.wiscale2" to "Withings", "com.ouraring.oura" to "Oura", "com.huawei.health" to "Huawei Health", "com.google.android.wearable.app" to "Wear OS",
+        "com.urbandroid.sleep" to "Sleep as Android", "com.ultrahuman.android" to "Ultrahuman", "com.amazfit" to "Amazfit",
+    )
+
+    fun appName(c: Context, pkg: String): String {
+        KNOWN[pkg]?.let { return it }
+        // Schritte, die das Handy selbst zählt (Android 14+), heißen „com.android.healthconnect.phone.…“
+        if (pkg.startsWith("com.android.healthconnect.phone")) return "Handy (Schrittzähler)"
+        return runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+    }
 
     /**
      * Perioden aus Zyklus-Apps (Health Connect): Periodeneinträge und Tage mit Blutung, zu Perioden zusammengefasst.

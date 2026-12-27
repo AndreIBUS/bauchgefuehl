@@ -369,7 +369,7 @@ private fun SourceCheck() {
                     color = if (s.allowed && s.count > 0) MaterialTheme.colorScheme.onSurface else LocalExtra.current.muted)
             }
         }
-        Muted("Einen Stresswert gibt es in Health Connect nicht – Uhren berechnen ihn aus Puls und HRV. Fehlt eine Datenart, muss die Uhr-App (z. B. Mi Fitness, Samsung Health) sie in ihren Einstellungen für Health Connect freigeben.", Modifier.padding(top = 6.dp))
+        Muted("Einen Stresswert gibt es in Health Connect nicht – die App schätzt die „Anspannung laut Uhr“ selbst aus Ruhepuls und HRV, wenn sie ankommen. Fehlt eine Datenart, muss die Uhr-App sie freigeben: in der Health-Connect-App unter App-Berechtigungen → z. B. Mi Fitness → „Schreiben“ alles einschalten, oder in der Uhr-App unter Health Connect.", Modifier.padding(top = 6.dp))
     }
 }
 

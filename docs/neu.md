@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.42.1
+- „Was liefert meine Uhr?“ zeigt App-Namen (Mi Fitness, Google Fit, Handy) statt Paketnamen
+
 ## 0.42.0
 - Blutdruck, Blutzucker und Achtsamkeit aus Health Connect (unter „Freigaben“ einmal erlauben) oder von Hand im Befinden
 - Neu: „Anspannung laut Uhr“ – Stress geschätzt aus HRV und Ruhepuls, mit Auswertung
