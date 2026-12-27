@@ -352,6 +352,16 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/23a-schlaf.png")
     }
 
+    @Test fun bpGlucose() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx)
+        val mo = Mood(ts = System.currentTimeMillis(), stress = 4, mood = 6, sleepQ = null, bpSys = 128, bpDia = 82, glucose = 104, weight = 81.5)
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.MoodEditor(mo, Profile(sex = "m"), repo) {} } }
+        rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Blutzucker (mg/dl)")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/23c-blutdruck.png")
+    }
+
     @Test fun medRoutine() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = Repo(ctx)

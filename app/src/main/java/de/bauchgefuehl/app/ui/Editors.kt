@@ -1051,6 +1051,11 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
     var wakes by remember { mutableStateOf(existing?.wakes) }
     var score by remember { mutableStateOf(existing?.sleepScore?.toString() ?: "") }
     var bed by remember { mutableStateOf(existing?.bed ?: "") }
+    var bp by remember { mutableStateOf(existing?.bpSys?.let { "$it/${existing.bpDia ?: ""}" } ?: "") }
+    var glu by remember { mutableStateOf(existing?.glucose?.toString() ?: "") }
+    val bpParsed = Regex("^(\\d{2,3})\\s*[/ -]\\s*(\\d{2,3})$").find(bp.trim())?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() }?.takeIf { it.first in 60..260 && it.second in 30..160 }
+    // Blutzucker: Werte unter 35 sind mmol/l und werden umgerechnet
+    val gluParsed = glu.replace(',', '.').toDoubleOrNull()?.let { if (it < 35) it * 18.016 else it }?.roundToInt()?.takeIf { it in 20..600 }
     var up by remember { mutableStateOf(existing?.up ?: "") }
     fun hm(s: String) = Regex("^(\\d{1,2})[:.,]?(\\d{2})?$").find(s.trim())?.let { m -> val h = m.groupValues[1].toInt(); val mi = m.groupValues[2].ifEmpty { "0" }.toInt(); if (h in 0..23 && mi in 0..59) h * 60 + mi else null }
     fun fmt(m: Int?) = m?.let { "%02d:%02d".format(it / 60, it % 60) }
@@ -1070,7 +1075,7 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
             repo.save(Mood(existing?.id ?: newId(), time.resolve(), stress, mood, if (sleepOn) sleepQ else null, sleepH.toDoubleDe() ?: calcH?.takeIf { sleepOn && it in 1.0..16.0 }, steps.toLongOrNull(),
                 hr.toIntOrNull(), weight.toDoubleDe(), (flags + listOfNotNull("fieber".takeIf { (temp.toDoubleDe() ?: 0.0) >= 38.0 })).toList(), note.trim(), if (anxOn) anx else null,
                 temp.toDoubleDe()?.takeIf { it in 34.0..43.0 }, if (sleepOn) wakes else null, if (sleepOn) score.toIntOrNull()?.takeIf { it in 0..100 } else null,
-                if (sleepOn) fmt(hm(bed)) else null, if (sleepOn) fmt(hm(up)) else null))
+                if (sleepOn) fmt(hm(bed)) else null, if (sleepOn) fmt(hm(up)) else null, bpParsed?.first, bpParsed?.second, gluParsed))
             onDone()
         }
     }) {
@@ -1109,6 +1114,12 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             NumField("Ruhepuls", hr, { hr = it }, Modifier.weight(1f), decimal = false)
             NumField("Gewicht (kg)", weight, { weight = it }, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            OutlinedTextField(bp, { bp = it.take(7) }, label = { Text("Blutdruck") }, placeholder = { Text("130/85") }, singleLine = true,
+                isError = bp.isNotBlank() && bpParsed == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.weight(1f))
+            OutlinedTextField(glu, { glu = it.take(5) }, label = { Text("Blutzucker (mg/dl)") }, singleLine = true,
+                isError = glu.isNotBlank() && gluParsed == null, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
         }
         Label("Eigene Faktoren")
         if (facs.isNotEmpty()) ChipsMulti(facs.associate { "x:$it" to it }, flags) { f -> flags = if (f in flags) flags - f else flags + f }

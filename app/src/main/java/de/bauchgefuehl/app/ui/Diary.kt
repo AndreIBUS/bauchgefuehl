@@ -81,6 +81,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
     val today = LocalDate.now()
     val list = entries.filter { it.ts.localDate() == day }.sortedBy { it.ts }
     val hd = days.firstOrNull { it.date == day.toString() }
+    val bodyStress = remember(days) { de.bauchgefuehl.app.logic.BodyStress.of(days) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { val now = java.time.LocalTime.now(); Header(Greeting.hello(now.hour), Greeting.prompt(now.hour, entries.filter { it.ts.localDate() == today }), kicker = today.long()) }
         if (update != null) item { SectionCard { UpdateBox(update, onSkipUpdate) } }
@@ -126,6 +127,10 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                 hd.steps?.let { Pill("%,d Schritte".format(DE, it)) }
                 hd.sleepMin?.let { Pill("Schlaf ${it / 60}:${"%02d".format(it % 60)} h" + (if (hd.sleepStart != null && hd.sleepEnd != null) " · ${hd.sleepStart}–${hd.sleepEnd}" else "")) }
                 hd.wakes?.let { Pill(if (it == 0) "durchgeschlafen" else "$it× wach") }
+                bodyStress[day]?.let { Pill("Anspannung laut Uhr: ${it.label}", hot = it.level == 2) }
+                hd.bpSys?.let { Pill("Blutdruck $it/${hd.bpDia ?: "–"}", hot = it >= 160 || it < 90) }
+                hd.glucose?.let { Pill("Zucker Ø ${it.roundToInt()}" + (hd.glucoseMax?.takeIf { m -> m > it + 5 }?.let { m -> ", max ${m.roundToInt()}" } ?: ""), hot = (hd.glucoseMax ?: it) >= 200) }
+                hd.mindMin?.let { Pill("Achtsamkeit $it Min.") }
                 hd.restHr?.let { Pill("Ruhepuls $it") }
                 hd.hrv?.let { Pill("HRV ${it.roundToInt()} ms") }
                 hd.hrAvg?.let { Pill("Puls Ø $it") }
@@ -206,7 +211,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                 is Mood -> {
                     Text("Befinden · Stress ${e.stress}", fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Pill("Stimmung ${e.mood}"); e.sleepQ?.let { Pill("Schlaf $it/10") }; e.wakes?.let { Pill(if (it == 0) "durchgeschlafen" else if (it >= 5) "5×+ wach" else "$it× wach") }; e.sleepScore?.let { Pill("Ring/Uhr $it") }; if (e.bed != null && e.up != null) Pill("${e.bed}–${e.up}"); e.sleepH?.let { Pill("%.1f Std.".format(DE, it).replace(",0 ", " ")) }
+                        Pill("Stimmung ${e.mood}"); e.sleepQ?.let { Pill("Schlaf $it/10") }; e.wakes?.let { Pill(if (it == 0) "durchgeschlafen" else if (it >= 5) "5×+ wach" else "$it× wach") }; e.sleepScore?.let { Pill("Ring/Uhr $it") }; e.bpSys?.let { Pill("Blutdruck $it/${e.bpDia}", hot = it >= 160 || it < 90) }; e.glucose?.let { Pill("Zucker $it", hot = it >= 200) }; if (e.bed != null && e.up != null) Pill("${e.bed}–${e.up}"); e.sleepH?.let { Pill("%.1f Std.".format(DE, it).replace(",0 ", " ")) }
                         e.anx?.let { Pill("Toilettensorge $it/10", hot = it >= 5) }
                         e.temp?.let { Pill("%.1f °C".format(DE, it), hot = it >= 38) }
                         e.flags.forEach { Pill(K.OUTINGS[it] ?: K.OFLAGS[it] ?: de.bauchgefuehl.app.data.DayKind.SHIFTS[it] ?: K.BODY[it] ?: it.removePrefix("x:"), hot = it in K.BODY) }

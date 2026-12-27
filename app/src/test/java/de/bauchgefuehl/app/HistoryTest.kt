@@ -82,8 +82,20 @@ class HistoryTest {
     }
 
     @Test fun sleepFields() {
-        val m = de.bauchgefuehl.app.data.Mood(ts = 1L, stress = 3, mood = 6, sleepQ = 5, wakes = 3, sleepScore = 71, bed = "23:00", up = "06:30")
+        val m = de.bauchgefuehl.app.data.Mood(ts = 1L, stress = 3, mood = 6, sleepQ = 5, wakes = 3, sleepScore = 71, bed = "23:00", up = "06:30", bpSys = 135, bpDia = 85, glucose = 110)
         val back = Codec.parse(JSONObject(Codec.toJson(m).toString())) as de.bauchgefuehl.app.data.Mood
         assertEquals(m, back)
+    }
+
+    @Test fun bodyStress() {
+        val base = java.time.LocalDate.of(2026, 1, 1)
+        val days = (0 until 20).map { de.bauchgefuehl.app.data.HealthDay(base.plusDays(it.toLong()).toString(), hrv = 50.0, restHr = 60) } +
+            de.bauchgefuehl.app.data.HealthDay(base.plusDays(20).toString(), hrv = 35.0, restHr = 66) +
+            de.bauchgefuehl.app.data.HealthDay(base.plusDays(21).toString(), hrv = 60.0, restHr = 57)
+        val m = de.bauchgefuehl.app.logic.BodyStress.of(days)
+        assertEquals(2, m[base.plusDays(20)]!!.level)
+        assertEquals(0, m[base.plusDays(21)]!!.level)
+        assertEquals(1, m[base.plusDays(10)]!!.level)
+        org.junit.Assert.assertNull(m[base])
     }
 }

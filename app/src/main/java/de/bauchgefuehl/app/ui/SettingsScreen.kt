@@ -94,15 +94,15 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                 Health.needsUpdate(ctx) -> { Muted("Health Connect muss aktualisiert werden."); OpenStore(ctx) }
                 !Health.available(ctx) -> { Muted("Health Connect ist auf diesem Gerät nicht installiert."); OpenStore(ctx) }
                 granted.isEmpty() -> {
-                    Explain("Schritte, Schlaf, Puls und mehr", "Schritte, Schlaf, Puls, Ruhepuls, HRV, Sauerstoff, Atemfrequenz, Temperatur, Training, Gewicht, Kalorien und Perioden automatisch übernehmen (Mi Fitness, Samsung Health, Fitbit, Google Fit, Zyklus-Apps u. a.). Nur lesend.")
-                    Button(onClick = { hcLauncher.launch(Health.PERMISSIONS) }, modifier = Modifier.padding(top = 10.dp)) { Text("Verbinden") }
+                    Explain("Schritte, Schlaf, Puls und mehr", "Schritte, Schlaf, Puls, Ruhepuls, HRV, Sauerstoff, Atemfrequenz, Temperatur, Training, Gewicht, Kalorien, Blutdruck, Blutzucker, Achtsamkeit und Perioden automatisch übernehmen (Mi Fitness, Samsung Health, Fitbit, Google Fit, Zyklus-Apps u. a.). Nur lesend.")
+                    Button(onClick = { hcLauncher.launch(Health.permissions(ctx)) }, modifier = Modifier.padding(top = 10.dp)) { Text("Verbinden") }
                 }
                 else -> {
-                    Muted("Verbunden: ${granted.size} von ${Health.PERMISSIONS.size} Datenarten freigegeben." +
+                    Muted("Verbunden: ${granted.size} von ${Health.permissions(ctx).size} Datenarten freigegeben." +
                         if (prefs.lastHealthSync > 0) " Zuletzt abgeglichen ${prefs.lastHealthSync.dmy()} ${prefs.lastHealthSync.hm()}." else "")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
                         Button(onClick = { sync() }, enabled = !syncing) { Text(if (syncing) "Lädt …" else "Jetzt abgleichen") }
-                        OutlinedButton(onClick = { hcLauncher.launch(Health.PERMISSIONS) }) { Text("Freigaben") }
+                        OutlinedButton(onClick = { hcLauncher.launch(Health.permissions(ctx)) }) { Text("Freigaben") }
                     }
                     SourceCheck()
                     SleepCheck(granted)

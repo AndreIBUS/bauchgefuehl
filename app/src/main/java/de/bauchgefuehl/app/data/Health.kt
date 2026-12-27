@@ -26,7 +26,20 @@ object Health {
         HealthPermission.getReadPermission(BodyTemperatureRecord::class),
         HealthPermission.getReadPermission(ExerciseSessionRecord::class),
         HealthPermission.getReadPermission(RespiratoryRateRecord::class),
+        HealthPermission.getReadPermission(BloodGlucoseRecord::class),
+        HealthPermission.getReadPermission(BloodPressureRecord::class),
     )
+
+    /** Achtsamkeit gibt es erst in neueren Health-Connect-Versionen. */
+    @androidx.annotation.OptIn(androidx.health.connect.client.feature.ExperimentalMindfulnessSessionApi::class)
+    @OptIn(androidx.health.connect.client.feature.ExperimentalMindfulnessSessionApi::class)
+    private fun mindPermission(c: Context): String? = runCatching {
+        val st = HealthConnectClient.getOrCreate(c).features.getFeatureStatus(androidx.health.connect.client.HealthConnectFeatures.FEATURE_MINDFULNESS_SESSION)
+        if (st == androidx.health.connect.client.HealthConnectFeatures.FEATURE_STATUS_AVAILABLE) HealthPermission.getReadPermission(MindfulnessSessionRecord::class) else null
+    }.getOrNull()
+
+    /** Alle Freigaben, die die App auf diesem Gerät erfragt. */
+    fun permissions(c: Context): Set<String> = if (!available(c)) PERMISSIONS else PERMISSIONS + listOfNotNull(mindPermission(c))
 
     /** Datenarten zum Prüfen, was die eigenen Apps (Uhr, Waage, Zyklus-App) wirklich nach Health Connect schreiben. */
     private val CHECK: List<Pair<String, KClass<out Record>>> = listOf(
@@ -36,6 +49,7 @@ object Health {
         "Körpertemperatur" to BodyTemperatureRecord::class, "Training" to ExerciseSessionRecord::class,
         "Gewicht" to WeightRecord::class, "Kalorien gesamt" to TotalCaloriesBurnedRecord::class,
         "Aktive Kalorien" to ActiveCaloriesBurnedRecord::class, "Periode" to MenstruationPeriodRecord::class, "Blutung (Zyklus)" to MenstruationFlowRecord::class,
+        "Blutzucker" to BloodGlucoseRecord::class, "Blutdruck" to BloodPressureRecord::class,
     )
 
     data class Source(val label: String, val allowed: Boolean, val count: Int, val apps: Set<String>)
@@ -351,6 +365,29 @@ object Health {
             for ((d, l) in readAll(client, RespiratoryRateRecord::class, from, to).groupBy { it.time.atZone(zone).toLocalDate() })
                 upd(d) { it.copy(respRate = l.map { r -> r.rate }.average()) }
         }
+        if (HealthPermission.getReadPermission(BloodGlucoseRecord::class) in ok) runCatching {
+            for ((d, l) in readAll(client, BloodGlucoseRecord::class, from, to).groupBy { it.time.atZone(zone).toLocalDate() })
+                upd(d) { it.copy(glucose = l.map { r -> r.level.inMilligramsPerDeciliter }.average(), glucoseMax = l.maxOf { r -> r.level.inMilligramsPerDeciliter }) }
+        }
+        if (HealthPermission.getReadPermission(BloodPressureRecord::class) in ok) runCatching {
+            for ((d, l) in readAll(client, BloodPressureRecord::class, from, to).groupBy { it.time.atZone(zone).toLocalDate() })
+                upd(d) { it.copy(bpSys = l.map { r -> r.systolic.inMillimetersOfMercury }.average().toInt(), bpDia = l.map { r -> r.diastolic.inMillimetersOfMercury }.average().toInt()) }
+        }
+        mindfulness(c, client, ok, from, to, zone).forEach { (d, m) -> upd(d) { it.copy(mindMin = m) } }
         return map.values.toList()
+    }
+
+    @androidx.annotation.OptIn(androidx.health.connect.client.feature.ExperimentalMindfulnessSessionApi::class)
+    @OptIn(androidx.health.connect.client.feature.ExperimentalMindfulnessSessionApi::class)
+    private suspend fun mindfulness(c: Context, client: HealthConnectClient, ok: Set<String>, from: Instant, to: Instant, zone: ZoneId): Map<LocalDate, Int> {
+        val p = mindPermission(c) ?: return emptyMap()
+        if (p !in ok) return emptyMap()
+        return runCatching {
+            readAll(client, MindfulnessSessionRecord::class, from, to)
+                .filter { it.metadata.dataOrigin.packageName != c.packageName }
+                .groupBy { it.startTime.atZone(zone).toLocalDate() }
+                .mapValues { (_, l) -> l.sumOf { Duration.between(it.startTime, it.endTime).toMinutes() }.toInt() }
+                .filterValues { it > 0 }
+        }.getOrDefault(emptyMap())
     }
 }

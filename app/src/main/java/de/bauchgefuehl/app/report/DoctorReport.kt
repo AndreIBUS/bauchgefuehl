@@ -103,6 +103,9 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
             "Bereits abgeklärt" to (p.done.map { K.DONE[it] ?: it }.joinToString(", ").ifEmpty { "nichts angegeben" }),
             p.fam.takeIf { it.isNotEmpty() }?.let { "Familie" to it.joinToString(", ") { k -> K.FAM[k] ?: k } },
             History.smokeText(p)?.let { "Rauchen" to it },
+            a.bpValues.takeIf { it.isNotEmpty() }?.let { l -> "Blutdruck" to "Ø ${l.map { it.first }.average().roundToInt()}/${l.map { it.second }.average().roundToInt()} mmHg" +
+                " (${l.size} ${if (l.size == 1) "Messung" else "Messungen"}" + (if (l.size > 1) ", ${l.minOf { it.first }}–${l.maxOf { it.first }} systolisch" else "") + ")" },
+            a.glucoseValues.takeIf { it.isNotEmpty() }?.let { l -> "Blutzucker" to "Ø ${l.average().roundToInt()} mg/dl, höchster ${l.max().roundToInt()} (${l.size} Werte)" },
             mapOf("wechsel" to "Wechseljahre, keine Periode mehr", "aus" to "keine Periode")[p.cycle]?.takeIf { p.sex != "m" }?.let { "Zyklus" to it },
             p.sym.takeIf { it.isNotEmpty() }?.let { "Aktuell bemerkt" to it.joinToString(", ") { k -> K.SYM[k] ?: k } },
             p.intol.takeIf { it.isNotBlank() }?.let { "Unverträglichkeiten" to it },
@@ -474,7 +477,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
                     (s.color?.takeIf { it != "braun" }?.let { ", " + K.COLOR[it] } ?: "") + (if (s.amount == 3) ", viel" else if (s.amount == 1) ", wenig" else "")
             }
             val moods = es.filterIsInstance<Mood>().joinToString("\n") { mo ->
-                "Stimmung ${mo.mood}, Stress ${mo.stress}" + (mo.sleepH?.let { ", Schlaf ${it.de()} h" } ?: "") + (mo.wakes?.let { if (it == 0) ", durchgeschlafen" else ", $it× wach" } ?: "") + (mo.sleepScore?.let { ", Schlafwert $it" } ?: "") + (if (mo.bed != null && mo.up != null) ", ${mo.bed}–${mo.up}" else "") + (if (mo.sick) ", krank" else "") + (mo.temp?.let { ", ${it.de()} °C" } ?: "") +
+                "Stimmung ${mo.mood}, Stress ${mo.stress}" + (mo.sleepH?.let { ", Schlaf ${it.de()} h" } ?: "") + (mo.wakes?.let { if (it == 0) ", durchgeschlafen" else ", $it× wach" } ?: "") + (mo.sleepScore?.let { ", Schlafwert $it" } ?: "") + (if (mo.bed != null && mo.up != null) ", ${mo.bed}–${mo.up}" else "") + (mo.bpSys?.let { ", RR $it/${mo.bpDia}" } ?: "") + (mo.glucose?.let { ", BZ $it" } ?: "") + (if (mo.sick) ", krank" else "") + (mo.temp?.let { ", ${it.de()} °C" } ?: "") +
                     mo.flags.mapNotNull { K.BODY[it] }.takeIf { it.isNotEmpty() }?.joinToString(", ", ", ").orEmpty()
             }
             val meds = es.filterIsInstance<Med>().groupBy { it.name }.map { (n, g) ->

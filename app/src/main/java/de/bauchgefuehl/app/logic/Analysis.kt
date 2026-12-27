@@ -251,6 +251,13 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         entries.filterIsInstance<Stool>().flatMap { it.spots }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }
     }
 
+    /** Anspannung laut Uhr (aus HRV und Ruhepuls) je Tag. */
+    val bodyStress by lazy { BodyStress.of(days) }
+    /** Alle Blutzuckerwerte (mg/dl): Tageshöchstwerte aus Health Connect und Messungen von Hand. */
+    val glucoseValues: List<Double> by lazy { days.mapNotNull { it.glucoseMax } + moods.mapNotNull { it.glucose?.toDouble() } }
+    /** Blutdruck: (systolisch, diastolisch) aus Health Connect und von Hand. */
+    val bpValues: List<Pair<Int, Int>> by lazy { days.mapNotNull { d -> d.bpSys?.let { it to (d.bpDia ?: 0) } } + moods.mapNotNull { m -> m.bpSys?.let { it to (m.bpDia ?: 0) } } }
+
     val life: List<LifeRow> by lazy {
         val out = mutableListOf<LifeRow>()
         fun moodGroup(label: String, f: (Mood) -> Boolean) {
@@ -288,6 +295,10 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         val hrs = days.mapNotNull { it.hrAvg }.sorted()
         if (hrs.size >= 7) { val med = hrs[hrs.size / 2]; hcGroup("Puls erhöht (ab ${med + 8})") { (it.hrAvg ?: 0) >= med + 8 } }
         hcGroup("Sauerstoff unter 92 %") { (it.spo2Min ?: 100.0) < 92.0 }
+        bodyStress.filterValues { it.level == 2 }.keys.filter { it !in sickDays }.let { g ->
+            if (g.size >= 2) out += LifeRow("Anspannung laut Uhr hoch", g.size, "Tage", rate(g.map { d -> win(d.startMs(), 0, 24 * H) }))
+        }
+        if (days.any { (it.mindMin ?: 0) > 0 }) hcGroup("Mit Achtsamkeit (andere App)") { (it.mindMin ?: 0) >= 5 }
         moodGroup("Während der Periode") { "periode" in it.flags }
         moodGroup("Wenn etwas ansteht") { m -> m.flags.any { it in K.OUTINGS } }
         moodGroup("Große Toilettensorge") { (it.anx ?: -1) >= 5 }
@@ -358,6 +369,11 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         if ("fieber" in p.sym || moods.any { "fieber" in it.flags }) out += 2 to "Fieber zusammen mit Darmbeschwerden passt nicht zum Reizdarm und sollte abgeklärt werden."
         if ("anaemie" in p.sym) out += 2 to "Blutarmut kann auf eine Blutung oder Aufnahmestörung im Darm hinweisen."
         for (k in listOf("schlucken", "erbrechen")) if (k in p.sym) out += 2 to "${K.SYM[k]} sollte ärztlich abgeklärt werden."
+        glucoseValues.let { g ->
+            val high = g.count { it >= 200 }
+            if (high >= 2 || (g.size >= 5 && g.average() >= 140)) out += 1 to "Blutzucker öfter erhöht (${high}× ab 200 mg/dl" + (if (g.size >= 5) ", Ø ${g.average().roundToInt()}" else "") + ")." +
+                (if ("epi" in p.dx || "pankreatitis" in p.dx) " Bei Bauchspeicheldrüsen-Problemen kann auch die Insulinbildung nachlassen (Diabetes Typ 3c)." else "") + " Bitte ärztlich ansprechen."
+        }
         val night = stools.count { Instant.ofEpochMilli(it.ts).atZone(zone).hour < 5 && it.bMax >= 6 }
         if (night >= 2 || "nacht" in p.sym) out += 2 to "Durchfall, der nachts weckt, ist für Reizdarm untypisch und sollte abgeklärt werden."
         if (a != null && p.since != null && p.born != null && p.since - p.born >= 50) out += 2 to "Die Beschwerden haben nach dem 50. Lebensjahr begonnen. Dann empfiehlt die Leitlinie eine Darmspiegelung."
