@@ -76,5 +76,8 @@ class HistoryTest {
         org.junit.Assert.assertEquals("arbeit", de.bauchgefuehl.app.data.DayKind.of(java.time.LocalDate.of(2026, 7, 20), p))
         org.junit.Assert.assertEquals("frei", de.bauchgefuehl.app.data.DayKind.of(java.time.LocalDate.of(2026, 7, 19), p))
         org.junit.Assert.assertEquals("frei", de.bauchgefuehl.app.data.DayKind.of(java.time.LocalDate.of(2026, 7, 20), p, setOf("frei")))
+        val sp = p.copy(working = "schicht", away = emptyList())
+        org.junit.Assert.assertEquals("nacht", de.bauchgefuehl.app.data.DayKind.of(java.time.LocalDate.of(2026, 7, 19), sp, setOf("s:nacht")))
+        org.junit.Assert.assertEquals("alltag", de.bauchgefuehl.app.data.DayKind.of(java.time.LocalDate.of(2026, 7, 19), sp))
     }
 }

@@ -148,7 +148,8 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
                 ChipsMulti(D.indices.associate { (it + 1).toString() to D[it] }, workDays.map { it.toString() }.toSet()) { k ->
                     val d = k.toInt(); workDays = (if (d in workDays) workDays - d else workDays + d).sorted() }
             }
-            if (working == "schicht") Muted("Bei Schicht kennt die App deine freien Tage nicht: hake im Befinden „Freier Tag“ an.", Modifier.padding(top = 4.dp))
+            if (working == "" || working == "ja") Muted("Auch ohne klassisches Wochenende: einfach die Tage wählen, an denen du arbeitest.", Modifier.padding(top = 4.dp))
+            if (working == "schicht") Muted("Im Befinden wählst du dann jeden Tag Früh-, Spät-, Nachtschicht oder Frei. Die Auswertung vergleicht die Schichten, denn gerade Nachtschichten bringen Essen, Schlaf und die innere Uhr des Darms durcheinander.", Modifier.padding(top = 4.dp))
             Label("Urlaub und freie Zeiten")
             away.sortedByDescending { it.from }.forEach { a ->
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

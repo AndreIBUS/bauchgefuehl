@@ -1100,8 +1100,15 @@ fun MoodEditor(existing: Mood?, profile: Profile, repo: Repo, onDone: () -> Unit
                 newFac = ""
             }) { Text("Hinzufügen") }
         }
+        if (profile.working == "schicht") {
+            Label("Heute (Schicht)")
+            ChipsSingle(de.bauchgefuehl.app.data.DayKind.SHIFTS.values.toList(), de.bauchgefuehl.app.data.DayKind.SHIFTS.entries.firstOrNull { it.key in flags }?.value ?: "") { v ->
+                val k = de.bauchgefuehl.app.data.DayKind.SHIFTS.entries.first { it.value == v }.key
+                flags = flags - de.bauchgefuehl.app.data.DayKind.SHIFTS.keys + (if (k in flags) emptySet() else setOf(k))
+            }
+        }
         Label("Sonstiges")
-        ChipsMulti(K.OFLAGS.filterKeys { it !in K.OUTINGS && (it != "periode" || profile.cycleOn) }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
+        ChipsMulti(K.OFLAGS.filterKeys { it !in K.OUTINGS && (it != "periode" || profile.cycleOn) && !(it == "frei" && profile.working == "schicht") }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
         if ("fieber" in flags || "krank" in flags || temp.isNotBlank()) {
             NumField("Temperatur (°C)", temp, { temp = it }, Modifier.fillMaxWidth().padding(top = 8.dp))
             Muted("Ab 38 °C wird „Fieber“ gesetzt. Infekt- und Fiebertage zählen nicht zur Auslöser-Suche.", Modifier.padding(top = 4.dp))

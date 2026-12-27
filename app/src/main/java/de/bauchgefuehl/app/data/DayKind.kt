@@ -12,15 +12,21 @@ data class Away(val from: LocalDate, val to: LocalDate, val kind: String = "verr
 /** Tagesart: Arbeitstag, freier Tag, Urlaub zu Hause oder verreist – für den Vergleich in der Auswertung. */
 object DayKind {
     val AWAY = linkedMapOf("verreist" to "Urlaub, verreist", "zuhause" to "Urlaub zu Hause", "frei" to "Freie Tage / Feiertag")
-    val WORKING = linkedMapOf("" to "keine Angabe", "ja" to "ja, feste Tage", "schicht" to "Schicht / wechselnd", "nein" to "nein (z. B. Rente)")
+    val WORKING = linkedMapOf("" to "keine Angabe", "ja" to "ja, feste Tage", "schicht" to "Schicht / wechselnde Tage", "nein" to "nein (z. B. Rente)")
+    /** Befinden-Haken bei Schichtarbeit (höchstens einer pro Eintrag). */
+    val SHIFTS = linkedMapOf("s:frueh" to "Frühschicht", "s:spaet" to "Spätschicht", "s:nacht" to "Nachtschicht", "frei" to "Frei")
     val DOW = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
     /** Reihenfolge und Beschriftung der Gruppen in der Auswertung. */
-    val LABEL = linkedMapOf("arbeit" to "Arbeitstage", "frei" to "Freie Tage", "zuhause" to "Urlaub zu Hause", "verreist" to "Urlaub, verreist", "alltag" to "Alltag")
+    val LABEL = linkedMapOf("arbeit" to "Arbeitstage", "frei" to "Freie Tage", "zuhause" to "Urlaub zu Hause", "verreist" to "Urlaub, verreist", "frueh" to "Frühschicht", "spaet" to "Spätschicht", "nacht" to "Nachtschicht", "alltag" to "Alltag")
 
     fun of(d: LocalDate, p: Profile, moodFlags: Set<String> = emptySet()): String {
         p.away.firstOrNull { d in it }?.let { return it.kind }
         if ("reise" in moodFlags) return "verreist"
         if ("frei" in moodFlags) return "frei"
+        // Nachtschicht zuerst: zählt auch, wenn am selben Tag noch Spät eingetragen ist
+        if ("s:nacht" in moodFlags) return "nacht"
+        if ("s:spaet" in moodFlags) return "spaet"
+        if ("s:frueh" in moodFlags) return "frueh"
         return when (p.working) {
             "", "ja" -> if (d.dayOfWeek.value in p.workDays) "arbeit" else "frei"
             else -> "alltag"

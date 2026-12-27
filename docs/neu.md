@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.40.1
+- Schichtarbeit: im Befinden Früh-, Spät-, Nachtschicht oder Frei wählen, die Auswertung vergleicht die Schichten
+
 ## 0.40.0
 - Neu: Arbeitstage und Urlaube im Profil, Haken „Freier Tag“ im Befinden
 - Auswertung und Arztbericht vergleichen Arbeitstage, freie Tage und Urlaub
