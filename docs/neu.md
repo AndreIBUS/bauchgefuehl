@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.42.4
+- Bereits abgeglichene Tage behalten ihre Werte, auch wenn eine Uhr-App ihre Daten in Health Connect löscht oder neu verbunden wird
+
 ## 0.42.3
 - „Anspannung laut Uhr“ nutzt auch den Ruhepuls, den du im Befinden von Hand einträgst – für Uhren, deren App ihn nicht an Health Connect gibt
 

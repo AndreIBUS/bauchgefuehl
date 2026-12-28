@@ -25,7 +25,14 @@ class Repo(private val ctx: Context) {
     }
     suspend fun saveProfile(p: Profile) = dao.put(EntryRow("profile", "profile", System.currentTimeMillis(), Codec.profileJson(p).toString()))
     suspend fun saveDish(d: Dish) = dao.put(EntryRow(d.id, "dish", d.ts, Codec.dishJson(d).toString()))
-    suspend fun saveDays(d: List<HealthDay>) = dao.putDays(d)
+    /**
+     * Gespeicherte Tage behalten ihre Werte, wenn Health Connect sie nicht mehr liefert
+     * (z. B. nachdem eine Uhr-App getrennt wurde und Health Connect ihre Daten gelöscht hat).
+     */
+    suspend fun saveDays(d: List<HealthDay>) {
+        val old = dao.daysOnce().associateBy { it.date }
+        dao.putDays(d.map { n -> old[n.date]?.let { HealthDay.merge(it, n) } ?: n })
+    }
 
     /** Perioden aus Health Connect übernehmen, ohne selbst eingetragene oder bearbeitete zu überschreiben. */
     suspend fun mergePeriods(hc: List<Menses>): Int {

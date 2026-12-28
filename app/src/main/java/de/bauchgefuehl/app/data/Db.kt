@@ -27,7 +27,24 @@ data class HealthDay(
     val sleepStart: String? = null, val sleepEnd: String? = null, val wakes: Int? = null,
     /** Blutzucker im Schnitt und höchster Wert (mg/dl), Blutdruck im Schnitt (mmHg), Achtsamkeit/Meditation (Minuten). */
     val glucose: Double? = null, val glucoseMax: Double? = null, val bpSys: Int? = null, val bpDia: Int? = null, val mindMin: Int? = null,
-)
+) {
+    companion object {
+        /** Neuer Abgleich [n] über gespeichertem Tag [o]: fehlende Werte aus [o] übernehmen. */
+        fun merge(o: HealthDay, n: HealthDay): HealthDay {
+            val sleep = n.sleepMin != null
+            return n.copy(
+                steps = n.steps ?: o.steps, restHr = n.restHr ?: o.restHr, weight = n.weight ?: o.weight, hrv = n.hrv ?: o.hrv,
+                kcalTotal = n.kcalTotal ?: o.kcalTotal, kcalActive = n.kcalActive ?: o.kcalActive, hrAvg = n.hrAvg ?: o.hrAvg, hrMax = n.hrMax ?: o.hrMax,
+                spo2 = n.spo2 ?: o.spo2, spo2Min = n.spo2Min ?: o.spo2Min, tempMax = n.tempMax ?: o.tempMax,
+                exerciseMin = n.exerciseMin ?: o.exerciseMin, respRate = n.respRate ?: o.respRate,
+                sleepMin = if (sleep) n.sleepMin else o.sleepMin, sleepStart = if (sleep) n.sleepStart else o.sleepStart,
+                sleepEnd = if (sleep) n.sleepEnd else o.sleepEnd, wakes = if (sleep) n.wakes else o.wakes,
+                glucose = n.glucose ?: o.glucose, glucoseMax = n.glucoseMax ?: o.glucoseMax, bpSys = n.bpSys ?: o.bpSys, bpDia = n.bpDia ?: o.bpDia,
+                mindMin = n.mindMin ?: o.mindMin,
+            )
+        }
+    }
+}
 
 @Dao
 interface AppDao {

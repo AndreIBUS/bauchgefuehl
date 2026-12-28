@@ -110,4 +110,11 @@ class HistoryTest {
         val m2 = de.bauchgefuehl.app.logic.BodyStress.of(listOf(de.bauchgefuehl.app.data.HealthDay(base.plusDays(10).toString(), restHr = 57)), moods)
         assertEquals(1, m2[base.plusDays(10)]!!.level)
     }
+
+    @Test fun healthDayMergeKeepsOld() {
+        val o = HealthDay("2026-12-10", steps = 8000, sleepMin = 420, sleepStart = "23:00", spo2 = 96.0, restHr = 57)
+        val n = HealthDay("2026-12-10", steps = 5000)
+        val m = HealthDay.merge(o, n)
+        assertEquals(5000L, m.steps); assertEquals(420, m.sleepMin); assertEquals("23:00", m.sleepStart); assertEquals(96.0, m.spo2!!, 0.01); assertEquals(57, m.restHr)
+    }
 }
