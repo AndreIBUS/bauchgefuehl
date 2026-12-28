@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -249,7 +250,25 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     }
     var galleryMenu by remember { mutableStateOf(false) }
 
+    // Nach dem Hinzufügen zur neuen Zutat springen; Pfeil „Weiter suchen“ führt zurück zum Suchfeld
+    val scroll = rememberScrollState()
+    val searchReq = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val lastReq = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var prevCount by remember { mutableIntStateOf(items.size) }
+    var jumped by remember { mutableStateOf(false) }
+    LaunchedEffect(items.size) {
+        if (items.size > prevCount) { kotlinx.coroutines.delay(150); runCatching { lastReq.bringIntoView() }; jumped = true }
+        prevCount = items.size
+    }
+    LaunchedEffect(scroll.value) { if (jumped && scroll.value < 120) jumped = false }
     EditorScaffold(if (dishMode) (if (dish == null) "Neues Gericht" else "Gericht bearbeiten") else if (existing == null) "Mahlzeit" else "Mahlzeit bearbeiten", onDone,
+        scroll = scroll,
+        overlay = {
+            androidx.compose.animation.AnimatedVisibility(jumped, Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 6.dp)) {
+                androidx.compose.material3.SmallFloatingActionButton(onClick = { jumped = false; scope.launch { scroll.animateScrollTo(0); runCatching { searchReq.bringIntoView() } } },
+                    containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(Icons.Default.KeyboardArrowUp, "Nach oben zur Suche") }
+            }
+        },
         onDelete = if (dishMode) dish?.let { { scope.launch { repo.delete(it.id); onDone() } } } else existing?.let { { scope.launch { repo.delete(it.id); linkedAll.forEach { l -> repo.delete(l.id) }; onDone() } } },
         onSave = {
             if (dishMode) {
@@ -311,7 +330,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         OutlinedTextField(q, { q = it }, placeholder = { Text("Lebensmittel, Gericht oder Marke") }, singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) },
             trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Default.Close, "Leeren") } },
-            shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+            shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp).bringIntoViewRequester(searchReq))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             ActionTile("barcode", "Barcode", Modifier.weight(1f), !busy) { scanBarcode() }
             ActionTile("camera", "Foto vom Essen", Modifier.weight(1f), !busy) { if (FoodVision.ready(ctx)) shoot(false) else askVision = false }
@@ -470,7 +489,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 6.dp)) {
                 Text(if (dishMode) "Zutaten" else meal, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 items.forEachIndexed { i, it ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp).then(if (i == items.size - 1) Modifier.bringIntoViewRequester(lastReq) else Modifier)) {
                         Column(Modifier.weight(1f).clickable { editIdx = i }) {
                             Text(it.name, fontWeight = FontWeight.SemiBold, maxLines = 2)
                             Muted("${it.kcal.roundToInt()} kcal" + (it.fat?.let { f -> " · F ${f.g()} g" } ?: " · Fett ?") + " · ✎")

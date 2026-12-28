@@ -176,7 +176,9 @@ fun TimeButton(state: TimeState) {
 }
 
 @Composable
-fun EditorScaffold(title: String, onClose: () -> Unit, onDelete: (() -> Unit)?, onSave: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun EditorScaffold(title: String, onClose: () -> Unit, onDelete: (() -> Unit)?, onSave: () -> Unit,
+                   scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
+                   overlay: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
@@ -198,7 +200,10 @@ fun EditorScaffold(title: String, onClose: () -> Unit, onDelete: (() -> Unit)?, 
         },
         contentWindowInsets = WindowInsets(0),
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.xl, vertical = Space.l), content = content)
+        androidx.compose.foundation.layout.Box(Modifier.padding(pad).fillMaxSize()) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Space.xl, vertical = Space.l), content = content)
+            overlay?.invoke(this)
+        }
     }
     if (confirm && onDelete != null) AlertDialog(onDismissRequest = { confirm = false },
         confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text("Löschen") } },
