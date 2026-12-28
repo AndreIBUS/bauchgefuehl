@@ -1,0 +1,9 @@
+# Nur HTTPS
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# Interne Dateien nicht ausliefern
+<FilesMatch "^(config\.php|config\.sample\.php|lib\.php|README\.md)$">
+  Require all denied
+</FilesMatch>
+Options -Indexes

@@ -103,6 +103,13 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
             runCatching { repo.saveDays(Health.sync(ctx, if (since > 24 * 3_600_000L) 90 else 10)); repo.mergePeriods(Health.periods(ctx)); prefs.markHealthSync(System.currentTimeMillis()) }
     }
 
+    // Antworten auf eigenes Feedback (nur wenn man schon einmal geschrieben hat)
+    var feedbackUnread by remember { mutableIntStateOf(0) }
+    LaunchedEffect(resumes, edit) {
+        if (resumes == 0 || edit != null || !de.bauchgefuehl.app.data.Feedback.hasKey(ctx)) return@LaunchedEffect
+        feedbackUnread = de.bauchgefuehl.app.data.Feedback.unread(ctx, de.bauchgefuehl.app.data.Feedback.thread(ctx))
+    }
+
     // Update-Prüfung bei jedem Öffnen (höchstens alle 15 Minuten, GitHub erlaubt 60 Anfragen pro Stunde)
     var update by remember { mutableStateOf<Updater.Release?>(null) }
     LaunchedEffect(resumes) {
@@ -127,6 +134,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
             is Edit.P -> PeriodEditor(e.e, repo, done)
             is Edit.X -> de.bauchgefuehl.app.ui.PracticeScreen(e.e, repo, done)
             Edit.T -> de.bauchgefuehl.app.ui.ToiletScreen(done)
+            Edit.F -> de.bauchgefuehl.app.ui.FeedbackScreen { feedbackUnread = 0; done() }
             Edit.W -> de.bauchgefuehl.app.ui.SetupScreen(profile, remember(entries, days, profile) { Analysis(entries, days, profile) }, entries.filterIsInstance<de.bauchgefuehl.app.data.Med>(),
                 onSave = { p -> scope.launch { repo.saveProfile(p) } }, onSettings = { edit = null; tab = 3 }, onTour = { edit = Edit.U(0) }, onDone = done)
             is Edit.U -> de.bauchgefuehl.app.ui.TourScreen(e.page, onAction = { page, a ->
@@ -162,7 +170,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
     ) { pad ->
         Box(Modifier.padding(pad)) {
             when (tab) {
-                0 -> DiaryScreen(entries, days, update, profile = profile, onCheck = { c -> scope.launch { repo.saveProfile(profile.copy(checks = profile.checks + c)) } },
+                0 -> DiaryScreen(entries, days, update, profile = profile, feedbackUnread = feedbackUnread, onCheck = { c -> scope.launch { repo.saveProfile(profile.copy(checks = profile.checks + c)) } },
                     medOn = prefs.medOn, medTimes = prefs.medTimes, medSlots = prefs.medSlots,
                     onSaveAll = { l -> scope.launch { l.forEach { repo.save(it) }; Toast.makeText(ctx, if (l.firstOrNull() is de.bauchgefuehl.app.data.Meal) "Mahlzeit eingetragen" else "${l.size} Medikamente eingetragen", Toast.LENGTH_SHORT).show() } },
                     onReintro = { c, m -> scope.launch { m?.let { repo.save(it) }; repo.saveProfile(profile.copy(reintro = profile.reintro.map { if (it.id == c.id) c else it })) } },
@@ -193,7 +201,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
                 }) { edit = it }
                 1 -> StatsScreen(analysis, prefs, { q -> scope.launch { repo.saveProfile(profile.copy(questions = q)) } }) { edit = Edit.R }
                 2 -> ProfileScreen(profile, dishes, { id -> scope.launch { repo.delete(id) } }, entries.filterIsInstance<de.bauchgefuehl.app.data.Med>(), analysis, onSetup = { edit = Edit.W }, onTour = { edit = Edit.U(0) }) { p -> scope.launch { repo.saveProfile(p); Toast.makeText(ctx, "Profil gespeichert", Toast.LENGTH_SHORT).show() } }
-                else -> androidx.compose.runtime.CompositionLocalProvider(de.bauchgefuehl.app.ui.LocalCollapsibleCards provides true) { SettingsScreen(repo, prefs, dishes, onEditDish = { edit = Edit.G(it) }, onSetup = { edit = Edit.W }, onTour = { edit = Edit.U(0) }) { analysis } }
+                else -> androidx.compose.runtime.CompositionLocalProvider(de.bauchgefuehl.app.ui.LocalCollapsibleCards provides true) { SettingsScreen(repo, prefs, dishes, onEditDish = { edit = Edit.G(it) }, onSetup = { edit = Edit.W }, onTour = { edit = Edit.U(0) }, onFeedback = { edit = Edit.F }) { analysis } }
             }
         }
     }

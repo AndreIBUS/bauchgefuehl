@@ -8,3 +8,6 @@ keystore/
 release/
 *.bundle
 KEYSTORE_BASE64.txt
+
+# Feedback-Server: Zugangsdaten
+server/feedback/config.php

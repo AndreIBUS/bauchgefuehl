@@ -59,6 +59,8 @@ sealed interface Edit {
     data class G(val d: Dish?) : Edit
     /** Geführtes Wiedereinführen der FODMAPs. */
     data object R : Edit
+    /** Feedback & Wünsche (Chat mit dem Entwickler). */
+    data object F : Edit
 }
 
 private val DE = Locale.GERMANY
@@ -71,7 +73,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
                 onWater: (LocalDate, Double) -> Unit = { _, _ -> }, repairCount: Int = 0, repairBusy: Boolean = false,
                 onRepair: () -> Unit = {}, onHideRepair: () -> Unit = {}, cycleWorse: Boolean = false,
                 onPeriodStart: () -> Unit = {}, onPeriodEnd: (Menses) -> Unit = {}, onCheck: (Check) -> Unit = {},
-                onReintro: (Reintro.Challenge, Meal?) -> Unit = { _, _ -> },
+                onReintro: (Reintro.Challenge, Meal?) -> Unit = { _, _ -> }, feedbackUnread: Int = 0,
                 medOn: Boolean = false, medTimes: List<Pair<Int, Int>> = MedRoutine.DEFAULT_TIMES, medSlots: Map<String, Set<Int>> = emptyMap(),
                 onSaveAll: (List<Entry>) -> Unit = {}, onEdit: (Edit) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -89,6 +91,12 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item { val now = java.time.LocalTime.now(); Header(Greeting.hello(now.hour), Greeting.prompt(now.hour, entries.filter { it.ts.localDate() == today }), kicker = today.long()) }
         if (update != null) item { SectionCard { UpdateBox(update, onSkipUpdate) } }
+        if (feedbackUnread > 0) item {
+            SectionCard {
+                Text(if (feedbackUnread == 1) "💬 Neue Antwort auf dein Feedback" else "💬 $feedbackUnread neue Antworten auf dein Feedback", fontWeight = FontWeight.Bold)
+                Button(onClick = { onEdit(Edit.F) }, modifier = Modifier.padding(top = 8.dp)) { Text("Lesen") }
+            }
+        }
         item {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null)), Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Medikament", Edit.D(null)))

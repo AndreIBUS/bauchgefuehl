@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
-fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onEditDish: (de.bauchgefuehl.app.data.Dish?) -> Unit = {}, onSetup: () -> Unit = {}, onTour: () -> Unit = {}, analysis: () -> Analysis) {
+fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onEditDish: (de.bauchgefuehl.app.data.Dish?) -> Unit = {}, onSetup: () -> Unit = {}, onTour: () -> Unit = {}, onFeedback: () -> Unit = {}, analysis: () -> Analysis) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
@@ -88,6 +88,12 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
             Muted("Einrichtung: dein Profil Schritt für Schritt, zeigt was schon ausgefüllt ist. Tour: was wo eingetragen wird, bis zum Arztbericht.", Modifier.padding(top = 6.dp))
         }
         if (help) HelpDialog { help = false }
+        // Feedback-Bereich nur, wenn der Server erreichbar ist
+        val fbOnline by produceState(false) { value = de.bauchgefuehl.app.data.Feedback.online() }
+        if (fbOnline) SectionCard("Feedback & Wünsche") {
+            Muted("Fehler, Ideen oder Fragen direkt an André, den Entwickler – als kleiner Chat. Ohne Namen und ohne Konto.")
+            Button(onClick = onFeedback, modifier = Modifier.padding(top = 10.dp)) { Text("Nachricht schreiben") }
+        }
 
         SectionCard("Health Connect") {
             when {
