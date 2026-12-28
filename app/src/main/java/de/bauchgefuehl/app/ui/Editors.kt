@@ -255,20 +255,12 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     val searchReq = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     val lastReq = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     var prevCount by remember { mutableIntStateOf(items.size) }
-    var jumped by remember { mutableStateOf(false) }
     LaunchedEffect(items.size) {
-        if (items.size > prevCount) { kotlinx.coroutines.delay(150); runCatching { lastReq.bringIntoView() }; jumped = true }
+        if (items.size > prevCount) { kotlinx.coroutines.delay(150); runCatching { lastReq.bringIntoView() } }
         prevCount = items.size
     }
-    LaunchedEffect(scroll.value) { if (jumped && scroll.value < 120) jumped = false }
     EditorScaffold(if (dishMode) (if (dish == null) "Neues Gericht" else "Gericht bearbeiten") else if (existing == null) "Mahlzeit" else "Mahlzeit bearbeiten", onDone,
         scroll = scroll,
-        overlay = {
-            androidx.compose.animation.AnimatedVisibility(jumped, Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 6.dp)) {
-                androidx.compose.material3.SmallFloatingActionButton(onClick = { jumped = false; scope.launch { scroll.animateScrollTo(0); runCatching { searchReq.bringIntoView() } } },
-                    containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(Icons.Default.KeyboardArrowUp, "Nach oben zur Suche") }
-            }
-        },
         onDelete = if (dishMode) dish?.let { { scope.launch { repo.delete(it.id); onDone() } } } else existing?.let { { scope.launch { repo.delete(it.id); linkedAll.forEach { l -> repo.delete(l.id) }; onDone() } } },
         onSave = {
             if (dishMode) {

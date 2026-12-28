@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -175,6 +176,18 @@ fun TimeButton(state: TimeState) {
     }
 }
 
+/** Kleiner Pfeil rechts oben am Rand: zurück nach oben, sichtbar sobald man nicht mehr oben ist. */
+@Composable
+fun UpArrow(visible: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    androidx.compose.animation.AnimatedVisibility(visible, modifier.padding(top = 8.dp, end = 6.dp),
+        enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+        androidx.compose.material3.SmallFloatingActionButton(onClick = onClick,
+            containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+            Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowUp, "Nach oben")
+        }
+    }
+}
+
 @Composable
 fun EditorScaffold(title: String, onClose: () -> Unit, onDelete: (() -> Unit)?, onSave: () -> Unit,
                    scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
@@ -203,6 +216,8 @@ fun EditorScaffold(title: String, onClose: () -> Unit, onDelete: (() -> Unit)?, 
         androidx.compose.foundation.layout.Box(Modifier.padding(pad).fillMaxSize()) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Space.xl, vertical = Space.l), content = content)
             overlay?.invoke(this)
+            val sc = rememberCoroutineScope()
+            UpArrow(scroll.value > 300, Modifier.align(Alignment.TopEnd)) { sc.launch { scroll.animateScrollTo(0) } }
         }
     }
     if (confirm && onDelete != null) AlertDialog(onDismissRequest = { confirm = false },

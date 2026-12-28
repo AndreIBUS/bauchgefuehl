@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.42.6
+- Pfeil nach oben rechts am Rand im Tagebuch und in allen Eingabefenstern, sobald man gescrollt hat
+
 ## 0.42.5
 - Mahlzeit: Nach dem Auswählen springt die Ansicht zum neuen Eintrag, ein Pfeil rechts oben führt zurück zur Suche
 

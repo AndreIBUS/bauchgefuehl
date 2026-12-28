@@ -7,6 +7,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,7 +83,10 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
     val list = entries.filter { it.ts.localDate() == day }.sortedBy { it.ts }
     val hd = days.firstOrNull { it.date == day.toString() }
     val bodyStress = remember(days, entries) { de.bauchgefuehl.app.logic.BodyStress.of(days, entries.filterIsInstance<Mood>()) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val upScope = rememberCoroutineScope()
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item { val now = java.time.LocalTime.now(); Header(Greeting.hello(now.hour), Greeting.prompt(now.hour, entries.filter { it.ts.localDate() == today }), kicker = today.long()) }
         if (update != null) item { SectionCard { UpdateBox(update, onSkipUpdate) } }
         item {
@@ -157,6 +161,8 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
             Muted("Noch nichts eingetragen. Fang mit der nächsten Mahlzeit an.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
         items(timeline, key = { it.id }) { e -> EntryRowView(e, entries, profile) { onEdit(it) } }
+    }
+    UpArrow(listState.firstVisibleItemIndex > 1, Modifier.align(Alignment.TopEnd).statusBarsPadding()) { upScope.launch { listState.animateScrollToItem(0) }.let { } }
     }
 }
 
