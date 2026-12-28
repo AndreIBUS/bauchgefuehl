@@ -18,4 +18,8 @@ return [
     // Grenzen gegen Spam
     'max_per_hour' => 15,
     'max_len'      => 4000,
+    'max_ip_hour'  => 30,   // Nachrichten je Anschluss und Stunde
+    'max_new_day'  => 5,    // neue Unterhaltungen je Anschluss und Tag
+    // Beliebige lange Zeichenkette; damit wird die IP nur verschlüsselt (gehasht) gespeichert
+    'salt'         => 'HIER-ZUFAELLIGE-ZEICHEN-EINTRAGEN',
 ];

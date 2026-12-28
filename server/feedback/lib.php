@@ -37,8 +37,18 @@ function db(): PDO {
         body TEXT NOT NULL,
         INDEX (thread_id)
     ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS hits (
+        ip CHAR(64) NOT NULL,
+        ts INT NOT NULL,
+        newthread TINYINT NOT NULL DEFAULT 0,
+        INDEX (ip, ts)
+    )");
+    try { $pdo->exec("ALTER TABLE threads ADD COLUMN blocked TINYINT NOT NULL DEFAULT 0"); } catch (Throwable $e) {}
     return $pdo;
 }
+
+/** IP nur als Hash speichern (mit Salz aus der Konfiguration), nach 2 Tagen gelöscht. */
+function ip_hash(): string { return hash('sha256', (cfg()['salt'] ?? 'bauch') . ($_SERVER['REMOTE_ADDR'] ?? '')); }
 
 const KINDS = ['fehler' => 'Fehler', 'wunsch' => 'Wunsch', 'frage' => 'Frage', 'lob' => 'Lob'];
 

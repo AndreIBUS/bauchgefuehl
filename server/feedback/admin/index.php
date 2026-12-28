@@ -34,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_ok() && $tid) {
         $pdo->prepare("INSERT INTO messages (thread_id, ts, sender, body) VALUES (?,?, 'admin', ?)")->execute([$tid, time(), trim($_POST['reply'])]);
         $pdo->prepare('UPDATE threads SET updated = ?, unread = 0 WHERE id = ?')->execute([time(), $tid]);
     }
+    if (isset($_POST['block'])) $pdo->prepare('UPDATE threads SET blocked = 1 - blocked, unread = 0 WHERE id = ?')->execute([$tid]);
     if (isset($_POST['close'])) $pdo->prepare('UPDATE threads SET closed = 1 - closed, unread = 0 WHERE id = ?')->execute([$tid]);
     if (isset($_POST['delete'])) {
         $pdo->prepare('DELETE FROM messages WHERE thread_id = ?')->execute([$tid]);
@@ -57,6 +58,7 @@ if ($tid) {
     }
     $html .= '<form method="post" class="reply">' . $csrf . '<textarea name="reply" rows="4" placeholder="Antwort schreiben …"></textarea><button>Antworten</button></form>'
         . '<form method="post" class="row">' . $csrf . '<button name="close" class="ghost">' . ($t['closed'] ? 'Wieder öffnen' : 'Als erledigt markieren') . '</button>'
+        . '<button name="block" class="ghost danger">' . ($t['blocked'] ? 'Sperre aufheben' : 'Als Spam sperren') . '</button>'
         . '<button name="delete" class="ghost danger" onclick="return confirm(\'Unterhaltung endgültig löschen?\')">Löschen</button></form>';
     page('Unterhaltung #' . $tid, $html);
     exit;

@@ -16,6 +16,13 @@ PHP 8 + MySQL, z. B. bei all-inkl. Läuft unter `https://bauchgefuehl.speedy-pic
 
 Die Tabellen legt der Server beim ersten Aufruf selbst an.
 
+## Schutz vor Spam und Bots
+- Nur die App wird angenommen (eigene Kennung im Aufruf), Texte höchstens 4000 Zeichen.
+- Grenzen: 15 Nachrichten pro Stunde je Unterhaltung, 30 pro Stunde je Internetanschluss, höchstens 5 neue Unterhaltungen pro Tag je Anschluss.
+- Die IP wird dafür nur als Hash (mit `salt`) gespeichert und nach 2 Tagen gelöscht.
+- Admin-Seite: „Als Spam sperren“ – weitere Nachrichten dieser Unterhaltung werden still verworfen.
+- Admin-Login: 2 Sekunden Wartezeit nach falschem Passwort.
+
 ## Was gespeichert wird
 Je App-Installation ein zufälliger Schlüssel, die geschriebenen Nachrichten mit Art (Fehler/Wunsch/Frage/Lob),
 App-Version und – nur wenn angehakt – das Handymodell. Keine Namen, keine Konten, keine Tagebuchdaten.

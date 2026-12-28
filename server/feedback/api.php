@@ -25,6 +25,16 @@ if ($a === 'thread') {
 }
 
 if ($a === 'send' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Spam-Schutz: App-Kennung, Grenzen je Gerät-Hash (IP) und gesperrte Unterhaltungen
+    if (($_SERVER['HTTP_USER_AGENT'] ?? '') !== 'Bauchgefuehl-Android') out(['error' => 'client'], 403);
+    if ($t && (int)$t['blocked']) out(['ok' => true]); // still verwerfen
+    $ip = ip_hash(); $now0 = time();
+    $pdo->prepare('DELETE FROM hits WHERE ts < ?')->execute([$now0 - 2 * 86400]);
+    $q = $pdo->prepare('SELECT COUNT(*) AS n, COALESCE(SUM(newthread),0) AS nt FROM hits WHERE ip = ? AND ts > ?');
+    $q->execute([$ip, $now0 - 3600]); $hour = $q->fetch();
+    $q->execute([$ip, $now0 - 86400]); $day = $q->fetch();
+    if ((int)$hour['n'] >= (int)($c['max_ip_hour'] ?? 30) || (!$t && (int)$day['nt'] >= (int)($c['max_new_day'] ?? 5))) out(['error' => 'limit'], 429);
+    $pdo->prepare('INSERT INTO hits (ip, ts, newthread) VALUES (?,?,?)')->execute([$ip, $now0, $t ? 0 : 1]);
     $in = json_decode(file_get_contents('php://input') ?: '', true) ?: [];
     $body = trim((string)($in['text'] ?? ''));
     $kind = (string)($in['kind'] ?? '');
