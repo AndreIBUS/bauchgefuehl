@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.42.8
+- Ruhepuls wird nur aus Pulswerten über den ganzen Tag geschätzt, nicht aus einem einzelnen Training
+
 ## 0.42.7
 - Mahlzeit: Auslöser „Scharf/gewürzt“ – erkennt mehr scharfe Zutaten (Harissa, Sambal, Sriracha, Curry …) und wird mit ausgewertet
 

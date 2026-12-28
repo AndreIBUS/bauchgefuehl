@@ -30,7 +30,15 @@ class Repo(private val ctx: Context) {
      * (z. B. nachdem eine Uhr-App getrennt wurde und Health Connect ihre Daten gelöscht hat).
      */
     suspend fun saveDays(d: List<HealthDay>) {
-        val old = dao.daysOnce().associateBy { it.date }
+        var old = dao.daysOnce().associateBy { it.date }
+        // Einmalig (0.42.8): Ruhepuls/Puls der letzten Wochen verwerfen – sie konnten aus Trainings-Pulswerten
+        // zu hoch geschätzt sein. Der nächste Abgleich liefert sie neu.
+        val sp = ctx.getSharedPreferences("health", Context.MODE_PRIVATE)
+        if (!sp.getBoolean("hrfix1", false)) {
+            val since = java.time.LocalDate.now().minusDays(35).toString()
+            old = old.mapValues { (k, v) -> if (k >= since) v.copy(restHr = null, hrAvg = null, hrMax = null) else v }
+            sp.edit().putBoolean("hrfix1", true).apply()
+        }
         dao.putDays(d.map { n -> old[n.date]?.let { HealthDay.merge(it, n) } ?: n })
     }
 

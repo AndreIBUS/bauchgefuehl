@@ -399,9 +399,13 @@ object Health {
             var d = since
             while (!d.isAfter(today)) {
                 val a = d.atStartOfDay(zone).toInstant(); val b = d.plusDays(1).atStartOfDay(zone).toInstant()
-                val samples = runCatching { readAll(client, HeartRateRecord::class, a, b, pageSize = 50) }.getOrDefault(emptyList())
-                    .flatMap { r -> r.samples.filter { it.time >= a && it.time < b }.map { it.beatsPerMinute } }.filter { it in 30..220 }.sorted()
-                if (samples.size >= 30) {
+                val raw = runCatching { readAll(client, HeartRateRecord::class, a, b, pageSize = 50) }.getOrDefault(emptyList())
+                    .flatMap { r -> r.samples.filter { it.time >= a && it.time < b && it.beatsPerMinute in 30..220 } }
+                val samples = raw.map { it.beatsPerMinute }.sorted()
+                // Nur bei Messungen über den Tag verteilt (mind. 8 verschiedene Stunden) – Pulswerte nur
+                // aus einem Training würden den Ruhepuls viel zu hoch schätzen.
+                val hours = raw.map { it.time.atZone(zone).hour }.toSet().size
+                if (samples.size >= 30 && hours >= 8) {
                     val est = samples[samples.size / 10].toInt(); val avg = samples.average().toInt(); val max = samples.last().toInt()
                     upd(d) { it.copy(restHr = it.restHr ?: est, hrAvg = it.hrAvg ?: avg, hrMax = it.hrMax ?: max) }
                 }
