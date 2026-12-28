@@ -4,7 +4,7 @@ package de.bauchgefuehl.app.data
 object K {
     val TAGS = linkedMapOf(
         "fruktan" to "Zwiebel/Knoblauch", "weizen" to "Weizen/Roggen", "laktose" to "Laktose", "fruktose" to "Fruktose",
-        "polyole" to "Zuckeralkohole", "gos" to "Hülsenfrüchte", "fett" to "Sehr fettig", "scharf" to "Scharf",
+        "polyole" to "Zuckeralkohole", "gos" to "Hülsenfrüchte", "fett" to "Sehr fettig", "scharf" to "Scharf/gewürzt",
         "kaffee" to "Kaffee", "alkohol" to "Alkohol", "kohlensaeure" to "Kohlensäure", "suessstoff" to "Süßstoff", "ballast" to "Viel Ballaststoffe",
         "kalt" to "Gekühlt", "eis" to "Mit Eiswürfeln",
     )
@@ -187,7 +187,7 @@ object K {
         "fruktose" to Regex("fruktose|fructose|agave|honig(?!melone)|fruchtsüße|glukose-fruktose|glucose-fructose|(?<!granat)apfel|birne", RegexOption.IGNORE_CASE),
         "polyole" to Regex("sorbit|mannit|xylit|maltit|isomalt|erythrit|lactit|\\be\\s?-?(420|421|953|965|966|967|968)\\b", RegexOption.IGNORE_CASE),
         "gos" to Regex("erbse|bohne|linse|kichererbse|soja(?!lecithin)", RegexOption.IGNORE_CASE),
-        "scharf" to Regex("chili|cayenne|jalape|scharf", RegexOption.IGNORE_CASE),
+        "scharf" to Regex("chili|cayenne|jalape|scharf|peperoni|pfefferoni|harissa|sambal|sriracha|tabasco|wasabi|habanero|chipotle|gochujang|kimchi|piri.?piri|curry|pfeffersauce", RegexOption.IGNORE_CASE),
         "kaffee" to Regex("koffein|coffein|kaffee", RegexOption.IGNORE_CASE),
         "alkohol" to Regex("(?<!ohne )alkohol(?!frei)|(?<!sch)wein(?!essig|traube|blätter|stein|säure|beere)|\\brum\\b|likör", RegexOption.IGNORE_CASE),
         "suessstoff" to Regex("sucralose|aspartam|acesulfam|saccharin|cyclamat|stevia|steviol|neotam|advantam|thaumatin|neohesperidin|süßungsmittel|süssungsmittel|sweetener|\\be\\s?-?(950|951|952|954|955|957|959|960|961|962|969)\\b", RegexOption.IGNORE_CASE),

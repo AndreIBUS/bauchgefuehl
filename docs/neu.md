@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.42.7
+- Mahlzeit: Auslöser „Scharf/gewürzt“ – erkennt mehr scharfe Zutaten (Harissa, Sambal, Sriracha, Curry …) und wird mit ausgewertet
+
 ## 0.42.6
 - Pfeil nach oben rechts am Rand im Tagebuch und in allen Eingabefenstern, sobald man gescrollt hat
 
