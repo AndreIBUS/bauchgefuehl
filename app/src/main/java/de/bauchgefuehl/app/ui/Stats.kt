@@ -357,6 +357,13 @@ private fun SuppCard(a: Analysis, onSupps: ((List<de.bauchgefuehl.app.data.Supp>
     SectionCard("Nahrungsergänzung") {
         Explain("Wie wird das ausgewertet?", "Was man täglich nimmt, lässt sich nicht „nach der Einnahme“ auswerten. Verglichen werden deshalb Tage mit und ohne Einnahme, " +
             "die Zeit vor und nach dem Beginn und eine Test-Pause. Gezählt werden auffällige Stuhlgänge, Stuhlform (Bristol, 4 = ideal) und Bauchschmerz (0–10). Infekttage zählen nicht mit.")
+        S.totals(a.profile).filterKeys { S.INGR[it]?.limit != null }.takeIf { it.isNotEmpty() }?.let { t ->
+            Text("Tagesmenge aller Ergänzungen", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            t.forEach { (k, v) -> val lv = S.level(k, v)!!
+                Text("• ${S.INGR[k]!!.label}: ${lv.text}", fontSize = 14.sp, color = if (lv.level == 2) LocalExtra.current.warn else MaterialTheme.colorScheme.onSurface) }
+            Muted("Richtwerte für Erwachsene (v. a. EFSA). Sie gelten für Ergänzungen; Essen kommt dazu. Gewicht, Alter und Empfindlichkeit verschieben die Grenze – sie ist eine Orientierung, keine Diagnose.")
+            HorizontalDivider(Modifier.padding(vertical = 10.dp))
+        }
         a.supps.forEachIndexed { i, r ->
             val s = r.supp
             if (i > 0) HorizontalDivider(Modifier.padding(vertical = 10.dp))

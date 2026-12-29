@@ -155,5 +155,12 @@ class HistoryTest {
         // In der Pause erinnert die Routine nicht
         val pp = Profile(meds = "Magnesium 400", supps = listOf(Supp("Magnesium 400", pauseFrom = System.currentTimeMillis())))
         assertFalse(MedRoutine.defaults(pp).containsKey("Magnesium 400"))
+        // Mengen von der Packung und Einordnung
+        val am = Supplements.amountsFrom("Nährwerte pro Tagesportion: Zink 25 mg, Vitamin D3 20 µg, Selen 0,07 mg, Magnesium 0,1 g")
+        assertEquals(25.0, am["zink"]); assertEquals(20.0, am["vitd"]); assertEquals(70.0, am["selen"]!!, 0.01); assertEquals(100.0, am["magnesium"])
+        assertEquals(0, Supplements.level("magnesium", 100.0)!!.level); assertEquals(2, Supplements.level("magnesium", 400.0)!!.level)
+        val two = Profile(supps = listOf(Supp("A", listOf("magnesium"), amounts = mapOf("magnesium" to 150.0)), Supp("B", listOf("magnesium"), amounts = mapOf("magnesium" to 200.0))))
+        assertEquals(350.0, Supplements.totals(two)["magnesium"])
+        assertEquals(two.supps, Codec.parseProfile(Codec.profileJson(two)).supps)
     }
 }

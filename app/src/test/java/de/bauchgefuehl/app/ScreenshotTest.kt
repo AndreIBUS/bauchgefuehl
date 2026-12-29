@@ -384,12 +384,15 @@ class ScreenshotTest {
     @Test fun supplementEditor() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = Repo(ctx)
-        val p = Profile(supps = listOf(Supp("Orthomol Fertil plus", listOf("zink", "vitc", "omega3", "q10", "carnitin", "selen", "bvit"), "2025-12", "1 Portion")))
+        val p = Profile(supps = listOf(Supp("Orthomol Fertil plus", listOf("zink", "vitc", "omega3", "q10", "carnitin", "selen", "bvit"), "2025-12", "1 Beutel (4 Tabletten)",
+            amounts = mapOf("zink" to 10.0, "vitc" to 240.0, "selen" to 80.0))))
         val med = Med(ts = System.currentTimeMillis(), name = "Orthomol Fertil plus", dose = "1 Portion", kind = "regelmäßig")
         rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.MedEditor(med, listOf(med), p, repo) {} } }
         rule.waitForIdle()
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Für den Bauch wichtige Inhaltsstoffe (optional)")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/25a-ergaenzung.png")
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Nehme ich seit (Monat), z. B. 12.2025")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/25b-ergaenzung-mengen.png")
     }
 
     @Test fun medRoutine() {

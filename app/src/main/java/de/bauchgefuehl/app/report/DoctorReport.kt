@@ -152,6 +152,11 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
             b += sh
             a.supps.forEachIndexed { i, r -> b += Row(listOf(r.supp.name, r.supp.amount, Supplements.sinceLabel(r.supp.since),
                 "${r.taken30} von 30 Tagen", r.supp.ingr.mapNotNull { Supplements.INGR[it]?.label }.joinToString(", ")), w, zebra = i % 2 == 1, repeatHeader = sh) }
+            Supplements.totals(p).filterKeys { Supplements.INGR[it]?.limit != null }.takeIf { it.isNotEmpty() }?.let { t ->
+                b += Gap(3f)
+                b += TextBlock("**Tagesmenge aller Ergänzungen** (Richtwert EFSA u. a.): " + t.entries.joinToString("; ") { (k, v) -> val i = Supplements.INGR[k]!!
+                    "${i.label} ${Supplements.fmt(v)} ${i.unit} (Richtwert ${Supplements.fmt(i.limit!!)} ${i.unit})" }, Pdf.small)
+            }
             fun st(x: Supplements.Stat) = listOfNotNull(x.bad?.let { "${Math.round(it * 100)} % auffällig" }, x.bristol?.let { "Bristol %.1f".format(it) }, x.pain?.let { "Schmerz %.1f".format(it) }).joinToString(", ") + " (${x.days} Tage)"
             a.supps.forEach { r ->
                 listOfNotNull(r.pause, r.beforeAfter, r.withWithout).forEach { c -> b += TextBlock("**${r.supp.name} – ${c.label}:** ${c.aName} ${st(c.a)}; ${c.bName} ${st(c.b)}", Pdf.small, bullet = "•") }

@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.47.0
+- Nahrungsergänzung: Menge je Inhaltsstoff eintragen oder vom Packungsfoto lesen lassen
+- Die App ordnet die Menge gegen Richtwerte ein (z. B. „deutlich unter dem Richtwert“) und zählt mehrere Präparate zusammen
+
 ## 0.46.0
 - Nahrungsergänzung: Präparat mit Inhaltsstoffen, Menge und „seit“ eintragen (Packung per Strichcode oder Foto lesen)
 - Eigene Auswertung: Tage mit/ohne, vorher/nachher und 14-tägige Test-Pause; eigene Liste im Arztbericht

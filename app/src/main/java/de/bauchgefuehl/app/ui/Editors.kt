@@ -1263,17 +1263,21 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
     var ingr by remember { mutableStateOf(existing?.let { Supplements.find(profile, it.name)?.ingr?.toSet() } ?: emptySet()) }
     var since by remember { mutableStateOf(existing?.let { Supplements.find(profile, it.name)?.since?.let(Supplements::sinceLabel) } ?: "") }
     var ingrInfo by remember { mutableStateOf<String?>(null) }
+    // Mengen je Inhaltsstoff (Text, wie eingetippt)
+    var amts by remember { mutableStateOf<Map<String, String>>(existing?.let { Supplements.find(profile, it.name)?.amounts?.mapValues { (_, v) -> Supplements.fmt(v) } } ?: emptyMap()) }
     LaunchedEffect(name) {
         val s = Supplements.find(profile, name)
-        if (s != null) { isSupp = true; ingr = s.ingr.toSet(); since = Supplements.sinceLabel(s.since) }
+        if (s != null) { isSupp = true; ingr = s.ingr.toSet(); since = Supplements.sinceLabel(s.since); amts = s.amounts.mapValues { (_, v) -> Supplements.fmt(v) } }
         else if (!suppTouched) isSupp = Supplements.looksLikeSupp(name)
         if (isSupp && ingr.isEmpty()) ingr = Supplements.detect(name).toSet()
     }
     fun readIngr(text: String, from: String) {
         val found = Supplements.detect(text)
         ingr = ingr + found
+        val am = Supplements.amountsFrom(text)
+        if (am.isNotEmpty()) amts = amts + am.mapValues { (_, v) -> Supplements.fmt(v) }
         ingrInfo = if (found.isEmpty()) "$from: keine der bekannten Inhaltsstoffe gefunden. Tippe sie unten selbst an."
-            else "$from erkannt: " + found.joinToString(", ") { Supplements.INGR[it]!!.label }
+            else "$from erkannt: " + found.joinToString(", ") { Supplements.INGR[it]!!.label } + (if (am.isNotEmpty()) " – mit ${am.size} Mengenangaben, bitte prüfen" else "")
     }
     var ingrPhoto by remember { mutableStateOf<android.net.Uri?>(null) }
     val ingrCam = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
@@ -1296,7 +1300,8 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
             // Ergänzung im Profil merken bzw. entfernen
             val sinceKey = Supplements.parseSince(since) ?: ""
             var prof = profile
-            if (isSupp) prof = Supplements.upsert(prof, (Supplements.find(prof, name) ?: Supp(name.trim())).copy(name = name.trim(), ingr = Supplements.INGR.keys.filter { it in ingr }, since = sinceKey, amount = dose.trim()))
+            if (isSupp) prof = Supplements.upsert(prof, (Supplements.find(prof, name) ?: Supp(name.trim())).copy(name = name.trim(), ingr = Supplements.INGR.keys.filter { it in ingr }, since = sinceKey, amount = dose.trim(),
+                amounts = amts.filterKeys { it in ingr }.mapNotNull { (k, v) -> v.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.let { k to it } }.toMap()))
             else if (Supplements.isSupp(prof, name)) prof = Supplements.remove(prof, name)
             if (prof != profile) repo.saveProfile(prof)
             repo.save((existing ?: Med(ts = 0, name = "", dose = "", kind = "")).copy(id = existing?.id ?: newId(), ts = time.resolve(), name = name.trim(), dose = dose.trim(), kind = if (daily) "regelmäßig" else kind, note = note.trim(), pzn = p))
@@ -1370,9 +1375,33 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
                 Supplements.INGR.forEach { (k, v) -> FilterChip(selected = k in ingr, onClick = { ingr = if (k in ingr) ingr - k else ingr + k }, label = { Text(v.label) }) }
             }
-            Supplements.INGR.filterKeys { it in ingr }.values.map { it.hint }.takeIf { it.isNotEmpty() }?.let { h ->
+            // Mengen pro Tagesportion (optional) – damit die Hinweise eingeordnet werden können
+            val withLimit = Supplements.INGR.filter { (k, v) -> k in ingr && (v.limit != null || k == "q10") }
+            if (withLimit.isNotEmpty()) {
+                Label("Menge pro Tagesportion (optional, steht auf der Packung)")
+                withLimit.forEach { (k, ing) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                        Text(ing.label, modifier = Modifier.weight(1f))
+                        OutlinedTextField(amts[k] ?: "", { t -> amts = amts + (k to t.filter { it.isDigit() || it == ',' || it == '.' }.take(7)) }, singleLine = true,
+                            suffix = { Text(ing.unit) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.width(150.dp))
+                    }
+                }
+                Muted("Am schnellsten: Nährwerttabelle der Packung mit „Zutaten fotografieren“ lesen lassen und prüfen.", Modifier.padding(top = 4.dp))
+            }
+            val ctxTotals = Supplements.totals(profile)
+            Supplements.INGR.filterKeys { it in ingr }.map { (k, ing) ->
+                val own = amts[k]?.replace(',', '.')?.toDoubleOrNull()
+                // Summe: andere Präparate plus dieses
+                val others = (ctxTotals[k] ?: 0.0) - (Supplements.find(profile, name)?.amounts?.get(k) ?: 0.0)
+                val sum = own?.let { it + others }
+                val lv = sum?.let { Supplements.level(k, it) }
+                Triple(ing, lv, if (own != null && others > 0) "zusammen mit deinen anderen Ergänzungen" else null)
+            }.takeIf { it.isNotEmpty() }?.let { rows ->
                 Surface(shape = RoundedCornerShape(12.dp), color = LocalExtra.current.soft, modifier = Modifier.padding(top = 8.dp)) {
-                    Column(Modifier.padding(12.dp)) { h.forEach { Text("• $it", fontSize = 14.sp) } }
+                    Column(Modifier.padding(12.dp)) { rows.forEach { (ing, lv, also) ->
+                        Text("• " + (lv?.let { "${ing.label}: ${it.text}" + (also?.let { a -> " ($a)" } ?: "") + " " } ?: "") + ing.hint, fontSize = 14.sp,
+                            color = if (lv?.level == 2) LocalExtra.current.warn else androidx.compose.ui.graphics.Color.Unspecified, modifier = Modifier.padding(vertical = 2.dp))
+                    } }
                 }
             }
             OutlinedTextField(since, { since = it }, label = { Text("Nehme ich seit (Monat), z. B. 12.2025") }, singleLine = true,
