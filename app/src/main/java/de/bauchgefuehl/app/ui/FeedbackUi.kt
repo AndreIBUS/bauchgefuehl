@@ -34,9 +34,12 @@ fun FeedbackScreen(load: (suspend (android.content.Context) -> List<Feedback.Msg
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
     val list = rememberLazyListState()
+    // Für die Benachrichtigung bei einer Antwort
+    val notifPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
     suspend fun reload() { msgs = load?.invoke(ctx) ?: Feedback.thread(ctx); Feedback.markRead(ctx, msgs); loading = false; if (msgs.isNotEmpty()) list.scrollToItem(msgs.size) }
-    LaunchedEffect(Unit) { reload() }
+    // Beim Öffnen laden und, solange der Chat offen ist, alle 30 Sekunden nach Antworten schauen
+    LaunchedEffect(Unit) { reload(); while (load == null) { kotlinx.coroutines.delay(30_000); runCatching { reload() } } }
     val fmt = remember { DateTimeFormatter.ofPattern("d.M. HH:mm") }
 
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -52,9 +55,11 @@ fun FeedbackScreen(load: (suspend (android.content.Context) -> List<Feedback.Msg
             items(msgs) { m ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = if (m.admin) Alignment.Start else Alignment.End) {
                     Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp))
-                        .background(if (m.admin) MaterialTheme.colorScheme.surfaceContainerHigh else LocalExtra.current.soft).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        if (m.kind.isNotEmpty()) Text(Feedback.KINDS[m.kind] ?: m.kind, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text(m.body)
+                        .background(if (m.admin) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        // Farben ausdrücklich setzen, sonst ist die Schrift im dunklen Design schwarz auf dunkel
+                        val fg = if (m.admin) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                        if (m.kind.isNotEmpty()) Text(Feedback.KINDS[m.kind] ?: m.kind, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (m.admin) fg else MaterialTheme.colorScheme.primary)
+                        Text(m.body, color = fg)
                     }
                     Muted((if (m.admin) "André · " else "") + Instant.ofEpochMilli(m.ts).atZone(ZoneId.systemDefault()).format(fmt), Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                 }
@@ -72,7 +77,9 @@ fun FeedbackScreen(load: (suspend (android.content.Context) -> List<Feedback.Msg
                         scope.launch {
                             val dev = if (withDevice) "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}" else null
                             Feedback.send(ctx, kind, text.trim(), version, dev)
-                                .onSuccess { text = ""; reload() }
+                                .onSuccess { text = ""; reload(); de.bauchgefuehl.app.FeedbackCheck.schedule(ctx)
+                                    if (android.os.Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                                        notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
                                 .onFailure { err = it.message ?: "Senden hat nicht geklappt. Bist du online?" }
                             busy = false
                         }

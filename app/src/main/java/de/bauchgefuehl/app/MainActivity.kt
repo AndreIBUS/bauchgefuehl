@@ -31,6 +31,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     private val openMood = mutableStateOf(false)
     private val openMeal = mutableStateOf(false)
     private val openToilet = mutableStateOf(false)
+    private val openFeedback = mutableStateOf(false)
 
     /** Hochformat festhalten oder der Drehung des Geräts folgen (Einstellungen → Darstellung). */
     private fun applyOrientation() {
@@ -48,6 +49,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         MedReminder.schedule(this)
         CalmNotify.restore(this)
         AutoBackup.schedule(this)
+        FeedbackCheck.schedule(this)
         handle(intent)
         val repo = Repo(applicationContext)
         prefs = Prefs(applicationContext)
@@ -57,7 +59,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             androidx.compose.runtime.LaunchedEffect(prefs.portrait) { applyOrientation() }
             val d = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, prefs.fontScale(d.fontScale))) {
-                Box { App(repo, prefs, openMood, openMeal, openToilet); if (AppLock.locked.value) LockScreen(this@MainActivity) }
+                Box { App(repo, prefs, openMood, openMeal, openToilet, openFeedback); if (AppLock.locked.value) LockScreen(this@MainActivity) }
             }
         } }
     }
@@ -72,12 +74,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             "mood" -> { openMood.value = true; Reminders.dismiss(this) }
             "meal" -> openMeal.value = true
             "toilet" -> openToilet.value = true
+            "feedback" -> openFeedback.value = true
         }
     }
 }
 
 @Composable
-fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: MutableState<Boolean> = mutableStateOf(false), openToilet: MutableState<Boolean> = mutableStateOf(false)) {
+fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: MutableState<Boolean> = mutableStateOf(false), openToilet: MutableState<Boolean> = mutableStateOf(false), openFeedback: MutableState<Boolean> = mutableStateOf(false)) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val entries by repo.entries.collectAsStateWithLifecycle(emptyList())
@@ -90,6 +93,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
     var tourBack by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(openMood.value) { if (openMood.value) { edit = Edit.O(null); openMood.value = false } }
+    LaunchedEffect(openFeedback.value) { if (openFeedback.value) { edit = Edit.F; openFeedback.value = false } }
     LaunchedEffect(openToilet.value) { if (openToilet.value) { edit = Edit.T; openToilet.value = false } }
     LaunchedEffect(openMeal.value) { if (openMeal.value) { tab = 0; edit = Edit.M(null); openMeal.value = false } }
     // Health Connect bei jedem Öffnen abgleichen (höchstens einmal pro Minute; 90 Tage einmal täglich, sonst die letzten 10 Tage)
@@ -201,7 +205,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
                 }) { edit = it }
                 1 -> StatsScreen(analysis, prefs, { q -> scope.launch { repo.saveProfile(profile.copy(questions = q)) } }) { edit = Edit.R }
                 2 -> ProfileScreen(profile, dishes, { id -> scope.launch { repo.delete(id) } }, entries.filterIsInstance<de.bauchgefuehl.app.data.Med>(), analysis, onSetup = { edit = Edit.W }, onTour = { edit = Edit.U(0) }) { p -> scope.launch { repo.saveProfile(p); Toast.makeText(ctx, "Profil gespeichert", Toast.LENGTH_SHORT).show() } }
-                else -> androidx.compose.runtime.CompositionLocalProvider(de.bauchgefuehl.app.ui.LocalCollapsibleCards provides true) { SettingsScreen(repo, prefs, dishes, onEditDish = { edit = Edit.G(it) }, onSetup = { edit = Edit.W }, onTour = { edit = Edit.U(0) }, onFeedback = { edit = Edit.F }) { analysis } }
+                else -> androidx.compose.runtime.CompositionLocalProvider(de.bauchgefuehl.app.ui.LocalCollapsibleCards provides true) { SettingsScreen(repo, prefs, dishes, onEditDish = { edit = Edit.G(it) }, onSetup = { edit = Edit.W }, onTour = { edit = Edit.U(0) }, onFeedback = { edit = Edit.F }, feedbackUnread = feedbackUnread) { analysis } }
             }
         }
     }

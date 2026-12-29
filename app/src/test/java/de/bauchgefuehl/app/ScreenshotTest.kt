@@ -367,9 +367,12 @@ class ScreenshotTest {
         val msgs = listOf(
             de.bauchgefuehl.app.data.Feedback.Msg(now - 7_200_000, false, "wunsch", "Könnte man bei Mahlzeiten noch „scharf/sehr gewürzt“ auswählen?"),
             de.bauchgefuehl.app.data.Feedback.Msg(now - 3_600_000, true, "", "Gute Idee, danke! Ist ab Version 0.42.7 drin – unter „Enthaltene Auslöser“."))
-        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.FeedbackScreen({ msgs }) {} } }
+        val theme = mutableStateOf("light")
+        rule.setContent { BauchTheme(theme.value) { de.bauchgefuehl.app.ui.FeedbackScreen({ msgs }) {} } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/24a-feedback.png")
+        theme.value = "dark"; rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/24b-feedback-dunkel.png")
     }
 
     @Test fun medRoutine() {

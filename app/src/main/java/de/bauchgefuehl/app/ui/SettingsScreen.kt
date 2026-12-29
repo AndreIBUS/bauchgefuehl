@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
-fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onEditDish: (de.bauchgefuehl.app.data.Dish?) -> Unit = {}, onSetup: () -> Unit = {}, onTour: () -> Unit = {}, onFeedback: () -> Unit = {}, analysis: () -> Analysis) {
+fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.data.Dish> = emptyList(), onEditDish: (de.bauchgefuehl.app.data.Dish?) -> Unit = {}, onSetup: () -> Unit = {}, onTour: () -> Unit = {}, onFeedback: () -> Unit = {}, feedbackUnread: Int = 0, analysis: () -> Analysis) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
@@ -92,7 +92,9 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
         val fbOnline by produceState(false) { value = de.bauchgefuehl.app.data.Feedback.online() }
         if (fbOnline) SectionCard("Feedback & Wünsche") {
             Muted("Fehler, Ideen oder Fragen direkt an André, den Entwickler – als kleiner Chat. Ohne Namen und ohne Konto.")
-            Button(onClick = onFeedback, modifier = Modifier.padding(top = 10.dp)) { Text("Nachricht schreiben") }
+            if (feedbackUnread > 0) Text("💬 " + (if (feedbackUnread == 1) "Eine neue Antwort" else "$feedbackUnread neue Antworten") + " von André",
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = androidx.compose.material3.MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+            Button(onClick = onFeedback, modifier = Modifier.padding(top = 10.dp)) { Text(if (feedbackUnread > 0) "Antwort lesen" else "Nachricht schreiben") }
         }
 
         SectionCard("Health Connect") {

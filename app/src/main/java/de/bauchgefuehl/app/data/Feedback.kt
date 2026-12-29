@@ -65,5 +65,8 @@ object Feedback {
 
     /** Antworten des Entwicklers, die noch nicht gelesen wurden. */
     fun unread(c: Context, msgs: List<Msg>): Int { val seen = sp(c).getLong("seen", 0); return msgs.count { it.admin && it.ts > seen } }
-    fun markRead(c: Context, msgs: List<Msg>) { msgs.filter { it.admin }.maxOfOrNull { it.ts }?.let { sp(c).edit().putLong("seen", it).apply() } }
+    fun markRead(c: Context, msgs: List<Msg>) {
+        msgs.filter { it.admin }.maxOfOrNull { it.ts }?.let { sp(c).edit().putLong("seen", it).putLong("notified", maxOf(it, sp(c).getLong("notified", 0))).apply() }
+        runCatching { de.bauchgefuehl.app.FeedbackCheck.cancelNotification(c) }
+    }
 }
