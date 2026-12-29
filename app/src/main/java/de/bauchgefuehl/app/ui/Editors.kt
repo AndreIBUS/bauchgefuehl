@@ -953,13 +953,21 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
                 Button(onClick = { stopTimer() }) { Text("Jetzt ist Ruhe") }
             } else {
                 NumField("Minuten", duration, { duration = it }, Modifier.weight(1f), decimal = false)
-                if (existing == null && CalmTimer.state.value == null) OutlinedButton(onClick = {
+                if (existing == null) OutlinedButton(onClick = {
                     if (android.os.Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                         notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    // Läuft noch eine ältere Stoppuhr: deren Eintrag bekommt die Minuten bis jetzt, dann neu starten
+                    CalmTimer.state.value?.let { old ->
+                        val m = CalmTimer.minutes(old)
+                        old.stoolId?.let { sid -> scope.launch { (repo.entriesOnce().firstOrNull { it.id == sid } as? Stool)?.let { st -> repo.save(st.copy(duration = m)) } } }
+                    }
                     CalmTimer.start(ctx); timerStart = CalmTimer.state.value!!.start
                 }) { Text("Stoppuhr starten") }
             }
         }
+        val other = CalmTimer.state.value?.takeIf { timerStart == 0L && existing == null }
+        if (other != null) Muted("Eine ältere Stoppuhr läuft noch seit " + java.time.Instant.ofEpochMilli(other.start).atZone(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5) +
+            " Uhr. „Stoppuhr starten“ beendet sie (ihr Eintrag bekommt die Minuten bis jetzt) und startet neu.", Modifier.padding(top = 4.dp))
         Muted(if (timerStart > 0) "Du kannst jetzt speichern – die Uhr läuft weiter, auch wenn du die App schließt, und ist oben in der Statusleiste zu sehen. Stoppen mit „Jetzt ist Ruhe“ im Tagebuch oder direkt in der Benachrichtigung."
             else "Vom Drang bis der Bauch wieder ruhig ist, inklusive weiterer Gänge. Optional, auch später nachtragbar.")
         LabeledSlider("Bauchschmerz", pain, 0..10, { pain = it })

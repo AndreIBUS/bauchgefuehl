@@ -91,6 +91,8 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         item { val now = java.time.LocalTime.now(); Header(Greeting.hello(now.hour), Greeting.prompt(now.hour, entries.filter { it.ts.localDate() == today }), kicker = today.long()) }
         if (update != null) item { SectionCard { UpdateBox(update, onSkipUpdate) } }
+        // Laufende Stoppuhr „Ruhe im Bauch“ immer oben zeigen (war beim Design-Umbau verloren gegangen)
+        if (calm != null) item { CalmCard(calm, entries.filterIsInstance<Stool>().firstOrNull { it.id == calm.stoolId }, onCalm, onEdit) }
         if (feedbackUnread > 0) item {
             SectionCard {
                 Text(if (feedbackUnread == 1) "💬 Neue Antwort auf dein Feedback" else "💬 $feedbackUnread neue Antworten auf dein Feedback", fontWeight = FontWeight.Bold)

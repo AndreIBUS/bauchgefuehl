@@ -20,7 +20,10 @@ object CalmTimer {
         if (!loaded) {
             loaded = true
             val s = sp(c).getLong("calm_start", 0L)
-            state.value = if (s > 0) Running(s, sp(c).getString("calm_id", null)) else null
+            // Länger als 12 Stunden vergessen: verwerfen, sonst blockiert sie neue Stoppuhren
+            if (s > 0 && System.currentTimeMillis() - s > 12 * 3_600_000L) sp(c).edit().remove("calm_start").remove("calm_id").remove("calm_hidden").apply()
+            val s2 = sp(c).getLong("calm_start", 0L)
+            state.value = if (s2 > 0) Running(s2, sp(c).getString("calm_id", null)) else null
         }
         return state.value
     }

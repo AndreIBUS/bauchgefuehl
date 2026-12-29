@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.43.1
+- Stoppuhr „Ruhe im Bauch“: Karte mit „Jetzt ist Ruhe“ wieder oben im Tagebuch; „Stoppuhr starten“ ist immer da, eine vergessene alte Uhr wird beendet
+
 ## 0.43.0
 - Neu: Feedback & Wünsche als Chat direkt an den Entwickler (Einstellungen) – ohne Namen und ohne Konto
 - Neue Antworten erscheinen oben im Tagebuch
