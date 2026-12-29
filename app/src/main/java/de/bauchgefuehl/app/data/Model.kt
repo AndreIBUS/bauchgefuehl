@@ -49,6 +49,10 @@ data class Meal(
     val ean: String = "", val note: String = "",
     /** Manuell eingegebenes Fett gesamt (g); hat Vorrang vor der Berechnung. */
     val fatManual: Double? = null,
+    /** Warum gegessen (freiwillig): hunger, gewohnheit, lust, stress, gesellschaft. */
+    val why: String? = null,
+    /** Hastig gegessen (schnell, wenig gekaut). */
+    val hasty: Boolean = false,
 ) : Entry() {
     override val type get() = "meal"
     val kcal get() = items.sumOf { it.kcal }
@@ -223,7 +227,8 @@ object Codec {
             "meal" -> Meal(id, ts, o.s("meal"),
                 (o.optJSONArray("items") ?: JSONArray()).let { a ->
                     (0 until a.length()).map { a.getJSONObject(it) }.map(::item)
-                }, o.strs("tags"), o.s("ean"), o.s("note"), o.dOrNull("fatManual"))
+                }, o.strs("tags"), o.s("ean"), o.s("note"), o.dOrNull("fatManual"),
+                o.optString("why").ifBlank { null }, o.optBoolean("hasty"))
             "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration") ?: o.iOrNull("calm"), o.iOrNull("bristolEnd"), o.iOrNull("odor"), o.optString("color").ifEmpty { null }, o.iOrNull("amount"), o.strs("spots"))
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
                 o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"), o.dOrNull("temp"), o.iOrNull("wakes"), o.iOrNull("sleepScore"), o.optString("bed").ifEmpty { null }, o.optString("up").ifEmpty { null }, o.iOrNull("bpSys"), o.iOrNull("bpDia"), o.iOrNull("glucose"))
@@ -242,6 +247,7 @@ object Codec {
                 put("meal", e.meal); put("kcal", Math.round(e.kcal)); put("tags", arr(e.tags)); put("ean", e.ean); put("note", e.note)
                 put("items", JSONArray(e.items.map(::itemJson)))
                 put("fatManual", e.fatManual ?: JSONObject.NULL); put("fat", e.fat ?: JSONObject.NULL)
+                e.why?.let { put("why", it) }; if (e.hasty) put("hasty", true)
             }
             is Stool -> { put("bristol", e.bristol); put("urgency", e.urgency); put("pain", e.pain); put("bloating", e.bloating); put("flags", arr(e.flags)); put("note", e.note); if (e.spots.isNotEmpty()) put("spots", arr(e.spots))
                 put("duration", e.duration ?: JSONObject.NULL); e.bristolEnd?.let { put("bristolEnd", it) }; e.odor?.let { put("odor", it) }; e.color?.let { put("color", it) }; e.amount?.let { put("amount", it) } }

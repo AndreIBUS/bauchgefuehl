@@ -117,4 +117,18 @@ class HistoryTest {
         val m = HealthDay.merge(o, n)
         assertEquals(5000L, m.steps); assertEquals(420, m.sleepMin); assertEquals("23:00", m.sleepStart); assertEquals(96.0, m.spo2!!, 0.01); assertEquals(57, m.restHr)
     }
+
+    @Test fun mealWhyHasty() {
+        val m = Meal(ts = 1_000_000L, meal = "Mittagessen", items = emptyList(), tags = emptyList(), why = "stress", hasty = true)
+        val back = Codec.parse(Codec.toJson(m)) as Meal
+        assertEquals("stress", back.why); assertTrue(back.hasty)
+        val old = Codec.parse(Codec.toJson(Meal(ts = 1L, meal = "Snack", items = emptyList(), tags = emptyList()))) as Meal
+        assertNull(old.why); assertFalse(old.hasty)
+        // Auswertung: 3 Mahlzeiten aus Stress, danach jeweils auffälliger Stuhl
+        val H = 3_600_000L
+        val e = (0 until 3).flatMap { d -> val t = 1_800_000_000_000L + d * 30 * H
+            listOf(Meal(ts = t, meal = "Mittagessen", items = emptyList(), tags = emptyList(), why = "stress"), Stool(ts = t + 3 * H, bristol = 6, urgency = 7, pain = 3, bloating = 2, flags = emptyList(), note = "")) }
+        val a = de.bauchgefuehl.app.logic.Analysis(e, emptyList(), Profile())
+        assertTrue(a.life.any { it.label == "Aus Stress/Frust gegessen" && it.n == 3 })
+    }
 }

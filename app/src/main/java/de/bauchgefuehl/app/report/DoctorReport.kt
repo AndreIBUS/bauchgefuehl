@@ -422,7 +422,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         val life = a.life
         val watch = a.watchSummary()
         val out = a.outing
-        if (life.isEmpty() && watch == null && out == null) return
+        if (life.isEmpty() && watch == null && out == null && a.eating == null) return
         b += Heading("Lebensstil, Medikamente und Alltag", "Anteil auffälliger Stuhlgänge in den 24 Std. danach (bei Medikamenten 2–48 Std.). Gesamt: ${pct(a.badShare)}.")
         if (life.isNotEmpty()) {
             val w = listOf(0.55f, 0.2f, 0.25f)
@@ -437,6 +437,10 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
             b += Gap(4f)
             if (o.outDays > 0) b += TextBlock("**Erwartungsangst:** an ${o.outDays} Tagen mit Terminen/Unterwegs ${o.visitsOut.de()} Toilettengänge pro Tag (${o.emptyOut.de()} ohne Erfolg), an anderen Tagen ${o.visitsHome.de()} (${o.emptyHome.de()}).", bullet = "•")
             o.avgAnx?.let { b += TextBlock("Sorge, ob eine Toilette erreichbar ist: im Schnitt ${it.de()}/10" + (o.visits3hAnx?.let { v -> "; 3 Std. nach großer Sorge ${v.de()} Toilettengänge" } ?: "") + (o.visits3hCalm?.let { v -> " vs. ${v.de()} bei wenig Sorge" } ?: "") + ".", bullet = "•") }
+        }
+        a.eating?.let { (share, hasty) ->
+            b += TextBlock("**Anlass der Mahlzeiten:** " + K.WHY.entries.filter { share[it.key] != null }.sortedByDescending { share[it.key] }
+                .joinToString(", ") { "${it.value} ${pct(share[it.key])}" } + (if (hasty > 0) "; hastig gegessen: ${hasty}×" else ""), before = 4f)
         }
         watch?.let { b += TextBlock(it.replace("Uhr/Health Connect:", "**Uhr (Health Connect, letzte 30 Tage):**"), before = 4f, bullet = "•") }
         if (a.sickDays.isNotEmpty()) b += TextBlock("Infekt/Fieber an ${a.moods.filter { it.sick }.map { it.ts.localDate() }.distinct().size} Tagen notiert (im Verlauf rot hinterlegt); diese Tage und jeweils der Folgetag zählen nicht zur Auslöser-Suche.", bullet = "•")

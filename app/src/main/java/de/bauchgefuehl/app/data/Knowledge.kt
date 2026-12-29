@@ -8,6 +8,10 @@ object K {
         "kaffee" to "Kaffee", "alkohol" to "Alkohol", "kohlensaeure" to "Kohlensäure", "suessstoff" to "Süßstoff", "ballast" to "Viel Ballaststoffe",
         "kalt" to "Gekühlt", "eis" to "Mit Eiswürfeln",
     )
+    /** Warum gegessen (freiwillig, bei Mahlzeiten). */
+    val WHY = linkedMapOf("hunger" to "Hunger", "gewohnheit" to "Gewohnheit/feste Zeit", "lust" to "Lust/Appetit", "stress" to "Stress/Frust", "gesellschaft" to "Gesellschaft")
+    val WHY_ROW = mapOf("hunger" to "Aus Hunger gegessen", "gewohnheit" to "Aus Gewohnheit gegessen", "lust" to "Aus Lust/Appetit gegessen",
+        "stress" to "Aus Stress/Frust gegessen", "gesellschaft" to "In Gesellschaft gegessen")
     /** Nur bei Getränken angeboten. */
     val DRINK_TAGS = setOf("kalt", "eis")
 

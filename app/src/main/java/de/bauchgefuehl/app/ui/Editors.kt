@@ -74,6 +74,8 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     var ean by remember { mutableStateOf(existing?.ean ?: "") }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var fatManual by remember { mutableStateOf((existing?.fatManual ?: template?.fatManual)?.g() ?: "") }
+    var why by remember { mutableStateOf(existing?.why) }
+    var hasty by remember { mutableStateOf(existing?.hasty ?: false) }
     var q by remember { mutableStateOf("") }
     var online by remember { mutableStateOf<List<OpenFoodFacts.Product>>(emptyList()) }
     // Favoriten (Herz): sofort lokal, gespeichert im Profil
@@ -270,7 +272,8 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             if (items.isEmpty() && note.isBlank()) { Toast.makeText(ctx, "Füge mindestens ein Lebensmittel oder eine Notiz hinzu", Toast.LENGTH_SHORT).show(); return@EditorScaffold }
             scope.launch {
                 val ts = time.resolve()
-                val m = Meal(existing?.id ?: newId(), ts, meal, items.toList(), tags.filter { meal == "Getränk" || it !in K.DRINK_TAGS }, ean.trim(), note.trim(), fatManual.toDoubleDe())
+                val m = Meal(existing?.id ?: newId(), ts, meal, items.toList(), tags.filter { meal == "Getränk" || it !in K.DRINK_TAGS }, ean.trim(), note.trim(), fatManual.toDoubleDe(),
+                    why.takeIf { meal != "Getränk" }, hasty && meal != "Getränk")
                 repo.save(m)
                 InputLog.meal(m, de.bauchgefuehl.app.logic.Intake.day(listOf(m)))
                 for (mm in profile.mealMeds) {
@@ -539,6 +542,14 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         if (aiHidden.isNotEmpty()) Muted("Vielleicht versteckt enthalten (zum Übernehmen antippen): " + aiHidden.joinToString(", ") { K.TAGS[it] ?: it }, Modifier.padding(top = 6.dp).clickable { tags = tags + aiHidden; aiHidden = emptyList() })
 
         if (dishMode) { Spacer(Modifier.height(24.dp)); return@EditorScaffold }
+        if (meal != "Getränk") {
+            Label("Warum gegessen? (freiwillig)")
+            ChipsSingle(K.WHY.values.toList(), K.WHY[why] ?: "") { v -> val k = K.WHY.entries.first { it.value == v }.key; why = if (why == k) null else k }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                Checkbox(hasty, { hasty = it })
+                Text("Hastig gegessen (schnell, wenig gekaut)", modifier = Modifier.clickable { hasty = !hasty })
+            }
+        }
         profile.mealMeds.forEach { mm ->
             MealMedCard(mm, items.toList(), fatCalc, fatManual, { fatManual = it }, takenMap[mm.id]) { n -> if (n == null) takenMap.remove(mm.id) else takenMap[mm.id] = n }
         }

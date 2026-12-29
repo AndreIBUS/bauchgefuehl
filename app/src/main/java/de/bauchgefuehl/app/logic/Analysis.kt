@@ -253,6 +253,11 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
 
     /** Anspannung laut Uhr (aus HRV und Ruhepuls) je Tag. */
     val bodyStress by lazy { BodyStress.of(days, moods) }
+    /** Anlass der Mahlzeiten (Anteile) und Zahl hastiger Mahlzeiten; null bei unter 5 Angaben. */
+    val eating: Pair<Map<String, Double>, Int>? by lazy {
+        val w = meals.filter { it.why != null && it.meal != "Getränk" }
+        if (w.size < 5) null else w.groupingBy { it.why!! }.eachCount().mapValues { it.value.toDouble() / w.size } to meals.count { it.hasty }
+    }
     /** Alle Blutzuckerwerte (mg/dl): Tageshöchstwerte aus Health Connect und Messungen von Hand. */
     val glucoseValues: List<Double> by lazy { days.mapNotNull { it.glucoseMax } + moods.mapNotNull { it.glucose?.toDouble() } }
     /** Blutdruck: (systolisch, diastolisch) aus Health Connect und von Hand. */
@@ -267,6 +272,10 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             val g = dayValues.filter { f(it.value) }.keys
             if (g.size >= 2) out += LifeRow(label, g.size, "Tage", rate(g.map { d -> win(d.startMs(), 0, 24 * H) }))
         }
+        // Essverhalten: Anlass der Mahlzeit und hastiges Essen (24 Std. danach)
+        K.WHY.forEach { (k, _) -> val g = healthyMeals.filter { it.why == k }
+            if (g.size >= 3) out += LifeRow(K.WHY_ROW.getValue(k), g.size, "Mahlzeiten", rate(g.map { win(it.ts, 0, 24 * H) })) }
+        healthyMeals.filter { it.hasty }.let { g -> if (g.size >= 3) out += LifeRow("Hastig gegessen", g.size, "Mahlzeiten", rate(g.map { win(it.ts, 0, 24 * H) })) }
         if (practices.size >= 2) out += LifeRow("Nach einer Übung", practices.size, "Übungen", rate(practices.map { win(it.ts, 0, 24 * H) }))
         moodGroup("Stress hoch (7–10)") { it.stress >= 7 }
         moodGroup("Stress niedrig (1–4)") { it.stress <= 4 }
