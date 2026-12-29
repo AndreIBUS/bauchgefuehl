@@ -16,6 +16,12 @@ PHP 8 + MySQL, z. B. bei all-inkl. Läuft unter `https://bauchgefuehl.speedy-pic
 
 Die Tabellen legt der Server beim ersten Aufruf selbst an.
 
+## Als App aufs Handy
+`https://bauchgefuehl.speedy-pics.de/admin/` in Chrome öffnen, anmelden („Auf diesem Gerät angemeldet bleiben“ an lassen),
+dann **⋮ → Zum Startbildschirm hinzufügen** (oder „App installieren“). Sie öffnet sich danach im Vollbild mit eigenem Symbol.
+Die Liste aktualisiert sich alle 2 Minuten; neue Unterhaltungen stehen oben, die Zahl „neu“ steht im Kopf.
+Abmelden beendet auch „angemeldet bleiben“; ein neues Admin-Passwort meldet alle Geräte ab.
+
 ## Schutz vor Spam und Bots
 - Nur die App wird angenommen (eigene Kennung im Aufruf), Texte höchstens 4000 Zeichen.
 - Grenzen: 15 Nachrichten pro Stunde je Unterhaltung, 30 pro Stunde je Internetanschluss, höchstens 5 neue Unterhaltungen pro Tag je Anschluss.
