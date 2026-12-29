@@ -461,21 +461,42 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 ResultRow("„${t.take(40)}“ selbst eintragen", "Nährwerte von der Packung eingeben", icon = false) { addItem(Item(t, 0.0, 100.0, null), K.tagsFromText(t)); editIdx = items.size - 1 }
             }
         } else {
-            var myOpen by remember { mutableStateOf(false) }
-            var recentOpen by remember { mutableStateOf(false) }
             val recent = remember(entries) { entries.filterIsInstance<Meal>().filter { it.id != existing?.id && !it.id.startsWith("water-") }.sortedByDescending { it.ts }
                 .flatMap { it.items }.distinctBy { it.name.lowercase() }.take(12) }
-            var favOpen by remember { mutableStateOf(true) }
-            if (favs.isNotEmpty()) Collapsible("♥ Favoriten" + if (favUse.isNotEmpty()) " · passend zu: $meal" else "", favs.size, favOpen, { favOpen = it }) {
-                FavUse.sorted(favs, favUse, meal).forEach { f -> FavRow(f, FavUse.hint(favUse, f), true, { toggleFav(f.item, f.tags) }) { addItem(f.item, f.tags, "Favorit übernommen"); if (f.ean.isNotBlank()) ean = f.ean } }
-            }
-            if (dishes.isNotEmpty()) Collapsible("Meine Gerichte & Lebensmittel", dishes.size, myOpen, { myOpen = it }) {
-                dishes.forEach { d -> DishRow(d, isFav(d.name), { toggleFav(d.asItem(), d.tags) }) { addItem(d.asItem(), d.tags) } }
-            }
-            if (recent.isNotEmpty()) Collapsible("Zuletzt gegessen", recent.size, recentOpen, { recentOpen = it }) {
-                recent.forEach { r -> val rt = K.FOODS.firstOrNull { f -> f.name == r.name }?.tags ?: K.tagsFromText(r.name)
-                    ResultRow(r.name, (Portions.describe(r.name, r.g)?.let { "$it · " } ?: "") + "${r.g.roundToInt()} g · ${r.kcal.roundToInt()} kcal",
-                        fav = isFav(r.name), onFav = { toggleFav(r, rt) }) { addItem(r, rt) } }
+            // Drei Reiter nebeneinander (wie Tabellenblätter): erst zu, ein Tipp klappt die Liste auf
+            var sheet by remember { mutableStateOf<String?>(null) }
+            val tabs = listOfNotNull(
+                ("fav" to "♥ Favoriten" to favs.size).takeIf { favs.isNotEmpty() },
+                ("my" to "Gerichte" to dishes.size).takeIf { dishes.isNotEmpty() },
+                ("recent" to "Zuletzt" to recent.size).takeIf { recent.isNotEmpty() })
+            if (tabs.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    tabs.forEach { (kl, n) -> val (k, l) = kl; val on = sheet == k
+                        Surface(onClick = { sheet = if (on) null else k }, modifier = Modifier.weight(1f),
+                            shape = if (on) RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp) else RoundedCornerShape(14.dp),
+                            color = if (on) LocalExtra.current.soft else MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            Column(Modifier.padding(vertical = 10.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(l, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Unspecified, maxLines = 1, softWrap = false,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text("$n", fontSize = 13.sp, color = LocalExtra.current.muted)
+                            }
+                        }
+                    }
+                }
+                if (sheet != null) Surface(color = LocalExtra.current.soft, shape = RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(start = 8.dp, end = 4.dp, bottom = 6.dp)) {
+                        when (sheet) {
+                            "fav" -> {
+                                if (favUse.isNotEmpty()) Muted("Sortiert passend zu: $meal", Modifier.padding(start = 4.dp, top = 6.dp))
+                                FavUse.sorted(favs, favUse, meal).forEach { f -> FavRow(f, FavUse.hint(favUse, f), true, { toggleFav(f.item, f.tags) }) { addItem(f.item, f.tags, "Favorit übernommen"); if (f.ean.isNotBlank()) ean = f.ean } }
+                            }
+                            "my" -> dishes.forEach { d -> DishRow(d, isFav(d.name), { toggleFav(d.asItem(), d.tags) }) { addItem(d.asItem(), d.tags) } }
+                            else -> recent.forEach { r -> val rt = K.FOODS.firstOrNull { f -> f.name == r.name }?.tags ?: K.tagsFromText(r.name)
+                                ResultRow(r.name, (Portions.describe(r.name, r.g)?.let { "$it · " } ?: "") + "${r.g.roundToInt()} g · ${r.kcal.roundToInt()} kcal",
+                                    fav = isFav(r.name), onFav = { toggleFav(r, rt) }) { addItem(r, rt) } }
+                        }
+                    }
+                }
             }
         }
 
@@ -484,6 +505,8 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 6.dp)) {
                 Text(if (dishMode) "Zutaten" else meal, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 items.forEachIndexed { i, it ->
+                    // Dezente Trennlinie zwischen den Positionen
+                    if (i > 0) HorizontalDivider(Modifier.padding(top = 8.dp, end = 8.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .7f))
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp).then(if (i == items.size - 1) Modifier.bringIntoViewRequester(lastReq) else Modifier)) {
                         Column(Modifier.weight(1f).clickable { editIdx = i }) {
                             Text(it.name, fontWeight = FontWeight.SemiBold, maxLines = 2)

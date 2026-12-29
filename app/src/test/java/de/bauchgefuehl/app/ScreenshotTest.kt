@@ -529,6 +529,9 @@ class ScreenshotTest {
         } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/15a-favoriten-leer.png")
+        rule.onNodeWithText("♥ Favoriten").performClick(); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/15c-reiter-offen.png")
+        rule.onNodeWithText("♥ Favoriten").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Lebensmittel, Gericht oder Marke").performTextInput("hafer")
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/15b-favoriten-suche.png")

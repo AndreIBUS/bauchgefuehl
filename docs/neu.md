@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.44.1
+- Mahlzeit: Favoriten, Gerichte und Zuletzt als drei Reiter nebeneinander, Antippen klappt auf
+- Dezente Linien zwischen den Lebensmitteln einer Mahlzeit
+
 ## 0.44.0
 - Mahlzeit: freiwillig „Warum gegessen?“ (Hunger, Gewohnheit, Lust, Stress/Frust, Gesellschaft) und „Hastig gegessen“
 - Auswertung und Arztbericht vergleichen das Essverhalten mit dem Bauch
