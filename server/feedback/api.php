@@ -24,8 +24,17 @@ $t = $st->fetch();
 
 if ($a === 'thread') {
     if (!$t) out(['messages' => []]);
-    $m = $pdo->prepare('SELECT ts, sender, kind, body FROM messages WHERE thread_id = ? ORDER BY ts, id'); $m->execute([$t['id']]);
-    out(['messages' => $m->fetchAll()]);
+    $m = $pdo->prepare('SELECT id, ts, sender, kind, body FROM messages WHERE thread_id = ? ORDER BY ts, id'); $m->execute([$t['id']]);
+    $imgs = img_map($pdo, (int)$t['id']);
+    out(['messages' => array_map(fn($r) => ['ts' => (int)$r['ts'], 'sender' => $r['sender'], 'kind' => $r['kind'], 'body' => $r['body'],
+        'images' => $imgs[(int)$r['id']] ?? []], $m->fetchAll())]);
+}
+
+// Bild einer Nachricht – nur aus der eigenen Unterhaltung
+if ($a === 'img') {
+    if (!$t) out(['error' => 'img'], 404);
+    header_remove('Content-Type');
+    img_send($pdo, (int)($_GET['id'] ?? 0), (int)$t['id']);
 }
 
 if ($a === 'send' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -42,7 +51,8 @@ if ($a === 'send' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $in = json_decode(file_get_contents('php://input') ?: '', true) ?: [];
     $body = trim((string)($in['text'] ?? ''));
     $kind = (string)($in['kind'] ?? '');
-    if ($body === '' || mb_strlen($body) > (int)$c['max_len']) out(['error' => 'text'], 400);
+    $images = array_slice(array_filter((array)($in['images'] ?? []), 'is_string'), 0, MAX_IMAGES);
+    if (($body === '' && !$images) || mb_strlen($body) > (int)$c['max_len']) out(['error' => 'text'], 400);
     if (!isset(KINDS[$kind])) $kind = '';
     $now = time();
     if (!$t) {
@@ -58,11 +68,13 @@ if ($a === 'send' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             ->execute([$now, mb_substr((string)($in['version'] ?? $t['version']), 0, 20), $tid]);
     }
     $pdo->prepare("INSERT INTO messages (thread_id, ts, sender, kind, body) VALUES (?,?, 'user', ?, ?)")->execute([$tid, $now, $kind, $body]);
+    $mid = (int)$pdo->lastInsertId(); $nimg = 0;
+    foreach ($images as $b64) if (img_save($pdo, $mid, $tid, (string)base64_decode($b64, true))) $nimg++;
     $pdo->prepare('UPDATE threads SET unread = 1 WHERE id = ?')->execute([$tid]);
     if (!empty($c['notify_to'])) {
         $subj = '=?UTF-8?B?' . base64_encode('Bauchgefühl-Feedback' . ($kind ? ' (' . KINDS[$kind] . ')' : '')) . '?=';
         $url = 'https://' . $_SERVER['HTTP_HOST'] . dirname($_SERVER['SCRIPT_NAME']) . '/admin/?t=' . $tid;
-        @mail($c['notify_to'], $subj, mb_substr($body, 0, 1000) . "\n\nAntworten: $url",
+        @mail($c['notify_to'], $subj, mb_substr($body, 0, 1000) . ($nimg ? "\n\n[$nimg Bild(er) angehängt]" : '') . "\n\nAntworten: $url",
             "From: {$c['notify_from']}\r\nContent-Type: text/plain; charset=UTF-8");
     }
     out(['ok' => true]);

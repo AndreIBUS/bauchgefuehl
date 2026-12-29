@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.45.0
+- Feedback: bis zu 3 Bilder anhängen (z. B. Screenshots), Antworten können auch Bilder enthalten
+
 ## 0.44.2
 - Feedback: Benachrichtigung bei einer Antwort, Hinweis in den Einstellungen
 - Chat im dunklen Design gut lesbar

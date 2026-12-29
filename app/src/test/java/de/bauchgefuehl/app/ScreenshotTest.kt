@@ -366,9 +366,15 @@ class ScreenshotTest {
         val now = System.currentTimeMillis()
         val msgs = listOf(
             de.bauchgefuehl.app.data.Feedback.Msg(now - 7_200_000, false, "wunsch", "Könnte man bei Mahlzeiten noch „scharf/sehr gewürzt“ auswählen?"),
-            de.bauchgefuehl.app.data.Feedback.Msg(now - 3_600_000, true, "", "Gute Idee, danke! Ist ab Version 0.42.7 drin – unter „Enthaltene Auslöser“."))
+            de.bauchgefuehl.app.data.Feedback.Msg(now - 3_600_000, true, "", "Gute Idee, danke! Ist ab Version 0.42.7 drin – unter „Enthaltene Auslöser“."),
+            de.bauchgefuehl.app.data.Feedback.Msg(now - 600_000, false, "fehler", "Hier hängt die Anzeige:", listOf(1, 2)))
+        // Testbild statt Download
+        val img = android.graphics.Bitmap.createBitmap(300, 500, android.graphics.Bitmap.Config.ARGB_8888).apply {
+            android.graphics.Canvas(this).apply { drawColor(0xFFF4F5F9.toInt()); drawRect(0f, 0f, 300f, 90f, android.graphics.Paint().apply { color = 0xFF7B3F78.toInt() })
+                drawRect(30f, 140f, 270f, 260f, android.graphics.Paint().apply { color = 0xFFFF8A3D.toInt() }) } }
+        val bytes = java.io.ByteArrayOutputStream().also { img.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
         val theme = mutableStateOf("light")
-        rule.setContent { BauchTheme(theme.value) { de.bauchgefuehl.app.ui.FeedbackScreen({ msgs }) {} } }
+        rule.setContent { BauchTheme(theme.value) { de.bauchgefuehl.app.ui.FeedbackScreen({ msgs }, { _, _ -> bytes }) {} } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/24a-feedback.png")
         theme.value = "dark"; rule.waitForIdle()

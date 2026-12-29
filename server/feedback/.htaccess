@@ -7,3 +7,5 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   Require all denied
 </FilesMatch>
 Options -Indexes
+# Bilder nie direkt ausliefern (nur über api.php bzw. admin)
+RewriteRule ^files/ - [F,L]

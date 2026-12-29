@@ -40,18 +40,27 @@ if (empty($_SESSION['ok'])) {
 }
 
 $pdo = db();
+if (isset($_GET['img'])) img_send($pdo, (int)$_GET['img'], null);
 function csrf_ok(): bool { return hash_equals($_SESSION['csrf'] ?? '', (string)($_POST['csrf'] ?? '')); }
 $csrf = '<input type="hidden" name="csrf" value="' . h($_SESSION['csrf']) . '">';
 
 $tid = (int)($_GET['t'] ?? 0);
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && csrf_ok() && $tid) {
-    if (isset($_POST['reply']) && trim($_POST['reply']) !== '') {
+    // Hochgeladene Bilder (höchstens MAX_IMAGES)
+    $files = [];
+    if (!empty($_FILES['imgs']['tmp_name']) && is_array($_FILES['imgs']['tmp_name']))
+        foreach ($_FILES['imgs']['tmp_name'] as $i => $tmp) if ($tmp && is_uploaded_file($tmp) && ($_FILES['imgs']['error'][$i] ?? 1) === UPLOAD_ERR_OK) $files[] = $tmp;
+    $files = array_slice($files, 0, MAX_IMAGES);
+    if (isset($_POST['reply']) && (trim($_POST['reply']) !== '' || $files)) {
         $pdo->prepare("INSERT INTO messages (thread_id, ts, sender, body) VALUES (?,?, 'admin', ?)")->execute([$tid, time(), trim($_POST['reply'])]);
+        $mid = (int)$pdo->lastInsertId();
+        foreach ($files as $tmp) img_save($pdo, $mid, $tid, (string)file_get_contents($tmp));
         $pdo->prepare('UPDATE threads SET updated = ?, unread = 0 WHERE id = ?')->execute([time(), $tid]);
     }
     if (isset($_POST['block'])) $pdo->prepare('UPDATE threads SET blocked = 1 - blocked, unread = 0 WHERE id = ?')->execute([$tid]);
     if (isset($_POST['close'])) $pdo->prepare('UPDATE threads SET closed = 1 - closed, unread = 0 WHERE id = ?')->execute([$tid]);
     if (isset($_POST['delete'])) {
+        img_delete_thread($pdo, $tid);
         $pdo->prepare('DELETE FROM messages WHERE thread_id = ?')->execute([$tid]);
         $pdo->prepare('DELETE FROM threads WHERE id = ?')->execute([$tid]);
         header('Location: ./'); exit;
@@ -66,12 +75,17 @@ if ($tid) {
     if (!$t) { header('Location: ./'); exit; }
     $pdo->prepare('UPDATE threads SET unread = 0 WHERE id = ?')->execute([$tid]);
     $m = $pdo->prepare('SELECT * FROM messages WHERE thread_id = ? ORDER BY ts, id'); $m->execute([$tid]);
+    $imgs = img_map($pdo, $tid);
     $html = '<div class="bar"><a href="./" class="back">‹ Alle</a><b>#' . $tid . '</b><span></span></div><div class="meta">#' . $tid . ' · App ' . h($t['version']) . ($t['device'] ? ' · ' . h($t['device']) : '') . ' · seit ' . when((int)$t['created']) . '</div>';
     foreach ($m as $r) {
         $html .= '<div class="msg ' . $r['sender'] . '">' . ($r['kind'] ? '<span class="kind">' . h(KINDS[$r['kind']] ?? $r['kind']) . '</span>' : '')
-            . nl2br(h($r['body'])) . '<div class="ts">' . ($r['sender'] === 'admin' ? 'Du · ' : '') . when((int)$r['ts']) . '</div></div>';
+            . nl2br(h($r['body']))
+            . (isset($imgs[(int)$r['id']]) ? '<div class="imgs">' . implode('', array_map(fn($i) => '<a href="?img=' . $i . '" target="_blank"><img src="?img=' . $i . '" loading="lazy" alt="Bild"></a>', $imgs[(int)$r['id']])) . '</div>' : '')
+            . '<div class="ts">' . ($r['sender'] === 'admin' ? 'Du · ' : '') . when((int)$r['ts']) . '</div></div>';
     }
-    $html .= '<form method="post" class="reply">' . $csrf . '<textarea name="reply" rows="4" placeholder="Antwort schreiben …" required></textarea><button class="wide">Antworten</button></form>'
+    $html .= '<form method="post" class="reply" enctype="multipart/form-data">' . $csrf . '<textarea name="reply" rows="4" placeholder="Antwort schreiben …"></textarea>'
+        . '<label class="file">📎 Bilder anhängen (bis ' . MAX_IMAGES . ')<input type="file" name="imgs[]" accept="image/*" multiple onchange="this.parentNode.dataset.n=this.files.length?this.files.length+\' ausgewählt\':\'\'"></label>'
+        . '<button class="wide">Antworten</button></form>'
         . '<form method="post" class="row wrap">' . $csrf . '<button name="close" class="ghost">' . ($t['closed'] ? 'Wieder öffnen' : 'Als erledigt markieren') . '</button>'
         . '<button name="block" class="ghost danger">' . ($t['blocked'] ? 'Sperre aufheben' : 'Als Spam sperren') . '</button>'
         . '<button name="delete" class="ghost danger" onclick="return confirm(\'Unterhaltung endgültig löschen?\')">Löschen</button></form>';
@@ -95,7 +109,7 @@ if (!$rows) $html .= '<p class="meta empty">Hier ist nichts.</p>';
 foreach ($rows as $r) {
     $html .= '<a class="item' . ($r['unread'] ? ' new' : '') . ($r['closed'] ? ' closed' : '') . '" href="?t=' . $r['id'] . '"><div class="ihead"><b>#' . $r['id']
         . ($r['kind'] ? ' · ' . h(KINDS[$r['kind']] ?? '') : '') . '</b><span class="meta">' . when((int)$r['updated']) . '</span></div>'
-        . '<div class="last">' . ($r['lastfrom'] === 'admin' ? '<span class="meta">Du: </span>' : '') . h(mb_strimwidth((string)$r['last'], 0, 160, '…')) . '</div>'
+        . '<div class="last">' . ($r['lastfrom'] === 'admin' ? '<span class="meta">Du: </span>' : '') . (trim((string)$r['last']) === '' ? '📷 Bild' : h(mb_strimwidth((string)$r['last'], 0, 160, '…'))) . '</div>'
         . '<div class="meta">' . $r['n'] . ' Nachr.' . ($r['unread'] ? ' · <b class="hot">wartet auf Antwort</b>' : '') . ($r['closed'] ? ' · erledigt' : '') . '</div></a>';
 }
 page(($neu ? "($neu) " : '') . 'Feedback', $html, true);
@@ -121,5 +135,7 @@ button{background:#FF8A3D;color:#fff;border:0;border-radius:24px;padding:12px 20
 .meta{color:#777;font-size:.88em}.hot{color:#E0661A}.empty{text-align:center;margin-top:40px}
 .msg{background:#fff;padding:11px 15px;border-radius:16px;margin:10px 40px 10px 0}.msg.admin{background:#FFE6D5;margin:10px 0 10px 40px}
 .ts{color:#888;font-size:.8em;margin-top:4px}.kind{display:inline-block;background:#3A2A66;color:#fff;border-radius:10px;padding:1px 8px;font-size:.8em;margin-right:6px}
-.reply{position:sticky;bottom:0;background:#F4F5F9;padding-top:6px}.err{color:#b00}
+.reply{position:sticky;bottom:0;background:#F4F5F9;padding-top:6px}
+.imgs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.imgs img{width:110px;height:110px;object-fit:cover;border-radius:10px;display:block}
+.file{display:block;color:#7B3F78;font-weight:600;margin:2px 0 10px;cursor:pointer}.file input{display:none}.file[data-n]:not([data-n=""])::after{content:" · " attr(data-n);color:#777;font-weight:400}.err{color:#b00}
 </style><body><?= $body ?></body></html><?php }
