@@ -1257,6 +1257,28 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
     var pznInfo by remember { mutableStateOf<String?>(null) }
     var daily by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
+    // Nahrungsergänzung: Art, Inhaltsstoffe, seit wann (in profile.supps je Präparat gespeichert)
+    var suppTouched by remember { mutableStateOf(existing != null) }
+    var isSupp by remember { mutableStateOf(existing?.let { Supplements.isSupp(profile, it.name) } ?: false) }
+    var ingr by remember { mutableStateOf(existing?.let { Supplements.find(profile, it.name)?.ingr?.toSet() } ?: emptySet()) }
+    var since by remember { mutableStateOf(existing?.let { Supplements.find(profile, it.name)?.since?.let(Supplements::sinceLabel) } ?: "") }
+    var ingrInfo by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(name) {
+        val s = Supplements.find(profile, name)
+        if (s != null) { isSupp = true; ingr = s.ingr.toSet(); since = Supplements.sinceLabel(s.since) }
+        else if (!suppTouched) isSupp = Supplements.looksLikeSupp(name)
+        if (isSupp && ingr.isEmpty()) ingr = Supplements.detect(name).toSet()
+    }
+    fun readIngr(text: String, from: String) {
+        val found = Supplements.detect(text)
+        ingr = ingr + found
+        ingrInfo = if (found.isEmpty()) "$from: keine der bekannten Inhaltsstoffe gefunden. Tippe sie unten selbst an."
+            else "$from erkannt: " + found.joinToString(", ") { Supplements.INGR[it]!!.label }
+    }
+    var ingrPhoto by remember { mutableStateOf<android.net.Uri?>(null) }
+    val ingrCam = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) ingrPhoto?.let { u -> scope.launch { runCatching { LabelReader.read(ctx, u) }.onSuccess { readIngr(it.text, "Foto") }.onFailure { ingrInfo = "Foto ließ sich nicht lesen." } } }
+    }
     val inRoutine = name.trim().takeIf { it.isNotEmpty() }?.let { n -> MedRoutine.defaults(profile).keys.any { it.equals(n, true) } }
     val known = remember(entries) { entries.filterIsInstance<Med>().filter { it.pzn.isNotBlank() }.sortedByDescending { it.ts } }
     fun applyPzn(p: String) {
@@ -1265,14 +1287,20 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
         pznInfo = if (prev != null) { if (name.isBlank()) name = prev.name; if (dose.isBlank()) dose = prev.dose; "Bekannt: ${prev.name}" }
             else "PZN $p erkannt. Name und Dosis bitte einmal eintragen – beim nächsten Scan werden sie übernommen."
     }
-    EditorScaffold("Medikament", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
+    EditorScaffold(if (isSupp) "Nahrungsergänzung" else "Medikament", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         if (name.isBlank()) { Toast.makeText(ctx, "Bitte einen Namen eingeben", Toast.LENGTH_SHORT).show(); return@EditorScaffold }
         val p = if (pzn.isBlank()) "" else Pzn.normalize(pzn)?.takeIf(Pzn::valid)
         if (p == null) { Toast.makeText(ctx, "Die PZN ist ungültig (Prüfziffer passt nicht)", Toast.LENGTH_SHORT).show(); return@EditorScaffold }
         InputLog.add("Medikament gespeichert: ${name.trim()}", "Dosis: ${dose.trim()} · $kind" + if (p.isNotBlank()) " · PZN $p" else "")
         scope.launch {
+            // Ergänzung im Profil merken bzw. entfernen
+            val sinceKey = Supplements.parseSince(since) ?: ""
+            var prof = profile
+            if (isSupp) prof = Supplements.upsert(prof, (Supplements.find(prof, name) ?: Supp(name.trim())).copy(name = name.trim(), ingr = Supplements.INGR.keys.filter { it in ingr }, since = sinceKey, amount = dose.trim()))
+            else if (Supplements.isSupp(prof, name)) prof = Supplements.remove(prof, name)
+            if (prof != profile) repo.saveProfile(prof)
             repo.save((existing ?: Med(ts = 0, name = "", dose = "", kind = "")).copy(id = existing?.id ?: newId(), ts = time.resolve(), name = name.trim(), dose = dose.trim(), kind = if (daily) "regelmäßig" else kind, note = note.trim(), pzn = p))
-            if (daily && inRoutine == false) repo.saveProfile(profile.copy(meds = (profile.meds.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() } + name.trim()).joinToString(", ")))
+            if (daily && inRoutine == false) repo.saveProfile(prof.copy(meds = (profile.meds.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() } + name.trim()).joinToString(", ")))
             onDone()
         }
     }) {
@@ -1315,7 +1343,41 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
         MedSuggestions(entries, profile, name, hidePlan = true) { n, d -> name = n; if (d != null) dose = d
             if (pzn.isBlank()) known.firstOrNull { it.name.equals(n, true) }?.let { pzn = it.pzn } }
         OutlinedTextField(name, { name = it }, label = { Text("z. B. Buscopan, Loperamid, Flohsamen") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(dose, { dose = it }, label = { Text("Dosis, z. B. 10 mg oder 1 Tablette") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        OutlinedTextField(dose, { dose = it }, label = { Text(if (isSupp) "Menge, z. B. 1 Portion, 2 Kapseln oder 400 mg" else "Dosis, z. B. 10 mg oder 1 Tablette") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        Label("Art")
+        ChipsSingle(listOf("Medikament", "Nahrungsergänzung"), if (isSupp) "Nahrungsergänzung" else "Medikament") { suppTouched = true; isSupp = it == "Nahrungsergänzung"
+            if (isSupp && ingr.isEmpty()) ingr = Supplements.detect(name).toSet() }
+        if (isSupp) {
+            Label("Für den Bauch wichtige Inhaltsstoffe (optional)")
+            Muted("Bei Kombipräparaten das antippen, was auf der Packung steht – oder die Packung lesen lassen.")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                OutlinedButton(onClick = {
+                    val opts = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8).build()
+                    scope.launch {
+                        val code = runCatching { GmsBarcodeScanning.getClient(ctx, opts).startScan().await().rawValue }.getOrNull() ?: return@launch
+                        runCatching { OpenFoodFacts.byBarcode(code) }.onSuccess { p ->
+                            if (p == null || (p.ingredients.isBlank() && p.name.isBlank())) ingrInfo = "Die Packung ist nicht in Open Food Facts. Fotografiere die Zutatenliste."
+                            else { if (name.isBlank()) name = p.name; readIngr(p.name + " " + p.ingredients, "Open Food Facts") }
+                        }.onFailure { ingrInfo = "Keine Verbindung zu Open Food Facts." }
+                    }
+                }) { Text("Strichcode") }
+                OutlinedButton(onClick = {
+                    val f = java.io.File(ctx.cacheDir, "photos").apply { mkdirs() }.let { java.io.File(it, "zutaten.jpg") }
+                    ingrPhoto = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f); ingrCam.launch(ingrPhoto!!)
+                }) { Text("Zutaten fotografieren") }
+            }
+            ingrInfo?.let { Muted(it, Modifier.padding(top = 4.dp)) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+                Supplements.INGR.forEach { (k, v) -> FilterChip(selected = k in ingr, onClick = { ingr = if (k in ingr) ingr - k else ingr + k }, label = { Text(v.label) }) }
+            }
+            Supplements.INGR.filterKeys { it in ingr }.values.map { it.hint }.takeIf { it.isNotEmpty() }?.let { h ->
+                Surface(shape = RoundedCornerShape(12.dp), color = LocalExtra.current.soft, modifier = Modifier.padding(top = 8.dp)) {
+                    Column(Modifier.padding(12.dp)) { h.forEach { Text("• $it", fontSize = 14.sp) } }
+                }
+            }
+            OutlinedTextField(since, { since = it }, label = { Text("Nehme ich seit (Monat), z. B. 12.2025") }, singleLine = true,
+                isError = Supplements.parseSince(since) == null, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+        }
         if (existing == null && inRoutine == false) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("Nehme ich jeden Tag", fontWeight = FontWeight.SemiBold)

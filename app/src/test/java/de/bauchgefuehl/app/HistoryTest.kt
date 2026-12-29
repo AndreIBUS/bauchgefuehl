@@ -131,4 +131,29 @@ class HistoryTest {
         val a = de.bauchgefuehl.app.logic.Analysis(e, emptyList(), Profile())
         assertTrue(a.life.any { it.label == "Aus Stress/Frust gegessen" && it.n == 3 })
     }
+
+    @Test fun supplements() {
+        assertEquals("2025-12", Supplements.parseSince("12.2025")); assertEquals("2025-03", Supplements.parseSince("3/25")); assertNull(Supplements.parseSince("irgendwann"))
+        assertEquals("12/2025", Supplements.sinceLabel("2025-12"))
+        assertEquals(400.0 to "mg", Supplements.amountOf("400 mg")); assertEquals(2.0 to "Kapseln", Supplements.amountOf("2 Kapseln"))
+        assertTrue(Supplements.looksLikeSupp("Orthomol Fertil plus")); assertFalse(Supplements.looksLikeSupp("Candesartan"))
+        assertEquals(listOf("magnesium", "zink"), Supplements.detect("Zutaten: Magnesiumcitrat, Zinkgluconat, Überzugsmittel"))
+        // Profil speichert Ergänzungen
+        val p = Profile(supps = listOf(Supp("Magnesium 400", listOf("magnesium"), "2025-12", "1 Tablette", 123L)))
+        val back = Codec.parseProfile(Codec.profileJson(p))
+        assertEquals(p.supps, back.supps)
+        // Auswertung: an Tagen mit Magnesium weicher Stuhl
+        val z = java.time.ZoneId.systemDefault(); val d0 = java.time.LocalDate.now().minusDays(20)
+        val meds = mutableListOf<Med>(); val stools = mutableListOf<Stool>()
+        for (i in 0 until 20) { val d = d0.plusDays(i.toLong()); val t = d.atTime(9, 0).atZone(z).toInstant().toEpochMilli()
+            val on = i % 2 == 0
+            if (on) meds += Med(ts = t, name = "Magnesium 400", dose = "1 Tablette", kind = "regelmäßig")
+            stools += Stool(ts = t + 3_600_000, bristol = if (on) 6 else 4, urgency = 3, pain = 1, bloating = 1, flags = emptyList(), note = "") }
+        val r = Supplements.analyze(p.supps[0].copy(pauseFrom = null), meds, stools, stools.map { java.time.Instant.ofEpochMilli(it.ts).atZone(z).toLocalDate() }.toSet())
+        assertNotNull(r.withWithout); assertEquals(10, r.withWithout!!.a.days)
+        assertTrue(r.note!!.contains("weicher"))
+        // In der Pause erinnert die Routine nicht
+        val pp = Profile(meds = "Magnesium 400", supps = listOf(Supp("Magnesium 400", pauseFrom = System.currentTimeMillis())))
+        assertFalse(MedRoutine.defaults(pp).containsKey("Magnesium 400"))
+    }
 }

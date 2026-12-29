@@ -23,7 +23,8 @@ import de.bauchgefuehl.app.logic.*
 import java.time.LocalDate
 
 @Composable
-fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQuestions: ((List<de.bauchgefuehl.app.data.DocQuestion>) -> Unit)? = null, onReintro: () -> Unit = {}) {
+fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQuestions: ((List<de.bauchgefuehl.app.data.DocQuestion>) -> Unit)? = null,
+                onSupps: ((List<de.bauchgefuehl.app.data.Supp>) -> Unit)? = null, onReintro: () -> Unit = {}) {
     val ex = LocalExtra.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -163,6 +164,7 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
                 fx.forEach { (n, t) -> Text("• $n: $t", modifier = Modifier.padding(vertical = 3.dp)) }
             }
         }
+        if (a.supps.isNotEmpty()) item { SuppCard(a, onSupps) }
         prefs?.let { p -> item { DoctorReportCard(a, p, onQuestions) } }
         item { StudiesCard(a) }
         item { AiAssessment(a) }
@@ -346,4 +348,54 @@ fun BodyCard(a: Analysis) {
             }
         }
     }
+}
+
+/** Nahrungsergänzung: je Präparat Regelmäßigkeit, Vergleiche, bekannte Wirkung und Test-Pause. */
+@Composable
+private fun SuppCard(a: Analysis, onSupps: ((List<de.bauchgefuehl.app.data.Supp>) -> Unit)?) {
+    val S = de.bauchgefuehl.app.data.Supplements
+    SectionCard("Nahrungsergänzung") {
+        Explain("Wie wird das ausgewertet?", "Was man täglich nimmt, lässt sich nicht „nach der Einnahme“ auswerten. Verglichen werden deshalb Tage mit und ohne Einnahme, " +
+            "die Zeit vor und nach dem Beginn und eine Test-Pause. Gezählt werden auffällige Stuhlgänge, Stuhlform (Bristol, 4 = ideal) und Bauchschmerz (0–10). Infekttage zählen nicht mit.")
+        a.supps.forEachIndexed { i, r ->
+            val s = r.supp
+            if (i > 0) HorizontalDivider(Modifier.padding(vertical = 10.dp))
+            Text(s.name, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            Muted(listOfNotNull(s.amount.takeIf { it.isNotBlank() }, s.since.takeIf { it.isNotBlank() }?.let { "seit " + S.sinceLabel(it) },
+                "an ${r.taken30} der letzten 30 Tage eingetragen").joinToString(" · "))
+            s.ingr.takeIf { it.isNotEmpty() }?.let { Muted("Enthält u. a.: " + it.mapNotNull { k -> S.INGR[k]?.label }.joinToString(", ")) }
+            listOfNotNull(r.pause, r.beforeAfter, r.withWithout).forEach { c -> CmpRows(c) }
+            if (r.doses.isNotEmpty()) {
+                Text("Nach Menge", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                r.doses.forEach { (k, st) -> Text("• $k: ${statText(st)}", fontSize = 14.sp) }
+            }
+            if (r.pause == null && r.beforeAfter == null && r.withWithout == null)
+                Muted(if (r.first == null) "Noch keine Einnahme eingetragen." else "Noch kein Vergleich möglich: Es fehlen Tage ohne Einnahme oder Einträge von vor dem Beginn. Eine Test-Pause hilft.", Modifier.padding(top = 6.dp))
+            r.note?.let { Text(it, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp)) }
+            r.hints.forEach { Text("• $it", fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp)) }
+            if (onSupps != null) {
+                val now = S.paused(s)
+                when {
+                    now -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                        Text("Test-Pause läuft: Tag ${S.pauseDay(s)} von ${S.PAUSE_DAYS}", modifier = Modifier.weight(1f))
+                        TextButton(onClick = { onSupps(a.profile.supps.map { if (it.name == s.name) it.copy(pauseFrom = null) else it }) }) { Text("Abbrechen") }
+                    }
+                    else -> OutlinedButton(onClick = { onSupps(a.profile.supps.map { if (it.name == s.name) it.copy(pauseFrom = System.currentTimeMillis()) else it }) },
+                        modifier = Modifier.padding(top = 6.dp)) { Text(if (s.pauseFrom != null) "Neue Test-Pause (${S.PAUSE_DAYS} Tage)" else "Test-Pause starten (${S.PAUSE_DAYS} Tage)") }
+                }
+                if (!now && s.pauseFrom == null) Muted("Während der Pause erinnert die App nicht daran. Ärztlich verordnete Mittel nur nach Rücksprache weglassen.")
+            }
+        }
+    }
+}
+
+private fun statText(s: de.bauchgefuehl.app.data.Supplements.Stat) = listOfNotNull(
+    s.bad?.let { "${Math.round(it * 100)} % auffällig" }, s.bristol?.let { "Bristol %.1f".format(it).replace('.', ',') }, s.pain?.let { "Schmerz %.1f".format(it).replace('.', ',') }
+).joinToString(" · ") + " (${s.days} Tage)"
+
+@Composable
+private fun CmpRows(c: de.bauchgefuehl.app.data.Supplements.Cmp) {
+    Text(c.label, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+    Text("• ${c.aName}: ${statText(c.a)}", fontSize = 14.sp)
+    Text("• ${c.bName}: ${statText(c.b)}", fontSize = 14.sp)
 }

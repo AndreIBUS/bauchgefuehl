@@ -39,6 +39,8 @@ object MedRoutine {
             }
         }
         p.meds.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() && out.keys.none { k -> k.equals(it, true) } }.forEach { out[it] = setOf(0) }
+        // Ergänzungen in der Test-Pause nicht anbieten und nicht erinnern
+        p.supps.filter { Supplements.paused(it) }.forEach { s -> out.keys.filter { it.equals(s.name, true) }.forEach { out.remove(it) } }
         return out
     }
 

@@ -137,11 +137,26 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         val known = medRows.map { it[0].lowercase() }
         a.meds.filter { it.mealId == null }.groupBy { it.name.trim().lowercase() }.filter { (k, _) -> known.none { kn -> kn == k || kn.startsWith(k.substringBefore(' ')) } }
             .forEach { (_, g) -> medRows += listOf(g.first().name, g.first().dose, "", g.first().kind, "${g.size}×") }
+        // Nahrungsergänzung steht in einer eigenen Liste
+        medRows.removeAll { Supplements.isSupp(p, it[0]) }
         if (medRows.isEmpty()) b += TextBlock("Keine Medikamente angegeben.")
         else { b += head; medRows.forEachIndexed { i, r -> b += Row(r, listOf(0.34f, 0.15f, 0.13f, 0.24f, 0.14f), zebra = i % 2 == 1, repeatHeader = head) } }
         a.medEffects().takeIf { it.isNotEmpty() }?.let { fx ->
             b += Gap(3f)
             fx.forEach { (n, t) -> b += TextBlock("**$n:** $t", Pdf.small, bullet = "•") }
+        }
+        if (a.supps.isNotEmpty()) {
+            b += Heading("Nahrungsergänzung", "Präparate laut Angabe; Vergleich auffälliger Stuhlgänge, Stuhlform (Bristol) und Bauchschmerz an Tagen mit und ohne Einnahme bzw. vor/nach Beginn.")
+            val w = listOf(0.3f, 0.16f, 0.12f, 0.14f, 0.28f)
+            val sh = Row(listOf("Präparat", "Menge", "seit", "eingetragen", "enthält u. a."), w, header = true)
+            b += sh
+            a.supps.forEachIndexed { i, r -> b += Row(listOf(r.supp.name, r.supp.amount, Supplements.sinceLabel(r.supp.since),
+                "${r.taken30} von 30 Tagen", r.supp.ingr.mapNotNull { Supplements.INGR[it]?.label }.joinToString(", ")), w, zebra = i % 2 == 1, repeatHeader = sh) }
+            fun st(x: Supplements.Stat) = listOfNotNull(x.bad?.let { "${Math.round(it * 100)} % auffällig" }, x.bristol?.let { "Bristol %.1f".format(it) }, x.pain?.let { "Schmerz %.1f".format(it) }).joinToString(", ") + " (${x.days} Tage)"
+            a.supps.forEach { r ->
+                listOfNotNull(r.pause, r.beforeAfter, r.withWithout).forEach { c -> b += TextBlock("**${r.supp.name} – ${c.label}:** ${c.aName} ${st(c.a)}; ${c.bName} ${st(c.b)}", Pdf.small, bullet = "•") }
+                r.note?.let { b += TextBlock("**${r.supp.name}:** $it", Pdf.small, bullet = "•") }
+            }
         }
 
         // Warnzeichen

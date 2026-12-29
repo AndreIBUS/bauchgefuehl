@@ -92,6 +92,13 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
         item { val now = java.time.LocalTime.now(); Header(Greeting.hello(now.hour), Greeting.prompt(now.hour, entries.filter { it.ts.localDate() == today }), kicker = today.long()) }
         if (update != null) item { SectionCard { UpdateBox(update, onSkipUpdate) } }
         // Laufende Stoppuhr „Ruhe im Bauch“ immer oben zeigen (war beim Design-Umbau verloren gegangen)
+        // Laufende Test-Pause einer Nahrungsergänzung
+        profile.supps.filter { Supplements.paused(it) }.forEach { s -> item {
+            SectionCard("Pause: ${s.name}") {
+                Text("Tag ${Supplements.pauseDay(s)} von ${Supplements.PAUSE_DAYS}", fontWeight = FontWeight.Bold)
+                Muted("Bitte in dieser Zeit nicht einnehmen und Stuhlgang wie gewohnt eintragen. Das Ergebnis steht danach in der Auswertung unter „Nahrungsergänzung“.")
+            }
+        } }
         if (calm != null) item { CalmCard(calm, entries.filterIsInstance<Stool>().firstOrNull { it.id == calm.stoolId }, onCalm, onEdit) }
         if (feedbackUnread > 0) item {
             SectionCard {
@@ -101,7 +108,7 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
         }
         item {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null)), Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Medikament", Edit.D(null)))
+                listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null)), Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Einnahme", Edit.D(null)))
                     .forEach { (k, label, e) ->
                         QuickTile(k, label, Modifier.weight(1f)) { onEdit(e) }
                     }
@@ -252,7 +259,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                     }
                 }
                 is Med -> {
-                    Text("Medikament · ${e.name}", fontWeight = FontWeight.Bold)
+                    Text((if (Supplements.isSupp(profile, e.name)) "Ergänzung · " else "Medikament · ") + e.name, fontWeight = FontWeight.Bold)
                     Text(listOf(e.dose, e.kind, e.pzn.takeIf { it.isNotBlank() }?.let { "PZN $it" } ?: "").filter { it.isNotBlank() }.joinToString(" · "), fontSize = 14.sp)
                 }
             }

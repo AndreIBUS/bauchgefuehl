@@ -253,6 +253,12 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
 
     /** Anspannung laut Uhr (aus HRV und Ruhepuls) je Tag. */
     val bodyStress by lazy { BodyStress.of(days, moods) }
+    /** Nahrungsergänzungsmittel: Tage mit/ohne, vorher/nachher, Test-Pause, Mengen und bekannte Wirkung. */
+    val supps: List<Supplements.Result> by lazy {
+        val logged = (stools.map { it.ts.localDate() } + meals.map { it.ts.localDate() } + moods.map { it.ts.localDate() }).toSet() - sickDays
+        val healthy = stools.filter { it.ts.localDate() !in sickDays }
+        profile.supps.map { Supplements.analyze(it, meds, healthy, logged) }
+    }
     /** Anlass der Mahlzeiten (Anteile) und Zahl hastiger Mahlzeiten; null bei unter 5 Angaben. */
     val eating: Pair<Map<String, Double>, Int>? by lazy {
         val w = meals.filter { it.why != null && it.meal != "Getränk" }
@@ -311,7 +317,8 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         moodGroup("Während der Periode") { "periode" in it.flags }
         moodGroup("Wenn etwas ansteht") { m -> m.flags.any { it in K.OUTINGS } }
         moodGroup("Große Toilettensorge") { (it.anx ?: -1) >= 5 }
-        for ((_, g) in meds.groupBy { it.name.trim().lowercase() }) if (g.size >= 2)
+        // Ergänzungen haben ihre eigene Auswertung (Tage mit/ohne, vorher/nachher), nicht 2–48 Std. nach jeder Einnahme
+        for ((_, g) in meds.filter { !Supplements.isSupp(profile, it.name) }.groupBy { it.name.trim().lowercase() }) if (g.size >= 2)
             out += LifeRow("Nach ${g.first().name}", g.size, "Einnahmen", rate(g.map { win(it.ts, 2 * H, 48 * H) }))
         out
     }

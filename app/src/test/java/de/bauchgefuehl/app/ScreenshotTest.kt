@@ -381,6 +381,17 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/24b-feedback-dunkel.png")
     }
 
+    @Test fun supplementEditor() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx)
+        val p = Profile(supps = listOf(Supp("Orthomol Fertil plus", listOf("zink", "vitc", "omega3", "q10", "carnitin", "selen", "bvit"), "2025-12", "1 Portion")))
+        val med = Med(ts = System.currentTimeMillis(), name = "Orthomol Fertil plus", dose = "1 Portion", kind = "regelmäßig")
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.MedEditor(med, listOf(med), p, repo) {} } }
+        rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Für den Bauch wichtige Inhaltsstoffe (optional)")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/25a-ergaenzung.png")
+    }
+
     @Test fun medRoutine() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = Repo(ctx)
