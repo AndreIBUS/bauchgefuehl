@@ -15,8 +15,8 @@ object OpenFoodFacts {
                        val ingredients: String, val tags: List<String>, val carb100: Double? = null, val sugar100: Double? = null,
                        val protein100: Double? = null, val store: String = "", val altName: String = "",
                        /** Läden aus [Shops], zu denen das Produkt passt. */
-                       val shops: Set<String> = emptySet()) {
-        fun item(g: Double = portion) = Item(name, kcal100, g, fat100, carb100, sugar100, protein100, K.sweetenersIn(ingredients))
+                       val shops: Set<String> = emptySet(), val polyol100: Double? = null) {
+        fun item(g: Double = portion) = Item(name, kcal100, g, fat100, carb100, sugar100, protein100, K.sweetenersIn(ingredients), polyol100)
         /**
          * Warnung, wenn der Eintrag widersprüchlich wirkt: anderer Name in anderer Sprache (Ladencodes werden
          * mehrfach vergeben, z. B. „Cocktailtomaten“ mit den Werten eines Rindersteaks) oder Werte, die nicht zum Namen passen.
@@ -60,7 +60,7 @@ object OpenFoodFacts {
         val shops = Shops.of(stores + "," + joined("stores_tags"), joined("brands"))
         return Product(code ?: p.optString("code"), name, brands.split(",").first().trim(), kcal, portion, fat, ing, tags,
             nv("carbohydrates_100g"), nv("sugars_100g"), nv("proteins_100g"),
-            stores.split(",").first().trim().ifBlank { shops.firstOrNull()?.let(Shops::name) ?: "" }, alt, shops)
+            stores.split(",").first().trim().ifBlank { shops.firstOrNull()?.let(Shops::name) ?: "" }, alt, shops, nv("polyols_100g"))
     }
 
     suspend fun byBarcode(code: String): Product? = withContext(Dispatchers.IO) {

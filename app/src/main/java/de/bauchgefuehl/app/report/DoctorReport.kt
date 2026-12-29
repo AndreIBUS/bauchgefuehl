@@ -427,6 +427,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         }
         a.avgDrinks?.let { lines += "Getrunken im Schnitt **${(it / 1000).de()} l** pro Tag (${a.drinksByDay.size} Tage erfasst)" }
         a.drinksBeforeHard?.let { (h, o) -> lines += "Vor/an Tagen mit hartem Stuhl: ${(h / 1000).de()} l, sonst ${(o / 1000).de()} l" }
+        a.intakeOver().takeIf { it.isNotBlank() }?.let { lines += "Über dem Richtwert: $it" }
         Intake.day(a.meals).let { d -> if (a.dayCount > 0 && (d.caffeineMg > 0 || d.alcoholG > 0)) lines += "Koffein im Schnitt ${(d.caffeineMg / a.dayCount).roundToInt()} mg/Tag, Alkohol ${(d.alcoholG / a.dayCount).de()} g/Tag" + if (d.sweetener.isNotEmpty()) ", Süßstoff ${d.sweetener.size}-mal" else "" }
         val freq = a.meals.filter { it.meal != "Getränk" }.flatMap { m -> m.items.map { it.name.trim() } }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount()
             .entries.sortedByDescending { it.value }.take(12)

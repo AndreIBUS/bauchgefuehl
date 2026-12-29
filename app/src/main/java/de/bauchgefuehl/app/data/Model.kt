@@ -7,7 +7,10 @@ import java.util.UUID
 data class Item(val name: String, val kcal100: Double, val g: Double, val fat100: Double? = null,
                 val carb100: Double? = null, val sugar100: Double? = null, val protein100: Double? = null,
                 /** Süßstoffe/Zuckeralkohole laut Zutatenliste, z. B. Aspartam, Sorbit. */
-                val sweet: List<String> = emptyList()) {
+                val sweet: List<String> = emptyList(),
+                /** Mehrwertige Alkohole (Zuckeraustauschstoffe) g pro 100 g laut Nährwerttabelle, falls angegeben. */
+                val polyol100: Double? = null) {
+    val polyol get() = polyol100?.let { it * g / 100 }
     val kcal get() = kcal100 * g / 100
     val fat get() = fat100?.let { it * g / 100 }
     val carb get() = carb100?.let { it * g / 100 }
@@ -211,10 +214,11 @@ object Codec {
     private fun arr(l: List<String>) = JSONArray(l)
 
     fun item(it: JSONObject) = Item(it.s("name"), it.optDouble("kcal100", 0.0), it.optDouble("g", 0.0), it.dOrNull("fat100"),
-        it.dOrNull("carb100"), it.dOrNull("sugar100"), it.dOrNull("protein100"), it.strs("sweet"))
+        it.dOrNull("carb100"), it.dOrNull("sugar100"), it.dOrNull("protein100"), it.strs("sweet"), it.dOrNull("polyol100"))
     fun itemJson(it: Item): JSONObject = JSONObject().put("name", it.name).put("kcal100", it.kcal100).put("g", it.g).put("fat100", it.fat100 ?: JSONObject.NULL).apply {
         it.carb100?.let { v -> put("carb100", v) }; it.sugar100?.let { v -> put("sugar100", v) }; it.protein100?.let { v -> put("protein100", v) }
         if (it.sweet.isNotEmpty()) put("sweet", arr(it.sweet))
+        it.polyol100?.let { v -> put("polyol100", v) }
     }
 
     fun parseDish(o: JSONObject): Dish? = runCatching {

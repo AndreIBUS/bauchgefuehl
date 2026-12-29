@@ -152,7 +152,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 "Zutaten: ${l.ingredients ?: "(nicht gefunden)"}", InputLog.reasons(l.ingredients ?: l.text),
                 l.sweet.takeIf { it.isNotEmpty() }?.let { "Süßungsmittel: " + it.joinToString(", ") })
             tags = tags + l.tags
-            if (l.kcal100 != null || l.fat100 != null) items += Item(q.trim().ifBlank { "Produkt (Foto)" }, l.kcal100 ?: 0.0, 100.0, l.fat100, l.carb100, l.sugar100, l.protein100, l.sweet)
+            if (l.kcal100 != null || l.fat100 != null) items += Item(q.trim().ifBlank { "Produkt (Foto)" }, l.kcal100 ?: 0.0, 100.0, l.fat100, l.carb100, l.sugar100, l.protein100, l.sweet, l.polyol100)
             info = when {
                 l.text.isBlank() -> "Keine Schrift erkannt. Näher ran und scharf stellen."
                 else -> listOfNotNull(
@@ -799,7 +799,8 @@ private fun ItemEditDialog(it0: Item, onDismiss: () -> Unit, onSave: (Item) -> U
     var zu by remember { mutableStateOf(it0.sugar100?.g() ?: "") }
     var ew by remember { mutableStateOf(it0.protein100?.g() ?: "") }
     var sweet by remember { mutableStateOf(it0.sweet) }
-    fun build() = it0.copy(name = name.trim().ifBlank { it0.name }, kcal100 = kc.toDoubleDe() ?: 0.0, fat100 = ft.toDoubleDe(), carb100 = kh.toDoubleDe(), sugar100 = zu.toDoubleDe(), protein100 = ew.toDoubleDe(), sweet = sweet)
+    var po by remember { mutableStateOf(it0.polyol100?.g() ?: "") }
+    fun build() = it0.copy(polyol100 = po.toDoubleDe(), name = name.trim().ifBlank { it0.name }, kcal100 = kc.toDoubleDe() ?: 0.0, fat100 = ft.toDoubleDe(), carb100 = kh.toDoubleDe(), sugar100 = zu.toDoubleDe(), protein100 = ew.toDoubleDe(), sweet = sweet)
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text("Nährwerte pro 100 g") },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -818,6 +819,10 @@ private fun ItemEditDialog(it0: Item, onDismiss: () -> Unit, onSave: (Item) -> U
                     it0.sweet.forEach { sw -> FilterChip(selected = sw in sweet, onClick = { sweet = if (sw in sweet) sweet - sw else sweet + sw }, label = { Text(sw) }) }
                 }
                 Muted("Steht es nicht auf der Packung, antippen zum Entfernen.")
+            }
+            if (it0.sweet.any { it in K.POLYOLS } || it0.polyol100 != null) {
+                NumField("davon mehrwertige Alkohole g", po, { po = it }, Modifier.fillMaxWidth().padding(top = 8.dp))
+                Muted("Zuckeraustauschstoffe wie Sorbit oder Xylit – steht, wenn angegeben, in der Nährwerttabelle. Damit rechnet die App die Tagesmenge aus.")
             }
             TextButton(onClick = { onSaveAsFood(build()) }) { Text("Als eigenes Lebensmittel speichern") }
         } },

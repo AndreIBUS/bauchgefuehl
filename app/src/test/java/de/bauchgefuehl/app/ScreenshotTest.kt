@@ -381,6 +381,16 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/24b-feedback-dunkel.png")
     }
 
+    @Test fun intakeLines() {
+        val t = System.currentTimeMillis()
+        val ms = listOf(Meal(ts = t, meal = "Getränk", items = listOf(Item("Kaffee", 2.0, 400.0), Item("Bier", 43.0, 500.0)), tags = emptyList()),
+            Meal(ts = t, meal = "Snack", items = listOf(Item("Kaugummi zuckerfrei", 200.0, 15.0, sweet = listOf("Sorbit"), polyol100 = 60.0)), tags = emptyList()))
+        rule.setContent { BauchTheme("light") { androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+            de.bauchgefuehl.app.ui.IntakeLines(de.bauchgefuehl.app.logic.Intake.day(ms), 80.0) } } } }
+        rule.waitForIdle(); rule.onNodeWithText("Antippen: Was bedeuten die Richtwerte?").performClick(); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/25c-richtwerte.png")
+    }
+
     @Test fun supplementEditor() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = Repo(ctx)

@@ -326,12 +326,7 @@ private fun DaySummary(meals: List<Meal>, all: List<Entry>, hd: HealthDay?, prof
             MacroBar("Fett", fat, goal?.let { de.bauchgefuehl.app.logic.Energy.fatGoal(it) }, Apricot, Modifier.weight(1f))
         }
         val it = de.bauchgefuehl.app.logic.Intake.day(meals)
-        val extra = listOfNotNull(
-            if (it.caffeineMg >= 1) "Koffein ca. ${it.caffeineMg.roundToInt()} mg" + if (it.caffeineMg > 400) " (über 400 mg)" else "" else null,
-            if (it.alcoholG > 0) "Alkohol ca. ${it.alcoholG.roundToInt()} g (" + it.alcoholBy.entries.joinToString(", ") { (k, v) -> "${k.label} ${v.roundToInt()} g" } + ")" else null,
-            if (it.sweetener.isNotEmpty()) "Süßstoff: ${it.sweetener.joinToString(", ")}" else null,
-        )
-        if (extra.isNotEmpty()) Muted(extra.joinToString(" · "), Modifier.padding(top = 6.dp))
+        IntakeLines(it, hd?.weight)
         if (Flags.fodmap.value) FodmapDay(meals)
         if (meals.isNotEmpty()) profile.mealMeds.forEach { mm ->
             val ids = meals.map { it.id }.toSet()
@@ -712,4 +707,27 @@ private fun CheckDue(kind: String, profile: Profile, onCheck: (Check) -> Unit) {
             IconButton(onClick = { sp.edit().putLong("check_hide_$kind", System.currentTimeMillis()).apply(); hidden = true }) { Icon(Icons.Default.Close, "Ausblenden") }
         }
     }
+}
+
+/** Koffein, Alkohol und Zuckeraustauschstoffe des Tages, eingeordnet gegen Richtwerte. */
+@Composable
+fun IntakeLines(d: de.bauchgefuehl.app.logic.Intake.Day, weightKg: Double?) {
+    val I = de.bauchgefuehl.app.logic.Intake
+    val ex = LocalExtra.current
+    val rows = listOfNotNull(
+        I.caffeineLevel(d, weightKg)?.let { "Koffein ca. ${d.caffeineMg.roundToInt()} mg" + (if (it.short == "auf einmal") " – auf einmal ${it.text}" else " – ${it.text.substringAfter("– ")}") to it },
+        I.alcoholLevel(d)?.let { "Alkohol ca. ${it.text}" + (if (d.alcoholBy.size > 1) " (" + d.alcoholBy.entries.joinToString(", ") { (k, v) -> "${k.label} ${v.roundToInt()} g" } + ")" else "") to it },
+        I.polyolLevel(d)?.let { "Zuckeraustauschstoffe ca. ${it.text}" to it },
+    )
+    var open by remember { mutableStateOf(false) }
+    if (rows.isNotEmpty()) Column(Modifier.padding(top = 6.dp).clickable { open = !open }) {
+        rows.forEach { (t, l) -> Text(t, fontSize = 14.sp, color = if (l.level == 2) ex.warn else ex.muted) }
+        if (open) rows.forEach { (_, l) -> Text("• " + l.why, fontSize = 13.sp, color = ex.muted, modifier = Modifier.padding(top = 2.dp)) }
+        else Text("Antippen: Was bedeuten die Richtwerte?", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+    }
+    val other = listOfNotNull(
+        if (d.polyolUnknown.isNotEmpty()) "Zuckeraustauschstoffe ohne Mengenangabe: ${d.polyolUnknown.joinToString(", ")}" else null,
+        d.sweetener.takeIf { it.isNotEmpty() }?.let { "Süßstoff: ${it.joinToString(", ")}" },
+    )
+    if (other.isNotEmpty()) Muted(other.joinToString(" · "), Modifier.padding(top = 4.dp))
 }

@@ -163,4 +163,23 @@ class HistoryTest {
         assertEquals(350.0, Supplements.totals(two)["magnesium"])
         assertEquals(two.supps, Codec.parseProfile(Codec.profileJson(two)).supps)
     }
+
+    @Test fun intakeLevels() {
+        val I = de.bauchgefuehl.app.logic.Intake
+        val t = System.currentTimeMillis()
+        val beer = Meal(ts = t, meal = "Getränk", items = listOf(Item("Bier", 43.0, 1000.0)), tags = emptyList())
+        val d = I.day(listOf(beer))
+        assertEquals(2, I.alcoholLevel(d)!!.level)            // 1 l Bier ≈ 39 g
+        val coffee = Meal(ts = t, meal = "Getränk", items = listOf(Item("Kaffee", 2.0, 200.0)), tags = emptyList())
+        assertEquals(0, I.caffeineLevel(I.day(listOf(coffee)))!!.level)
+        val gum = Meal(ts = t, meal = "Snack", items = listOf(Item("Kaugummi zuckerfrei", 200.0, 20.0, sweet = listOf("Sorbit"), polyol100 = 60.0),
+            Item("Bonbons", 230.0, 30.0, sweet = listOf("Xylit"))), tags = emptyList())
+        val g = I.day(listOf(gum))
+        assertEquals(12.0, g.polyolG, 0.01); assertEquals(listOf("Bonbons"), g.polyolUnknown)
+        assertEquals(2, I.polyolLevel(g)!!.level)
+        assertEquals(35.0, I.polyolLimit(setOf("Erythrit")), 0.0)
+        val back = Codec.parse(Codec.toJson(gum)) as Meal
+        assertEquals(60.0, back.items[0].polyol100)
+        assertEquals(40.0, de.bauchgefuehl.app.data.LabelReader.parse("Nährwerte je 100 g: Kohlenhydrate 70 g davon mehrwertige Alkohole 40 g").polyol100)
+    }
 }

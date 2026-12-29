@@ -60,7 +60,7 @@ object Nutrition {
     fun repair(i: Item, product: Item? = null): Item? {
         if (!incomplete(i)) return null
         product?.takeIf { it.carb100 != null && it.protein100 != null }?.let { p ->
-            return i.copy(kcal100 = p.kcal100, fat100 = p.fat100 ?: i.fat100, carb100 = p.carb100, sugar100 = p.sugar100, protein100 = p.protein100, sweet = (i.sweet + p.sweet).distinct())
+            return i.copy(kcal100 = p.kcal100, fat100 = p.fat100 ?: i.fat100, carb100 = p.carb100, sugar100 = p.sugar100, protein100 = p.protein100, sweet = (i.sweet + p.sweet).distinct(), polyol100 = p.polyol100 ?: i.polyol100)
         }
         return match(i.name)?.takeIf { it.carb100 != null }?.let { apply(i, it) }
     }

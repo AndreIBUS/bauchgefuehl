@@ -56,6 +56,20 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
 
     val firstTs = entries.minOfOrNull { it.ts }
     val lastTs = entries.maxOfOrNull { it.ts }
+    /** Koffein, Alkohol, Zuckeraustauschstoffe je Tag (ohne Infekttage). */
+    val intakeDays: Map<java.time.LocalDate, Intake.Day> by lazy { healthyMeals.groupBy { it.ts.localDate() }.mapValues { Intake.day(it.value) } }
+
+    /** „Alkohol an 3 Tagen, Koffein an 1 Tag“ – Tage über dem Richtwert. */
+    fun intakeOver(): String {
+        val d = intakeDays.values
+        fun n(x: Int) = if (x == 1) "1 Tag" else "$x Tagen"
+        return listOfNotNull(
+            d.count { (Intake.alcoholLevel(it)?.level ?: 0) == 2 }.takeIf { it > 0 }?.let { "Alkohol (> 20 g) an ${n(it)}" },
+            d.count { (Intake.caffeineLevel(it)?.level ?: 0) == 2 }.takeIf { it > 0 }?.let { "Koffein (> 400 mg bzw. > 200 mg auf einmal) an ${n(it)}" },
+            d.count { (Intake.polyolLevel(it)?.level ?: 0) == 2 }.takeIf { it > 0 }?.let { "Zuckeraustauschstoffe an ${n(it)}" },
+        ).joinToString(", ")
+    }
+
     val dayCount = if (firstTs == null) 0 else Duration.between(firstTs.localDate().atStartOfDay(), lastTs!!.localDate().atStartOfDay()).toDays().toInt() + 1
     val badShare: Double? = if (stools.isEmpty()) null else stools.count { it.bad }.toDouble() / stools.size
     val avgBristol: Double? = if (stools.isEmpty()) null else stools.map { (it.bristol + (it.bristolEnd ?: it.bristol)) / 2.0 }.average()
@@ -278,6 +292,15 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             val g = dayValues.filter { f(it.value) }.keys
             if (g.size >= 2) out += LifeRow(label, g.size, "Tage", rate(g.map { d -> win(d.startMs(), 0, 24 * H) }))
         }
+        // Tage über dem Richtwert für Alkohol, Koffein, Zuckeraustauschstoffe (bis 36 Std. danach)
+        intakeDays.let { days ->
+            listOf<Pair<String, (Intake.Day) -> Boolean>>(
+                "Alkohol über 20 g am Tag" to { d -> (Intake.alcoholLevel(d)?.level ?: 0) == 2 },
+                "Koffein über dem Richtwert" to { d -> (Intake.caffeineLevel(d)?.level ?: 0) == 2 },
+                "Zuckeraustauschstoffe nahe/über dem Richtwert" to { d -> (Intake.polyolLevel(d)?.level ?: 0) >= 1 },
+            ).forEach { (label, f) -> val g = days.filter { f(it.value) }.keys
+                if (g.size >= 2) out += LifeRow(label, g.size, "Tage", rate(g.map { d -> win(d.startMs(), 0, 36 * H) })) }
+        }
         // Essverhalten: Anlass der Mahlzeit und hastiges Essen (24 Std. danach)
         K.WHY.forEach { (k, _) -> val g = healthyMeals.filter { it.why == k }
             if (g.size >= 3) out += LifeRow(K.WHY_ROW.getValue(k), g.size, "Mahlzeiten", rate(g.map { win(it.ts, 0, 24 * H) })) }
@@ -487,6 +510,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         drinksBeforeHard?.let { (h, o) -> sb.appendLine("Vor/an Tagen mit hartem Stuhl (Typ 1–2): ${(h / 1000).de()} l, sonst ${(o / 1000).de()} l") }
         avgDuration?.let { sb.appendLine("Bis wieder Ruhe im Bauch: im Schnitt ${it.roundToInt()} Min.") }
         if (calmUrgent != null || calmNormal != null) sb.appendLine("Bis wieder Ruhe im Bauch: nach starkem Drang ${calmUrgent?.let { "${it.roundToInt()} Min." } ?: "–"}, sonst ${calmNormal?.let { "${it.roundToInt()} Min." } ?: "–"}")
+        intakeOver().takeIf { it.isNotBlank() }?.let { sb.appendLine("Über dem Richtwert: $it") }
         Intake.day(meals).let { d -> if (dayCount > 0 && (d.caffeineMg > 0 || d.alcoholG > 0)) sb.appendLine("Im Schnitt pro Tag: Koffein ${(d.caffeineMg / dayCount).roundToInt()} mg, Alkohol ${(d.alcoholG / dayCount).de()} g" + if (d.sweetener.isNotEmpty()) ", Süßstoff ${d.sweetener.size}-mal insgesamt" else "") }
         if (meds.isNotEmpty()) sb.appendLine("Eingetragene Einnahmen: " + meds.groupBy { it.name.lowercase() }.values.joinToString(", ") { "${it.first().name} (${it.size}x)" })
         watchSummary()?.let { sb.appendLine(it) }

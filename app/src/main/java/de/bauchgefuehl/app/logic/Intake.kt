@@ -2,6 +2,7 @@ package de.bauchgefuehl.app.logic
 
 import de.bauchgefuehl.app.data.Item
 import de.bauchgefuehl.app.data.Meal
+import kotlin.math.roundToInt
 
 /**
  * Schätzt Koffein, Alkohol und Süßstoff aus den Namen der Lebensmittel (Richtwerte pro 100 ml/g).
@@ -34,7 +35,51 @@ object Intake {
     )
     private val SWEETENER = Regex("(?i)zero|light|diät|diet|zuckerfrei|ohne zucker|süßstoff|sucralose|aspartam|stevia|erythrit|xylit|sorbit|maltit|acesulfam|cyclamat|saccharin")
 
-    data class Day(val caffeineMg: Double, val alcoholG: Double, val alcoholBy: Map<Drink, Double>, val sweetener: List<String>, val drinksMl: Double)
+    data class Day(val caffeineMg: Double, val alcoholG: Double, val alcoholBy: Map<Drink, Double>, val sweetener: List<String>, val drinksMl: Double,
+                   /** Zuckeraustauschstoffe in g, soweit die Packung sie angibt. */
+                   val polyolG: Double = 0.0,
+                   /** Lebensmittel mit Zuckeraustauschstoffen ohne Mengenangabe. */
+                   val polyolUnknown: List<String> = emptyList(),
+                   /** Welche Zuckeraustauschstoffe vorkamen (für den Richtwert). */
+                   val polyolKinds: Set<String> = emptySet(),
+                   /** Größte Koffeinmenge in einer Mahlzeit/einem Getränk. */
+                   val caffeineMaxMg: Double = 0.0)
+
+    /** Einordnung gegen einen Richtwert: 0 = deutlich darunter, 1 = nahe dran, 2 = darüber. */
+    data class Level(val level: Int, val value: Double, val limit: Double, val unit: String, val short: String, val why: String) {
+        val pct get() = (value / limit * 100).roundToInt()
+        val text get() = "${fmt(value)} $unit – " + when (level) {
+            2 -> "über dem Richtwert von ${fmt(limit)} $unit"
+            1 -> "nahe am Richtwert von ${fmt(limit)} $unit ($pct %)"
+            else -> "deutlich unter dem Richtwert von ${fmt(limit)} $unit ($pct %)"
+        }
+    }
+    private fun fmt(v: Double) = if (v >= 10) v.roundToInt().toString() else "%.1f".format(v).replace('.', ',').removeSuffix(",0")
+    private fun lv(v: Double, lim: Double, unit: String, short: String, why: String) =
+        Level(if (v > lim) 2 else if (v >= lim * 0.7) 1 else 0, v, lim, unit, short, why)
+
+    /** Koffein: EFSA hält bis 400 mg am Tag und 200 mg auf einmal für unbedenklich (Erwachsene); mit Gewicht etwa 3 mg/kg auf einmal. */
+    fun caffeineLevel(d: Day, weightKg: Double? = null): Level? {
+        if (d.caffeineMg < 1) return null
+        val single = weightKg?.let { (it * 3).coerceIn(120.0, 300.0) } ?: 200.0
+        return if (d.caffeineMaxMg > single && d.caffeineMg <= 400) lv(d.caffeineMaxMg, single, "mg", "auf einmal",
+            "Auf einmal gelten etwa ${fmt(single)} mg als unbedenklich" + (if (weightKg != null) " (3 mg je kg Körpergewicht)" else "") + ". Kaffee regt den Darm aber auch ohne Koffein an.")
+        else lv(d.caffeineMg, 400.0, "mg", "am Tag", "Bis 400 mg am Tag gelten für Erwachsene als unbedenklich (EFSA). Kaffee regt den Darm aber auch entkoffeiniert an – dein eigener Vergleich sagt mehr.")
+    }
+
+    /** Alkohol: ab etwa 20 g am Tag werden Magen- und Darmbeschwerden (Durchfall, Reizung) häufiger. */
+    fun alcoholLevel(d: Day): Level? = if (d.alcoholG <= 0) null else
+        lv(d.alcoholG, 20.0, "g", "am Tag", "Ab etwa 20 g Alkohol am Tag (z. B. 0,5 l Bier oder 0,25 l Wein) werden Durchfall und Reizung von Magen und Darm häufiger.")
+
+    /** Zuckeraustauschstoffe: Sorbit, Mannit, Maltit oft ab etwa 10 g, Xylit ab etwa 20 g, Erythrit meist erst ab etwa 35 g am Tag. */
+    fun polyolLimit(kinds: Set<String>): Double = when {
+        kinds.isEmpty() -> 10.0
+        kinds.all { it == "Erythrit" } -> 35.0
+        kinds.all { it == "Erythrit" || it == "Xylit" } -> 20.0
+        else -> 10.0
+    }
+    fun polyolLevel(d: Day): Level? = if (d.polyolG <= 0) null else
+        lv(d.polyolG, polyolLimit(d.polyolKinds), "g", "am Tag", "Zuckeraustauschstoffe wirken abführend: Sorbit, Mannit und Maltit oft ab etwa 10 g, Xylit ab etwa 20 g, Erythrit meist erst ab etwa 35 g am Tag. Bei Reizdarm oft schon weniger.")
 
     fun caffeine(i: Item): Double = if (NO_CAFFEINE.containsMatchIn(i.name)) 0.0 else CAFFEINE.firstOrNull { it.first.containsMatchIn(i.name) }?.second?.times(i.g / 100) ?: 0.0
 
@@ -55,6 +100,10 @@ object Intake {
         val sweet = items.filter { (_, i) -> sweetened(i) }.map { sweetLabel(it.second) } +
             meals.filter { "suessstoff" in it.tags && it.items.none(::sweetened) }.map { it.items.firstOrNull()?.name ?: it.meal }
         return Day(items.sumOf { caffeine(it.second) }, alc.sumOf { it.second }, alc.groupBy({ it.first }, { it.second }).mapValues { it.value.sum() },
-            sweet.distinct(), meals.filter { it.meal == "Getränk" }.sumOf { m -> m.items.sumOf { it.g } })
+            sweet.distinct(), meals.filter { it.meal == "Getränk" }.sumOf { m -> m.items.sumOf { it.g } },
+            items.sumOf { it.second.polyol ?: 0.0 },
+            items.filter { (_, i) -> i.polyol == null && i.sweet.any { it in de.bauchgefuehl.app.data.K.POLYOLS } }.map { it.second.name }.distinct(),
+            items.flatMap { (_, i) -> i.sweet.filter { it in de.bauchgefuehl.app.data.K.POLYOLS } }.toSet(),
+            meals.maxOfOrNull { m -> m.items.sumOf { caffeine(it) } } ?: 0.0)
     }
 }

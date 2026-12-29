@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.48.0
+- Koffein, Alkohol und Zuckeraustauschstoffe im Tagebuch mit Richtwert eingeordnet (z. B. „deutlich unter dem Richtwert“)
+- Zuckeraustauschstoffe werden mitgezählt, wenn die Packung die Menge angibt; Tage über dem Richtwert in Auswertung und Arztbericht
+
 ## 0.47.0
 - Nahrungsergänzung: Menge je Inhaltsstoff eintragen oder vom Packungsfoto lesen lassen
 - Die App ordnet die Menge gegen Richtwerte ein (z. B. „deutlich unter dem Richtwert“) und zählt mehrere Präparate zusammen
