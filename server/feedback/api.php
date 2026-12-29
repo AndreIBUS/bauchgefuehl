@@ -9,7 +9,11 @@ header('Cache-Control: no-store');
 function out($d, int $code = 200): void { http_response_code($code); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 
 $a = $_GET['a'] ?? '';
-if ($a === 'ping') out(['ok' => true]);
+// Erreichbar heißt: Konfiguration da und Datenbank verbunden – erst dann zeigt die App den Bereich.
+if ($a === 'ping') {
+    if (!is_file(__DIR__ . '/config.php')) out(['ok' => false], 503);
+    try { db(); out(['ok' => true]); } catch (Throwable $e) { out(['ok' => false], 503); }
+}
 
 $key = $_SERVER['HTTP_X_KEY'] ?? '';
 if (!preg_match('/^[0-9a-f]{64}$/', $key)) out(['error' => 'key'], 400);
