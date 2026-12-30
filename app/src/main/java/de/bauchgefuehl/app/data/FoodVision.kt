@@ -74,5 +74,36 @@ object FoodVision {
         } finally { labeler.close() }
     }
 
-    suspend fun suggest(c: Context, uri: Uri) = FoodMap.suggest(classify(c, uri))
+    /** Ausschnitte für einen Teller: ganzes Bild, 3×3 Raster (halbe Größe) und 2×2 (70 %). */
+    fun crops(w: Int, h: Int): List<android.graphics.Rect> {
+        val s = minOf(w, h); val out = mutableListOf(android.graphics.Rect(0, 0, w, h))
+        listOf(0.5 to 3, 0.7 to 2).forEach { (f, n) -> val c = (s * f).toInt()
+            for (yi in 0 until n) for (xi in 0 until n) { val x = (w - c) * xi / (n - 1); val y = (h - c) * yi / (n - 1); out += android.graphics.Rect(x, y, x + c, y + c) } }
+        return out
+    }
+
+    /** Erkennt alle Teile auf dem Teller über mehrere Bildausschnitte. */
+    suspend fun suggest(c: Context, uri: Uri): List<FoodMap.Suggestion> {
+        check(ready(c)) { "Offline-Erkennung ist noch nicht eingerichtet." }
+        val bmp = withContext(Dispatchers.IO) {
+            android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(c.contentResolver, uri)) { d, info, _ ->
+                val m = maxOf(info.size.width, info.size.height); if (m > 1024) d.setTargetSampleSize(m / 1024)
+                d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
+        }
+        val model = LocalModel.Builder().setAbsoluteFilePath(file(c).absolutePath).build()
+        val labeler = ImageLabeling.getClient(CustomImageLabelerOptions.Builder(model).setConfidenceThreshold(0.03f).setMaxResultCount(5).build())
+        val names = labels(c)
+        try {
+            val res = crops(bmp.width, bmp.height).map { r ->
+                val part = android.graphics.Bitmap.createBitmap(bmp, r.left, r.top, r.width(), r.height())
+                val l = try { labeler.process(InputImage.fromBitmap(part, 0)).await() } catch (e: com.google.mlkit.common.MlKitException) {
+                    if (e.errorCode == com.google.mlkit.common.MlKitException.UNAVAILABLE)
+                        error("Die Google-Play-Dienste richten die Bilderkennung gerade ein. Bitte in einer Minute noch einmal versuchen.")
+                    throw e
+                }
+                l.map { (it.text.ifBlank { names.getOrNull(it.index) ?: "" }) to it.confidence }
+            }
+            return FoodMap.suggestCrops(res)
+        } finally { labeler.close() }
+    }
 }

@@ -1459,8 +1459,9 @@ fun MedEditor(existing: Med?, entries: List<Entry>, profile: Profile, repo: Repo
 fun VisionCard(hits: List<FoodMap.Suggestion>, claudeOk: Boolean, onPick: (FoodMap.Suggestion) -> Unit, onSearch: (FoodMap.Suggestion) -> Unit, onClaude: () -> Unit, onClose: () -> Unit) {
     Card(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         ListHeader("Auf dem Handy erkannt")
+        Muted("Mehrere Teile auf dem Teller? Alles Passende nacheinander antippen. Nichts dabei? Oben ins Suchfeld tippen.", Modifier.padding(horizontal = 14.dp))
         hits.forEach { sg ->
-            val pct = "≈ ${(sg.conf * 100).roundToInt()} %"
+            val pct = when { sg.conf >= 0.5f -> "wahrscheinlich"; sg.conf >= 0.2f -> "möglich"; else -> "unsicher" }
             val f = sg.food
             if (f != null) ResultRow(sg.name, "$pct · ${f.portion.roundToInt()} g, ${(f.kcal100 * f.portion / 100).roundToInt()} kcal" +
                 (f.tags.takeIf { it.isNotEmpty() }?.let { t -> "\nMögliche Auslöser: " + t.joinToString(", ") { K.TAGS[it] ?: it } } ?: "") +

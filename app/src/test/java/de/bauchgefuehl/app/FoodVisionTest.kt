@@ -58,4 +58,19 @@ class FoodVisionTest {
         assertEquals("Bratwurst", s[2].name)
         assertTrue(FoodMap.suggest(emptyList()).isEmpty())
     }
+
+    @Test fun plateCrops() {
+        // Ausschnitte eines Tellers mit Brathering und Bratkartoffeln (Treffer des Modells auf einem echten Foto)
+        val crops = listOf(
+            listOf("Tafelspitz" to 0.23f, "Schnitzel" to 0.11f, "Escalope" to 0.1f),
+            listOf("Potato salad" to 0.15f, "Ragout" to 0.05f), listOf("Ragout" to 0.2f, "Potato salad" to 0.08f),
+            listOf("Schnitzel" to 0.13f, "Ragout" to 0.1f, "Mashed potato" to 0.07f), listOf("Potato wedges" to 0.18f, "Bratwurst" to 0.1f, "Home fries" to 0.09f),
+            listOf("Tafelspitz" to 0.15f, "Schnitzel" to 0.09f), listOf("Cronut" to 0.19f), listOf("Fried fish" to 0.22f, "Churrasco" to 0.05f),
+            listOf("Tafelspitz" to 0.05f, "Fried fish" to 0.05f), listOf("Raclette" to 0.08f, "Potato salad" to 0.07f, "Baked potato" to 0.07f),
+            listOf("Raclette" to 0.08f), listOf("Veal" to 0.11f, "Churrasco" to 0.1f), listOf("Fried fish" to 0.48f, "Tafelspitz" to 0.13f))
+        val s = FoodMap.suggestCrops(crops).map { it.name }
+        assertTrue(s.toString(), s.take(2).toSet().containsAll(listOf("Fisch gebraten")))
+        assertTrue(s.toString(), s.take(3).any { it.contains("kartoffel", true) })
+        assertEquals(1, s.count { it.contains("kartoffel", true) })
+    }
 }

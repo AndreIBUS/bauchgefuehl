@@ -173,6 +173,27 @@ object FoodMap {
      * Aus den Treffern (Name, Sicherheit 0–1) werden bis zu [max] Vorschläge: gleiche deutsche Gerichte
      * zusammengefasst, Unbekanntes mit englischem Namen.
      */
+    /** Verwandte Gerichte, die auf einem Teller dasselbe meinen (z. B. verschiedene Kartoffel-Treffer). */
+    private val FAMILY = listOf(Regex("(?i)kartoffel|pommes"), Regex("(?i)nudel|spaghetti|pasta"), Regex("(?i)salat(?!.*(kartoffel|nudel))"))
+
+    /**
+     * Mehrere Bildausschnitte eines Tellers: Jeder Ausschnitt liefert eigene Treffer. Ein Gericht zählt umso mehr,
+     * je sicherer es in einem Ausschnitt ist und in je mehr Ausschnitten es vorkommt. So werden auch Beilagen erkannt
+     * (Fisch und Bratkartoffeln statt nur „Schnitzel“ fürs ganze Bild). Verwandte Treffer werden zusammengefasst.
+     */
+    fun suggestCrops(crops: List<List<Pair<String, Float>>>, max: Int = 5): List<Suggestion> {
+        if (crops.isEmpty()) return emptyList()
+        val per = crops.map { c -> val m = mutableMapOf<String, Float>()
+            c.filter { it.first.isNotBlank() && it.first != "__background__" && it.second > 0f }.forEach { (l, p) -> val k = map(l)?.name ?: l; m[k] = minOf(1f, (m[k] ?: 0f) + p) }; m }
+        val labels = mutableMapOf<String, MutableList<String>>()
+        crops.flatten().sortedByDescending { it.second }.forEach { (l, _) -> if (l.isNotBlank() && l != "__background__") labels.getOrPut(map(l)?.name ?: l) { mutableListOf() }.let { if (l !in it) it += l } }
+        val score = per.flatMap { it.keys }.toSet().associateWith { k -> per.maxOf { it[k] ?: 0f } * 0.5f + per.sumOf { (it[k] ?: 0f).toDouble() }.toFloat() / per.size * 1.5f }.toMutableMap()
+        // Verwandte zusammenfassen: der stärkste behält den Platz und bekommt die Punkte der anderen
+        FAMILY.forEach { rx -> val fam = score.keys.filter { rx.containsMatchIn(it) }.sortedByDescending { score[it] }
+            if (fam.size > 1) { val top = fam.first(); fam.drop(1).forEach { k -> score[top] = score[top]!! + score[k]!!; labels[top]?.addAll(labels[k].orEmpty()); score.remove(k) } } }
+        return score.entries.sortedByDescending { it.value }.take(max).map { (k, v) -> Suggestion(k, v.coerceAtMost(1f), labels[k].orEmpty(), map(labels[k]?.firstOrNull() ?: k) ?: ALL[k]) }
+    }
+
     fun suggest(guesses: List<Pair<String, Float>>, max: Int = 5): List<Suggestion> {
         val groups = linkedMapOf<String, MutableList<Pair<String, Float>>>()
         val foods = mutableMapOf<String, K.Food?>()

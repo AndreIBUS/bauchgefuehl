@@ -591,7 +591,8 @@ class ScreenshotTest {
     }
 
     @Test fun vision() {
-        val hits = FoodMap.suggest(listOf("Lasagne" to 0.62f, "Moussaka" to 0.12f, "Cannelloni" to 0.07f, "Pastitsio" to 0.05f, "Spaghetti" to 0.04f))
+        val hits = FoodMap.suggestCrops(listOf(listOf("Fried fish" to 0.48f, "Tafelspitz" to 0.13f), listOf("Fried fish" to 0.22f), listOf("Potato wedges" to 0.18f, "Home fries" to 0.09f),
+            listOf("Potato salad" to 0.15f), listOf("Baked potato" to 0.07f), listOf("Tafelspitz" to 0.23f, "Schnitzel" to 0.11f)))
         rule.setContent {
             BauchTheme("light") {
                 androidx.compose.material3.Surface {

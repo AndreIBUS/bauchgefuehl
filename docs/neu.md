@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.48.1
+- Foto vom Essen: erkennt jetzt mehrere Teile auf dem Teller (z. B. Fisch und Bratkartoffeln) – alles Passende nacheinander antippen
+
 ## 0.48.0
 - Koffein, Alkohol und Zuckeraustauschstoffe im Tagebuch mit Richtwert eingeordnet (z. B. „deutlich unter dem Richtwert“)
 - Zuckeraustauschstoffe werden mitgezählt, wenn die Packung die Menge angibt; Tage über dem Richtwert in Auswertung und Arztbericht
