@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.48.2
+- Claude-App: Die App verwechselt ihre eigene Anweisung nicht mehr mit Claudes Antwort
+- Claudes Antwort lässt sich auch einfach ins Suchfeld der Mahlzeit einfügen
+
 ## 0.48.1
 - Foto vom Essen: erkennt jetzt mehrere Teile auf dem Teller (z. B. Fisch und Bratkartoffeln) – alles Passende nacheinander antippen
 

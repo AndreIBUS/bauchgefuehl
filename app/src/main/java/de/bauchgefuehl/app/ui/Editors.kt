@@ -131,11 +131,11 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     // Kostenloser Weg über die Claude-App (claude.ai-Konto): senden, Antwort kopieren, zurück
     var awaitingClaude by remember { mutableStateOf(false) }
     var noClaude by remember { mutableStateOf(false) }
-    fun takeClaudeAnswer(silent: Boolean) {
-        val t = ClaudeShare.pasted(ctx)
+    fun takeClaudeAnswer(silent: Boolean, text: String? = null) {
+        val t = text ?: ClaudeShare.pasted(ctx)
         if (t == null) { if (!silent) info = "In der Zwischenablage ist noch keine Antwort von Claude. Tippe in der Claude-App bei der Antwort auf Kopieren."; return }
         InputLog.add("Antwort aus der Claude-App eingefügt", t.take(3000))
-        runCatching { ClaudeAi.parseMeal(t) }.onSuccess { applyAi(it); awaitingClaude = false }.onFailure { if (!silent) info = "Die kopierte Antwort ließ sich nicht lesen." }
+        runCatching { ClaudeAi.parseMeal(t) }.onSuccess { applyAi(it); awaitingClaude = false }.onFailure { if (!silent) info = (it as? ClaudeAi.AiError)?.message ?: "Die kopierte Antwort ließ sich nicht lesen." }
     }
     androidx.lifecycle.compose.LifecycleResumeEffect(awaitingClaude) { if (awaitingClaude) takeClaudeAnswer(silent = true); onPauseOrDispose { } }
     fun viaClaudeApp(send: () -> Unit) {
@@ -322,7 +322,8 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
             dismissButton = { TextButton(onClick = { askDishName = false }) { Text("Abbrechen") } })
 
         // Suche wie bei Lifesum: ein Feld, Barcode rechts
-        OutlinedTextField(q, { q = it }, placeholder = { Text("Lebensmittel, Gericht oder Marke") }, singleLine = true,
+        // Claudes Antwort lässt sich auch ins Suchfeld einfügen
+        OutlinedTextField(q, { v -> if (ClaudeShare.isAnswer(v) && v.trim().startsWith("{") || v.contains("```") && ClaudeShare.isAnswer(v)) { q = ""; takeClaudeAnswer(false, v) } else q = v }, placeholder = { Text("Lebensmittel, Gericht oder Marke") }, singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) },
             trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Default.Close, "Leeren") } },
             shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp).bringIntoViewRequester(searchReq))

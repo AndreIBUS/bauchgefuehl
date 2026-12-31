@@ -55,4 +55,14 @@ class ClaudeAppAnswerTest {
         assertEquals("Linsensuppe", r.items.single().name)
         assertEquals(listOf("gos", "fruktan"), r.tags)
     }
+
+    @Test fun ownPromptIsNotAnAnswer() {
+        val prompt = de.bauchgefuehl.app.ai.ClaudeAi.promptText("kesselgulasch Kartoffeln Rindfleisch")
+        assertFalse(de.bauchgefuehl.app.ai.ClaudeShare.isAnswer(prompt))
+        assertThrows(de.bauchgefuehl.app.ai.ClaudeAi.AiError::class.java) { de.bauchgefuehl.app.ai.ClaudeAi.parseMeal(prompt) }
+        val answer = """{"komponenten":[{"name":"Rindfleisch (Gulasch, geschmort)","gramm":130,"kcal100":190,"fett100":9,"kh100":0,"zucker100":0,"eiweiss100":27},{"name":"Kartoffeln, gekocht","gramm":150,"kcal100":73,"fett100":0.1,"kh100":15.5,"zucker100":0.8,"eiweiss100":2},{"name":"Gulaschbrühe mit Paprika und Tomatenmark","gramm":150,"kcal100":40,"fett100":2.5,"kh100":3.5,"zucker100":2,"eiweiss100":1}],"ausloeser":[],"vielleicht_versteckt":["fruktan","scharf","weizen","alkohol"],"hinweis":"Kesselgulasch enthält meist viel Zwiebel."}"""
+        assertTrue(de.bauchgefuehl.app.ai.ClaudeShare.isAnswer(answer))
+        val m = de.bauchgefuehl.app.ai.ClaudeAi.parseMeal(answer)
+        assertEquals(3, m.items.size); assertEquals(130.0, m.items[0].g, 0.0)
+    }
 }

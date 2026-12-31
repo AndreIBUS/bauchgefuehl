@@ -47,7 +47,10 @@ object ClaudeShare {
         c.startActivity(Intent.createChooser(i, "An Claude senden").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** Liest Claudes Antwort aus der Zwischenablage. */
+    /** Liest Claudes Antwort aus der Zwischenablage (nicht die eigene Anweisung, die dort beim Senden liegt). */
     fun pasted(c: Context): String? = c.getSystemService(ClipboardManager::class.java)?.primaryClip
-        ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(c)?.toString()?.takeIf { "komponenten" in it }
+        ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(c)?.toString()?.takeIf(::isAnswer)
+
+    /** Sieht der Text wie Claudes JSON-Antwort aus (und nicht wie die Anweisung mit Platzhaltern)? */
+    fun isAnswer(t: String) = "komponenten" in t && "{" in t && !t.contains("\"gramm\":Zahl") && !t.contains("Antworte NUR") && !t.contains("Zerlege diese Beschreibung")
 }

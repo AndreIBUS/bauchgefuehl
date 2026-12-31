@@ -118,6 +118,8 @@ Fett ist wichtig, weil danach Verdauungsenzyme dosiert werden: schätze fett100 
                     it.optDouble("eiweiss100").takeIf { f -> !f.isNaN() && f >= 0 })
             }
         } ?: emptyList()
+        // Vorlage statt Antwort (z. B. die eigene Anweisung aus der Zwischenablage): nichts übernehmen
+        if (items.isNotEmpty() && items.all { it.name.startsWith("Unbekannt") && it.kcal100 == 0.0 }) throw AiError("Das ist die Anweisung, nicht Claudes Antwort. Bitte in der Claude-App die Antwort kopieren.")
         val tags = strs("ausloeser")
         return AiMeal(items, tags, strs("vielleicht_versteckt") - tags.toSet(), o.optString("hinweis"))
     }
