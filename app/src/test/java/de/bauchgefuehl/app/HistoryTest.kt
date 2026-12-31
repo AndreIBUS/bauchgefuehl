@@ -182,4 +182,17 @@ class HistoryTest {
         assertEquals(60.0, back.items[0].polyol100)
         assertEquals(40.0, de.bauchgefuehl.app.data.LabelReader.parse("Nährwerte je 100 g: Kohlenhydrate 70 g davon mehrwertige Alkohole 40 g").polyol100)
     }
+
+    @Test fun triggerMeals() {
+        val t0 = System.currentTimeMillis() - 10 * 86_400_000L
+        val e = mutableListOf<Entry>()
+        for (i in 0 until 6) { val t = t0 + i * 86_400_000L
+            e += Meal(ts = t, meal = "Abendessen", items = listOf(Item("Bratwurst", 300.0, 100.0 + i * 20, fat100 = 25.0), Item("Brot", 250.0, 50.0, fat100 = 1.0)), tags = listOf("fett"))
+            e += Stool(ts = t + 10 * 3_600_000L, bristol = 6, urgency = 5, pain = 3, bloating = 2, flags = emptyList(), note = "") }
+        val l = de.bauchgefuehl.app.logic.Analysis(e, emptyList(), Profile()).triggerMeals("fett")
+        assertEquals(5, l.size)
+        assertTrue(l[0].fat!! > l[1].fat!!)              // fettreichste zuerst
+        assertEquals(listOf("Bratwurst"), l[0].cause)
+        assertEquals(1, l[0].bad)
+    }
 }

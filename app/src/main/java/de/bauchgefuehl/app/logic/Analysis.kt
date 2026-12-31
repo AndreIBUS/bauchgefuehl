@@ -106,6 +106,19 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
 
     val topTrigger by lazy { triggers.firstOrNull { it.hot } }
 
+    /** Eine Mahlzeit mit einem Auslöser: was ihn ausgelöst hat und wie der Stuhlgang 6–48 Std. danach war. */
+    data class TriggerMeal(val meal: Meal, val bad: Int, val total: Int, val fat: Double?, val cause: List<String>)
+
+    /** Bis zu [max] Mahlzeiten mit dem Auslöser: bei „Sehr fettig“ die fettreichsten, sonst die letzten. */
+    fun triggerMeals(tag: String, max: Int = 5): List<TriggerMeal> {
+        val l = healthyMeals.filter { tag in it.tags }.map { m ->
+            val w = winHealthy(m.ts, 6 * H, 48 * H)
+            val cause = m.items.filter { tag in K.tagsFromText(it.name) || (tag == "fett" && (it.fat100 ?: 0.0) >= 15) || (tag == "suessstoff" && it.sweet.isNotEmpty()) }.map { it.name }
+            TriggerMeal(m, w.count { it.bad }, w.size, m.fat, cause)
+        }
+        return (if (tag == "fett") l.sortedWith(compareByDescending<TriggerMeal> { it.fat ?: -1.0 }.thenByDescending { it.meal.ts }) else l.sortedByDescending { it.meal.ts }).take(max)
+    }
+
     /**
      * FODMAP nach Menge: Mahlzeiten mit „mittel“ oder „viel“ einer Gruppe (laut Ampel) gegen solche mit „wenig“ oder ohne.
      * So zeigt sich, ob erst größere Mengen Beschwerden machen.

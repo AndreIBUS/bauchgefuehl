@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.49.0
+- Auswertung: Bei auffälligen Auslösern die letzten bzw. fettreichsten Mahlzeiten aufklappen – mit Auslöser und Stuhlgang danach
+
 ## 0.48.2
 - Claude-App: Die App verwechselt ihre eigene Anweisung nicht mehr mit Claudes Antwort
 - Claudes Antwort lässt sich auch einfach ins Suchfeld der Mahlzeit einfügen

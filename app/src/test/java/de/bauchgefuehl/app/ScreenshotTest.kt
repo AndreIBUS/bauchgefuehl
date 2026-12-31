@@ -381,6 +381,25 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/24b-feedback-dunkel.png")
     }
 
+    @Test fun triggerMeals() {
+        val t0 = System.currentTimeMillis() - 40 * 86_400_000L
+        val e = mutableListOf<Entry>()
+        val fat = listOf("Brathering" to 15.0, "Bratwurst" to 25.0, "Pommes frites" to 15.0, "Schweinebraten" to 18.0, "Leberkäse" to 25.0, "Käsespätzle" to 9.0)
+        for (i in 0 until 12) { val t = t0 + i * 3 * 86_400_000L
+            val f = i % 2 == 0
+            val (n, f100) = fat[(i / 2) % fat.size]
+            e += Meal(ts = t, meal = "Mittagessen", items = if (f) listOf(Item(n, 250.0, 150.0 + i * 10, fat100 = f100), Item("Kartoffeln", 70.0, 150.0, fat100 = 0.1))
+                else listOf(Item("Reis gekocht", 130.0, 200.0, fat100 = 0.3)), tags = if (f) listOf("fett") else emptyList())
+            e += Stool(ts = t + 8 * 3_600_000L, bristol = if (f && i != 4) 6 else 4, urgency = 4, pain = 2, bloating = 2, flags = emptyList(), note = "") }
+        val a = de.bauchgefuehl.app.logic.Analysis(e, emptyList(), Profile())
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.StatsScreen(a) } }
+        rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("▾ Die", substring = true)); rule.waitForIdle()
+        rule.onAllNodes(hasText("▾ Die", substring = true))[0].performClick(); rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Mögliche Auslöser")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/2b-ausloeser-mahlzeiten.png")
+    }
+
     @Test fun intakeLines() {
         val t = System.currentTimeMillis()
         val ms = listOf(Meal(ts = t, meal = "Getränk", items = listOf(Item("Kaffee", 2.0, 400.0), Item("Bier", 43.0, 500.0)), tags = emptyList()),

@@ -44,7 +44,8 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
             SectionCard("Mögliche Auslöser") {
                 Explain("Auffällige Stuhlgänge danach · Strich: ohne", "Anteil auffälliger Stuhlgänge (Bristol 1–2 oder 6–7, oder Schmerz ab 5) 6 bis 48 Stunden nach Mahlzeiten mit dem Auslöser. Der Strich zeigt den Wert ohne ihn. Tippe auf einen Begriff mit ⓘ für eine Erklärung.")
                 if (a.triggers.isEmpty()) Muted("Zu wenige Daten. Jeder Auslöser braucht mindestens 3 Mahlzeiten.", Modifier.padding(top = 8.dp))
-                a.triggers.forEach { BarRow(K.TAGS[it.tag] ?: it.tag, "${it.meals} Mahlz.", it.with.r, it.without.r, it.hot, pct(it.with.r), "ohne ${pct(it.without.r)}") }
+                a.triggers.forEach { BarRow(K.TAGS[it.tag] ?: it.tag, "${it.meals} Mahlz.", it.with.r, it.without.r, it.hot, pct(it.with.r), "ohne ${pct(it.without.r)}")
+                    if (it.hot) TriggerMeals(a, it.tag) }
                 if (a.sickMealsSkipped > 0) Muted("${a.sickMealsSkipped} Mahlzeiten an Infekt- oder Fiebertagen (und dem Tag danach) nicht mitgezählt.", Modifier.padding(top = 6.dp))
             }
         }
@@ -405,4 +406,33 @@ private fun CmpRows(c: de.bauchgefuehl.app.data.Supplements.Cmp) {
     Text(c.label, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
     Text("• ${c.aName}: ${statText(c.a)}", fontSize = 14.sp)
     Text("• ${c.bName}: ${statText(c.b)}", fontSize = 14.sp)
+}
+
+/** Aufklappbar unter einem auffälligen Auslöser: die fettreichsten bzw. letzten Mahlzeiten damit. */
+@Composable
+private fun TriggerMeals(a: Analysis, tag: String) {
+    var open by remember { mutableStateOf(false) }
+    val ex = LocalExtra.current
+    val fett = tag == "fett"
+    Text((if (open) "▴ " else "▾ ") + if (fett) "Die fettreichsten Mahlzeiten" else "Die letzten Mahlzeiten damit", color = MaterialTheme.colorScheme.primary,
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp).clickable { open = !open }.padding(vertical = 4.dp))
+    if (open) {
+        val l = remember(a, tag) { a.triggerMeals(tag) }
+        val df = java.time.format.DateTimeFormatter.ofPattern("EE dd.MM.", java.util.Locale.GERMAN)
+        Surface(shape = RoundedCornerShape(12.dp), color = ex.soft, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            Column(Modifier.padding(12.dp)) {
+                l.forEachIndexed { i, t ->
+                    if (i > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = ex.line)
+                    val m = t.meal
+                    val day = java.time.Instant.ofEpochMilli(m.ts).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                    Text("${day.format(df)} · ${m.meal}" + (t.fat?.let { f -> " · ${Math.round(f)} g Fett" } ?: ""), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    val names = m.items.map { it.name }.ifEmpty { listOf(m.note.take(40)) }
+                    Text(names.joinToString(", ") { n -> if (n in t.cause) "$n ●" else n }, fontSize = 14.sp)
+                    Text(when { t.total == 0 -> "danach kein Stuhlgang eingetragen"; t.bad == 0 -> "danach unauffällig (${t.total} " + (if (t.total == 1) "Stuhlgang)" else "Stuhlgänge)"); else -> "danach auffällig: ${t.bad} von ${t.total}" },
+                        fontSize = 13.sp, color = if (t.bad > 0) ex.warn else ex.muted)
+                }
+                Muted("● = darin steckt der Auslöser. Zeitraum 6–48 Std. nach der Mahlzeit." + if (fett) " Fett laut Nährwerten der eingetragenen Lebensmittel." else "", Modifier.padding(top = 6.dp))
+            }
+        }
+    }
 }
