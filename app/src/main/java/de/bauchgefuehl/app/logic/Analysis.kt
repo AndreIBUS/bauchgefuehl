@@ -110,12 +110,15 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     data class TriggerMeal(val meal: Meal, val bad: Int, val total: Int, val fat: Double?, val cause: List<String>)
 
     /** Bis zu [max] Mahlzeiten mit dem Auslöser: bei „Sehr fettig“ die fettreichsten, sonst die letzten. */
-    fun triggerMeals(tag: String, max: Int = 5): List<TriggerMeal> {
+    fun triggerMeals(tag: String, max: Int = 5, byBad: Boolean = false): List<TriggerMeal> {
         val l = healthyMeals.filter { tag in it.tags }.map { m ->
             val w = winHealthy(m.ts, 6 * H, 48 * H)
             val cause = m.items.filter { tag in K.tagsFromText(it.name) || (tag == "fett" && (it.fat100 ?: 0.0) >= 15) || (tag == "suessstoff" && it.sweet.isNotEmpty()) }.map { it.name }
             TriggerMeal(m, w.count { it.bad }, w.size, m.fat, cause)
         }
+        // Danach auffällig: Anteil auffälliger Stuhlgänge, dann Anzahl, dann Fett
+        if (byBad) return l.sortedWith(compareByDescending<TriggerMeal> { if (it.total > 0) it.bad.toDouble() / it.total else -1.0 }
+            .thenByDescending { it.bad }.thenByDescending { it.fat ?: -1.0 }.thenByDescending { it.meal.ts }).take(max)
         return (if (tag == "fett") l.sortedWith(compareByDescending<TriggerMeal> { it.fat ?: -1.0 }.thenByDescending { it.meal.ts }) else l.sortedByDescending { it.meal.ts }).take(max)
     }
 

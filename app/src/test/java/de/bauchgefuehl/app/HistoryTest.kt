@@ -194,5 +194,10 @@ class HistoryTest {
         assertTrue(l[0].fat!! > l[1].fat!!)              // fettreichste zuerst
         assertEquals(listOf("Bratwurst"), l[0].cause)
         assertEquals(1, l[0].bad)
+        // nach Beschwerden sortiert: auffällige zuerst
+        e += Meal(ts = t0 - 5 * 86_400_000L, meal = "Snack", items = listOf(Item("Chips", 530.0, 30.0, fat100 = 30.0)), tags = listOf("fett"))
+        e += Stool(ts = t0 - 5 * 86_400_000L + 10 * 3_600_000L, bristol = 4, urgency = 2, pain = 0, bloating = 0, flags = emptyList(), note = "")
+        val b = de.bauchgefuehl.app.logic.Analysis(e, emptyList(), Profile()).triggerMeals("fett", 7, byBad = true)
+        assertEquals("Chips", b.last().meal.items[0].name)
     }
 }

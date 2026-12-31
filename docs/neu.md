@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.50.1
+- Auswertung: Mahlzeiten zu einem Auslöser wahlweise nach „Danach auffällig“ sortieren
+
 ## 0.50.0
 - Einstellungen → App teilen: QR-Code zur neuesten Version, Link kopieren und teilen
 

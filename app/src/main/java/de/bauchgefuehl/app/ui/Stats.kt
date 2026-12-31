@@ -414,10 +414,15 @@ private fun TriggerMeals(a: Analysis, tag: String) {
     var open by remember { mutableStateOf(false) }
     val ex = LocalExtra.current
     val fett = tag == "fett"
-    Text((if (open) "▴ " else "▾ ") + if (fett) "Die fettreichsten Mahlzeiten" else "Die letzten Mahlzeiten damit", color = MaterialTheme.colorScheme.primary,
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val sp = remember { ctx.getSharedPreferences("stats", android.content.Context.MODE_PRIVATE) }
+    var byBad by remember { mutableStateOf(sp.getBoolean("trigByBad", false)) }
+    Text((if (open) "▴ " else "▾ ") + when { byBad -> "Mahlzeiten, nach Beschwerden sortiert"; fett -> "Die fettreichsten Mahlzeiten"; else -> "Die letzten Mahlzeiten damit" }, color = MaterialTheme.colorScheme.primary,
         fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp).clickable { open = !open }.padding(vertical = 4.dp))
     if (open) {
-        val l = remember(a, tag) { a.triggerMeals(tag) }
+        ChipsSingle(listOf(if (fett) "Fettreichste" else "Zuletzt", "Danach auffällig"), if (byBad) "Danach auffällig" else if (fett) "Fettreichste" else "Zuletzt") {
+            byBad = it == "Danach auffällig"; sp.edit().putBoolean("trigByBad", byBad).apply() }
+        val l = remember(a, tag, byBad) { a.triggerMeals(tag, byBad = byBad) }
         val df = java.time.format.DateTimeFormatter.ofPattern("EE dd.MM.", java.util.Locale.GERMAN)
         Surface(shape = RoundedCornerShape(12.dp), color = ex.soft, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
             Column(Modifier.padding(12.dp)) {

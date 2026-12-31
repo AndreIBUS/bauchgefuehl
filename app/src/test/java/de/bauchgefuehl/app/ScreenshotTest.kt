@@ -405,6 +405,8 @@ class ScreenshotTest {
         rule.onAllNodes(hasText("▾ Die", substring = true))[0].performClick(); rule.waitForIdle()
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Mögliche Auslöser")); rule.waitForIdle()
         rule.onRoot().captureRoboImage("$out/2b-ausloeser-mahlzeiten.png")
+        rule.onNodeWithText("Danach auffällig").performClick(); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/2c-ausloeser-auffaellig.png")
     }
 
     @Test fun intakeLines() {
