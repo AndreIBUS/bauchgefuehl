@@ -1,5 +1,11 @@
 package de.bauchgefuehl.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.material.icons.filled.Share
+
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 
 import android.Manifest
@@ -96,6 +102,8 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = androidx.compose.material3.MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
             Button(onClick = onFeedback, modifier = Modifier.padding(top = 10.dp)) { Text(if (feedbackUnread > 0) "Antwort lesen" else "Nachricht schreiben") }
         }
+
+        AppShareCard()
 
         SectionCard("Health Connect") {
             when {
@@ -715,4 +723,48 @@ private fun ClaudeKeyBlock() {
         }
         msg?.let { (ok, t) -> Text(t, color = if (ok) Sage else LocalExtra.current.warn, modifier = Modifier.padding(top = 8.dp)) }
     }
+}
+
+/** QR-Code zur neuesten Version auf GitHub, dazu Link kopieren und teilen. */
+@Composable
+fun AppShareCard() {
+    val ctx = LocalContext.current
+    val url = "https://github.com/${de.bauchgefuehl.app.Updater.repo.ifBlank { "AndreIBUS/bauchgefuehl" }}/releases/latest"
+    SectionCard("App teilen") {
+        Muted("Andere scannen den Code mit der Handykamera und laden die neueste Version direkt von GitHub. Die App ist kostenlos und ohne Werbung.")
+        val qr = remember(url) { qrBitmap(url, 600) }
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            androidx.compose.foundation.Image(qr, "QR-Code zur App", Modifier.size(220.dp).background(androidx.compose.ui.graphics.Color.White, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(10.dp))
+        }
+        Text(url.removePrefix("https://"), fontSize = 13.sp, color = LocalExtra.current.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            ShareAction("⧉", "Link kopieren") {
+                ctx.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Bauchgefühl", url))
+                android.widget.Toast.makeText(ctx, "Link kopiert", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            ShareAction(null, "Teilen") {
+                val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_SUBJECT, "Bauchgefühl – Tagebuch für den Bauch")
+                    .putExtra(android.content.Intent.EXTRA_TEXT, "Bauchgefühl – kostenloses Tagebuch für Reizdarm und Verdauung (Android): $url")
+                ctx.startActivity(android.content.Intent.createChooser(i, "App teilen"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareAction(symbol: String?, label: String, onClick: () -> Unit) {
+    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp)) {
+        androidx.compose.material3.FilledTonalIconButton(onClick = onClick) {
+            if (symbol != null) Text(symbol, fontSize = 22.sp) else androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Share, null)
+        }
+        Text(label, fontSize = 13.sp)
+    }
+}
+
+/** QR-Code als Bild (schwarz auf weiß, damit er auch im Dunkelmodus scannbar ist). */
+fun qrBitmap(text: String, size: Int): androidx.compose.ui.graphics.ImageBitmap {
+    val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size, mapOf(com.google.zxing.EncodeHintType.MARGIN to 1))
+    val px = IntArray(m.width * m.height) { i -> if (m.get(i % m.width, i / m.width)) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
+    return android.graphics.Bitmap.createBitmap(px, m.width, m.height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
 }

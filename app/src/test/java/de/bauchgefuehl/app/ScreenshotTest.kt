@@ -381,6 +381,13 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/24b-feedback-dunkel.png")
     }
 
+    @Test fun appShare() {
+        rule.setContent { BauchTheme("dark") { androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
+            androidx.compose.runtime.CompositionLocalProvider(de.bauchgefuehl.app.ui.LocalCollapsibleCards provides false) { de.bauchgefuehl.app.ui.AppShareCard() } } } } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/26-app-teilen.png")
+    }
+
     @Test fun triggerMeals() {
         val t0 = System.currentTimeMillis() - 40 * 86_400_000L
         val e = mutableListOf<Entry>()
