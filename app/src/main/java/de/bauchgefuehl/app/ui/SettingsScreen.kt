@@ -303,6 +303,13 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                 }
                 Switch(Flags.fodmap.value, { prefs.changeFodmap(it) })
             }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Wasserlassen erfassen", fontWeight = FontWeight.SemiBold)
+                    Muted("Fünfte Kachel im Tagebuch: Harndrang, Urinfarbe, nachts, Brennen. Sinnvoll bei Reizblase, häufigem Harndrang oder vor einem Urologen-Termin.")
+                }
+                Switch(Flags.urine.value, { prefs.changeUrine(it) })
+            }
             var fInfo by remember { mutableStateOf(false) }
             TextButton(onClick = { fInfo = true }, contentPadding = PaddingValues(0.dp)) { Text("Was ist FODMAP?") }
             if (fInfo) FodmapInfoDialog { fInfo = false }

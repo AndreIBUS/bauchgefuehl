@@ -166,6 +166,7 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
             }
         }
         if (a.supps.isNotEmpty()) item { SuppCard(a, onSupps) }
+        a.urineStats?.let { u -> item { UrineCard(u) } }
         prefs?.let { p -> item { DoctorReportCard(a, p, onQuestions) } }
         item { StudiesCard(a) }
         item { AiAssessment(a) }
@@ -439,5 +440,30 @@ private fun TriggerMeals(a: Analysis, tag: String) {
                 Muted("● = darin steckt der Auslöser. Zeitraum 6–48 Std. nach der Mahlzeit." + if (fett) " Fett laut Nährwerten der eingetragenen Lebensmittel." else "", Modifier.padding(top = 6.dp))
             }
         }
+    }
+}
+
+/** Wasserlassen: Häufigkeit, nachts, Farbe und Zusammenhang mit Trinken und hartem Stuhl. */
+@Composable
+private fun UrineCard(u: Analysis.UrineStats) {
+    fun d1(v: Double) = "%.1f".format(v).replace('.', ',')
+    SectionCard("Wasserlassen") {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            Kpi(d1(u.perDay), "pro Tag", Modifier.weight(1f), hot = u.perDay > 8)
+            Kpi(d1(u.nightPerDay), "nachts", Modifier.weight(1f), hot = u.nightPerDay >= 2)
+            Kpi(u.darkShare?.let { "${Math.round(it * 100)} %" } ?: "–", "dunkel", Modifier.weight(1f), hot = (u.darkShare ?: 0.0) >= 0.3)
+        }
+        Muted("${u.count}-mal an ${u.days} Tagen eingetragen.", Modifier.padding(top = 8.dp))
+        val notes = buildList {
+            if (u.perDay > 8) add("Mehr als 8-mal am Tag gilt als häufig. Das kann an viel Trinken, Kaffee oder einer Reizblase liegen – bei Dauer ärztlich ansprechen.")
+            if (u.nightPerDay >= 2) add("Zwei- oder mehrmals pro Nacht raus stört den Schlaf. Weniger trinken in den 2 Stunden vor dem Schlafen kann helfen; bei Dauer ärztlich ansprechen.")
+            if ((u.darkShare ?: 0.0) >= 0.3) add("Oft dunkler Urin: wahrscheinlich zu wenig getrunken.")
+            if (u.drinkDark != null && u.drinkOther != null) add("An Tagen mit dunklem Urin ${Math.round(u.drinkDark)} ml getrunken, sonst ${Math.round(u.drinkOther)} ml.")
+            if (u.hardOnDark != null && u.hardOther != null) add("Harter Stuhl (Bristol 1–2) an diesen Tagen und am Tag danach: ${Math.round(u.hardOnDark * 100)} %, sonst ${Math.round(u.hardOther * 100)} %." +
+                if (u.hardOnDark - u.hardOther >= 0.15) " Mehr trinken könnte helfen." else "")
+            if ((u.urgentShare ?: 0.0) >= 0.3) add("Oft starker Harndrang (ab 7 von 10). Bei Reizdarm ist eine empfindliche Blase nicht selten – ob es mit schlechten Bauchtagen zusammenhängt, zeigt „Starker Harndrang“ unter Stress, Schlaf, Bewegung.")
+            if (u.burn > 0) add("${u.burn}-mal Brennen oder Schmerz eingetragen – bitte ärztlich abklären lassen.")
+        }
+        notes.forEach { Text("• $it", fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp)) }
     }
 }

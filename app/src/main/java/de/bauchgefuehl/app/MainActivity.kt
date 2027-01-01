@@ -137,6 +137,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
             is Edit.D -> MedEditor(e.e, entries, profile, repo, done)
             is Edit.P -> PeriodEditor(e.e, repo, done)
             is Edit.X -> de.bauchgefuehl.app.ui.PracticeScreen(e.e, repo, done)
+            is Edit.Y -> de.bauchgefuehl.app.ui.UrineEditor(e.e, repo, done)
             Edit.T -> de.bauchgefuehl.app.ui.ToiletScreen(done)
             Edit.F -> de.bauchgefuehl.app.ui.FeedbackScreen { feedbackUnread = 0; done() }
             Edit.W -> de.bauchgefuehl.app.ui.SetupScreen(profile, remember(entries, days, profile) { Analysis(entries, days, profile) }, entries.filterIsInstance<de.bauchgefuehl.app.data.Med>(),

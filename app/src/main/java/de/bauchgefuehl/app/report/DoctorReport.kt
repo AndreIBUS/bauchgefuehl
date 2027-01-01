@@ -49,6 +49,7 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         fodmap(b)
         mealMeds(b)
         nutrition(b)
+        urine(b)
         lifestyle(b)
         mindCycle(b)
         protocol(b)
@@ -435,6 +436,20 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         b += Heading("Ernährung")
         lines.forEach { b += TextBlock(it, bullet = "•", after = 1.5f) }
         if (freq.isNotEmpty()) b += TextBlock("**Am häufigsten gegessen:** " + freq.joinToString(", ") { "${it.key} (${it.value}×)" }, before = 3f)
+    }
+
+    // ---------- Wasserlassen (optional) ----------
+
+    private fun urine(b: MutableList<Block>) {
+        val u = a.urineStats ?: return
+        fun d1(v: Double) = "%.1f".format(v).replace('.', ',')
+        b += Heading("Wasserlassen", "Selbst erfasst an ${u.days} Tagen (Miktionstagebuch ohne Mengenmessung).")
+        b += TextBlock("Im Schnitt **${d1(u.perDay)}-mal pro Tag**, davon **${d1(u.nightPerDay)}-mal nachts**" +
+            (u.darkShare?.let { ", dunkler Urin (Farbstufe 6–8 von 8) bei ${Math.round(it * 100)} %" } ?: "") +
+            (u.urgentShare?.let { ", starker Harndrang (ab 7/10) bei ${Math.round(it * 100)} %" } ?: "") + ".", bullet = "•", after = 1.5f)
+        if (u.drinkDark != null && u.drinkOther != null) b += TextBlock("Getrunken an Tagen mit dunklem Urin ${Math.round(u.drinkDark)} ml, sonst ${Math.round(u.drinkOther)} ml.", bullet = "•", after = 1.5f)
+        if (u.hardOnDark != null && u.hardOther != null) b += TextBlock("Harter Stuhl an/nach Tagen mit dunklem Urin ${Math.round(u.hardOnDark * 100)} %, sonst ${Math.round(u.hardOther * 100)} %.", bullet = "•", after = 1.5f)
+        if (u.burn > 0) b += TextBlock("**${u.burn}-mal Brennen/Schmerz beim Wasserlassen angegeben.**", bullet = "•", after = 1.5f)
     }
 
     // ---------- Lebensstil, Uhr ----------

@@ -1,5 +1,9 @@
 package de.bauchgefuehl.app.ui
 
+import androidx.compose.foundation.border
+
+import androidx.compose.ui.draw.clip
+
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1494,5 +1498,57 @@ fun PortionRow(item: Item, onG: (Double) -> Unit) {
         ps.filter { it != m?.first }.forEach { p ->
             AssistChip(onClick = { onG(p.g) }, label = { Text("1 ${p.one} (ca. ${p.g.roundToInt()} g)", fontSize = 13.sp) }, modifier = Modifier.height(32.dp))
         }
+    }
+}
+
+/** Wasserlassen: ein Tipp auf Speichern genügt, alles andere ist freiwillig. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun UrineEditor(existing: Urine?, repo: Repo, onDone: () -> Unit) {
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    val time = remember { TimeState(existing?.ts) }
+    var urg by remember { mutableStateOf(existing?.urgency) }
+    var color by remember { mutableStateOf(existing?.color) }
+    val hour = java.time.LocalTime.now().hour
+    var night by remember { mutableStateOf(existing?.night ?: (hour < 5)) }
+    var burn by remember { mutableStateOf(existing?.burn ?: false) }
+    var amount by remember { mutableStateOf(existing?.amount) }
+    var note by remember { mutableStateOf(existing?.note ?: "") }
+    EditorScaffold("Wasserlassen", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
+        scope.launch {
+            val u = Urine(existing?.id ?: newId(), time.resolve(), urg, color, night, burn, amount, note.trim())
+            repo.save(u)
+            de.bauchgefuehl.app.data.UrineScale.warning(u)?.let { Toast.makeText(ctx, "Gespeichert. $it", Toast.LENGTH_LONG).show() }
+            onDone()
+        }
+    }) {
+        TimeButton(time)
+        Muted("Alles Weitere ist freiwillig – „Speichern“ reicht schon.", Modifier.padding(top = 8.dp))
+        Label("Harndrang")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Slider((urg ?: 3).toFloat(), { urg = it.roundToInt() }, valueRange = 0f..10f, steps = 9, modifier = Modifier.weight(1f))
+            Text(urg?.let { "$it" } ?: "–", fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        }
+        Muted(when (urg) { null -> "Regler bewegen, um den Drang festzuhalten"; in 0..3 -> "kaum, ganz normal"; in 4..6 -> "deutlich"; else -> "sehr stark, kaum aufzuhalten" })
+        Label("Farbe")
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            de.bauchgefuehl.app.data.UrineScale.COLORS.forEachIndexed { i, c -> val n = i + 1
+                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(Color(c))
+                    .border(if (color == n) 3.dp else 1.dp, if (color == n) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = .15f), RoundedCornerShape(10.dp))
+                    .clickable { color = if (color == n) null else n }, contentAlignment = Alignment.Center) { Text("$n", fontSize = 13.sp, color = Color(0xFF3A2A10)) }
+            }
+        }
+        Muted(color?.let { "Stufe $it: " + de.bauchgefuehl.app.data.UrineScale.label(it) } ?: "Am besten morgens beim ersten Mal nicht werten – er ist meist dunkler.", Modifier.padding(top = 4.dp))
+        Label("Menge (geschätzt)")
+        ChipsSingle(listOf("wenig", "normal", "viel"), amount ?: "") { amount = if (amount == it) null else it }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp).clickable { night = !night }) {
+            Column(Modifier.weight(1f)) { FitText("Nachts (aus dem Schlaf)", MaterialTheme.typography.titleSmall); Muted("zum Zählen, wie oft du nachts raus musst", maxLines = 1) }
+            Switch(night, { night = it })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp).clickable { burn = !burn }) {
+            Column(Modifier.weight(1f)) { FitText("Brennen oder Schmerz", MaterialTheme.typography.titleSmall); Muted("bitte ärztlich abklären lassen", maxLines = 1) }
+            Switch(burn, { burn = it })
+        }
+        OutlinedTextField(note, { note = it }, label = { Text("Notiz") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     }
 }

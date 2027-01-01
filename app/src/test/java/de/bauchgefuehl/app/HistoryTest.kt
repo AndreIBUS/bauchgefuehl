@@ -200,4 +200,19 @@ class HistoryTest {
         val b = de.bauchgefuehl.app.logic.Analysis(e, emptyList(), Profile()).triggerMeals("fett", 7, byBad = true)
         assertEquals("Chips", b.last().meal.items[0].name)
     }
+
+    @Test fun urine() {
+        val u = Urine(ts = 1_700_000_000_000L, urgency = 8, color = 7, night = true, burn = false, amount = "wenig", note = "x")
+        assertEquals(u, Codec.parse(Codec.toJson(u)))
+        val t0 = System.currentTimeMillis() - 10 * 86_400_000L
+        val e = mutableListOf<Entry>()
+        for (d in 0 until 6) { val t = t0 + d * 86_400_000L
+            repeat(9) { k -> e += Urine(ts = t + k * 3_600_000L, color = if (d % 2 == 0) 7 else 2, night = k == 0) }
+            e += Stool(ts = t + 20 * 3_600_000L, bristol = if (d % 2 == 0) 1 else 4, urgency = 2, pain = 0, bloating = 0, flags = emptyList(), note = "") }
+        val s = de.bauchgefuehl.app.logic.Analysis(e, emptyList(), Profile()).urineStats!!
+        assertEquals(6, s.days); assertEquals(9.0, s.perDay, 0.01); assertEquals(1.0, s.nightPerDay, 0.01)
+        assertEquals(0.5, s.darkShare!!, 0.01)
+        assertTrue(s.hardOnDark!! > s.hardOther!!)
+        assertNotNull(de.bauchgefuehl.app.data.UrineScale.warning(u.copy(burn = true)))
+    }
 }

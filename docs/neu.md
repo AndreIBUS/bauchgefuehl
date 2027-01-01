@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.51.0
+- Neu (optional): Wasserlassen erfassen – Harndrang, Urinfarbe, nachts, Brennen. Einschalten unter Einstellungen → Lebensmittelsuche
+- Auswertung und Arztbericht zeigen Häufigkeit, dunklen Urin und den Zusammenhang mit Trinken und hartem Stuhl
+
 ## 0.50.1
 - Auswertung: Mahlzeiten zu einem Auslöser wahlweise nach „Danach auffällig“ sortieren
 

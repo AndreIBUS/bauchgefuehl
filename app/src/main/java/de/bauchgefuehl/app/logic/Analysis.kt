@@ -56,6 +56,27 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
 
     val firstTs = entries.minOfOrNull { it.ts }
     val lastTs = entries.maxOfOrNull { it.ts }
+    /** Wasserlassen (optional erfasst). */
+    val urines by lazy { entries.filterIsInstance<Urine>() }
+    data class UrineStats(val days: Int, val count: Int, val perDay: Double, val nightPerDay: Double, val darkShare: Double?, val burn: Int,
+                          val urgentShare: Double?, val hardOnDark: Double?, val hardOther: Double?, val drinkDark: Double?, val drinkOther: Double?)
+    val urineStats: UrineStats? by lazy {
+        if (urines.isEmpty()) return@lazy null
+        val byDay = urines.groupBy { it.ts.localDate() }
+        val days = byDay.size
+        val colored = urines.filter { it.color != null }
+        val darkDays = byDay.filterValues { l -> l.any { it.dark } }.keys
+        val otherDays = byDay.keys - darkDays
+        val stoolsByDay = stools.groupBy { it.ts.localDate() }
+        fun hard(ds: Set<LocalDate>) = ds.flatMap { d -> stoolsByDay[d].orEmpty() + stoolsByDay[d.plusDays(1)].orEmpty() }.takeIf { it.size >= 2 }?.let { l -> l.count { it.bristol <= 2 }.toDouble() / l.size }
+        fun drink(ds: Set<LocalDate>) = ds.mapNotNull { d -> intakeDays[d]?.drinksMl }.takeIf { it.size >= 2 }?.average()
+        UrineStats(days, urines.size, urines.size.toDouble() / days, urines.count { it.night }.toDouble() / days,
+            colored.takeIf { it.size >= 3 }?.let { l -> l.count { it.dark }.toDouble() / l.size }, urines.count { it.burn },
+            urines.filter { it.urgency != null }.takeIf { it.size >= 3 }?.let { l -> l.count { (it.urgency ?: 0) >= 7 }.toDouble() / l.size },
+            if (darkDays.size >= 2 && otherDays.size >= 2) hard(darkDays) else null, if (darkDays.size >= 2 && otherDays.size >= 2) hard(otherDays) else null,
+            if (darkDays.size >= 2) drink(darkDays) else null, if (otherDays.size >= 2) drink(otherDays) else null)
+    }
+
     /** Koffein, Alkohol, Zuckeraustauschstoffe je Tag (ohne Infekttage). */
     val intakeDays: Map<java.time.LocalDate, Intake.Day> by lazy { healthyMeals.groupBy { it.ts.localDate() }.mapValues { Intake.day(it.value) } }
 
@@ -308,6 +329,11 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
             val g = dayValues.filter { f(it.value) }.keys
             if (g.size >= 2) out += LifeRow(label, g.size, "Tage", rate(g.map { d -> win(d.startMs(), 0, 24 * H) }))
         }
+        // Wasserlassen: Tage mit dunklem Urin bzw. starkem Harndrang (24 Std. ab Tagesbeginn)
+        urines.groupBy { it.ts.localDate() }.let { ud ->
+            ud.filterValues { l -> l.any { it.dark } }.keys.let { g -> if (g.size >= 2) out += LifeRow("Dunkler Urin", g.size, "Tage", rate(g.map { d -> win(d.startMs(), 0, 36 * H) })) }
+            ud.filterValues { l -> l.any { (it.urgency ?: 0) >= 7 } }.keys.let { g -> if (g.size >= 2) out += LifeRow("Starker Harndrang", g.size, "Tage", rate(g.map { d -> win(d.startMs(), 0, 24 * H) })) }
+        }
         // Tage über dem Richtwert für Alkohol, Koffein, Zuckeraustauschstoffe (bis 36 Std. danach)
         intakeDays.let { days ->
             listOf<Pair<String, (Intake.Day) -> Boolean>>(
@@ -527,6 +553,8 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
         avgDuration?.let { sb.appendLine("Bis wieder Ruhe im Bauch: im Schnitt ${it.roundToInt()} Min.") }
         if (calmUrgent != null || calmNormal != null) sb.appendLine("Bis wieder Ruhe im Bauch: nach starkem Drang ${calmUrgent?.let { "${it.roundToInt()} Min." } ?: "–"}, sonst ${calmNormal?.let { "${it.roundToInt()} Min." } ?: "–"}")
         intakeOver().takeIf { it.isNotBlank() }?.let { sb.appendLine("Über dem Richtwert: $it") }
+        urineStats?.let { u -> sb.appendLine("Wasserlassen: ${"%.1f".format(u.perDay)}-mal pro Tag, ${"%.1f".format(u.nightPerDay)}-mal nachts" +
+            (u.darkShare?.let { ", dunkler Urin ${Math.round(it * 100)} %" } ?: "") + (if (u.burn > 0) ", ${u.burn}-mal Brennen" else "") + " (${u.days} Tage)") }
         Intake.day(meals).let { d -> if (dayCount > 0 && (d.caffeineMg > 0 || d.alcoholG > 0)) sb.appendLine("Im Schnitt pro Tag: Koffein ${(d.caffeineMg / dayCount).roundToInt()} mg, Alkohol ${(d.alcoholG / dayCount).de()} g" + if (d.sweetener.isNotEmpty()) ", Süßstoff ${d.sweetener.size}-mal insgesamt" else "") }
         if (meds.isNotEmpty()) sb.appendLine("Eingetragene Einnahmen: " + meds.groupBy { it.name.lowercase() }.values.joinToString(", ") { "${it.first().name} (${it.size}x)" })
         watchSummary()?.let { sb.appendLine(it) }
@@ -578,6 +606,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
                 is Mood -> { c[2] = "Befinden"; c[11] = e.stress; c[12] = e.mood; c[13] = e.sleepQ; c[14] = e.sleepH?.de(2); c[15] = e.steps; c[16] = e.hr; c[17] = e.weight?.de(1); c[18] = (e.flags + listOfNotNull(e.anx?.let { "sorge_toilette $it/10" }, e.temp?.let { "temperatur ${it.de()} °C" })).joinToString(", "); c[22] = e.note }
                 is Menses -> { c[2] = "Periode"; c[18] = listOfNotNull("bis ${e.end?.dmy() ?: "läuft"}", e.flow?.let { "stärke $it/3" }, e.cramps?.let { "regelschmerz $it/10" }, "health connect".takeIf { e.src == "hc" }).joinToString(", "); c[22] = e.note }
                 is Practice -> { c[2] = "Übung"; c[18] = listOfNotNull(de.bauchgefuehl.app.ui.Practices.title(e.kind), "${e.minutes} min", e.before?.let { b -> e.after?.let { a -> "bauch $b → $a" } }).joinToString(", "); c[22] = e.note }
+                is Urine -> { c[2] = "Wasserlassen"; c[8] = e.urgency; c[18] = listOfNotNull(e.color?.let { "farbe $it/8" }, "nachts".takeIf { e.night }, e.amount, "brennen".takeIf { e.burn }).joinToString(", "); c[22] = e.note }
                 is Med -> { c[2] = "Medikament"; c[19] = e.name + if (e.pzn.isNotBlank()) " (PZN ${e.pzn})" else ""; c[20] = listOf(e.dose, e.kind).filter { it.isNotBlank() }.joinToString(", "); c[22] = e.note }
             }
             c

@@ -381,6 +381,26 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/24b-feedback-dunkel.png")
     }
 
+    @Test fun urineTiles() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx); val prefs = Prefs(ctx)
+        seed(repo); prefs.changeUrine(true)
+        kotlinx.coroutines.runBlocking { repo.save(Urine(ts = System.currentTimeMillis() - 3_600_000L, urgency = 3, color = 5, amount = "normal")) }
+        try {
+            rule.setContent { BauchTheme(prefs.theme) { App(repo, prefs, mutableStateOf(false)) } }
+            rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle()
+            rule.onRoot().captureRoboImage("$out/27a-fuenf-kacheln.png")
+        } finally { prefs.changeUrine(false) }
+    }
+
+    @Test fun urineEditor() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val u = Urine(ts = System.currentTimeMillis(), urgency = 4, color = 3, amount = "normal")
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.UrineEditor(u, Repo(ctx)) {} } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/27-wasserlassen.png")
+    }
+
     @Test fun appShare() {
         rule.setContent { BauchTheme("dark") { androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {
             androidx.compose.runtime.CompositionLocalProvider(de.bauchgefuehl.app.ui.LocalCollapsibleCards provides false) { de.bauchgefuehl.app.ui.AppShareCard() } } } } }

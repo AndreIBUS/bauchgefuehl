@@ -292,6 +292,11 @@ fun QuickIcon(kind: String, modifier: Modifier = Modifier.size(38.dp)) {
         when (kind) {
             "meal" -> { drawOval(Color(0xFFFFF8F0), Offset(w * .05f, h * .4f), Size(w * .9f, h * .45f)); drawCircle(SageLight, w * .1f, Offset(w * .38f, h * .55f)); drawCircle(Color(0xFFD9562B), w * .09f, Offset(w * .6f, h * .52f)) }
             "stool" -> { drawRoundRect(Brown, Offset(w * .15f, h * .62f), Size(w * .7f, h * .2f), CornerRadius(h * .1f)); drawRoundRect(BrownLight, Offset(w * .25f, h * .45f), Size(w * .5f, h * .2f), CornerRadius(h * .1f)); drawCircle(BrownLight, w * .12f, Offset(w * .5f, h * .38f)) }
+            "urine" -> { // Tropfen
+                val p = androidx.compose.ui.graphics.Path().apply { moveTo(w * .5f, h * .08f); cubicTo(w * .62f, h * .3f, w * .84f, h * .5f, w * .84f, h * .66f)
+                    cubicTo(w * .84f, h * .86f, w * .68f, h * .95f, w * .5f, h * .95f); cubicTo(w * .32f, h * .95f, w * .16f, h * .86f, w * .16f, h * .66f)
+                    cubicTo(w * .16f, h * .5f, w * .38f, h * .3f, w * .5f, h * .08f); close() }
+                drawPath(p, Color(0xFFF2D04E)); drawCircle(Color.White.copy(alpha = .7f), w * .07f, Offset(w * .38f, h * .68f)) }
             "mood" -> { drawCircle(SageLight, w * .4f); drawCircle(Color(0xFF2A1D26), w * .05f, Offset(w * .37f, h * .42f)); drawCircle(Color(0xFF2A1D26), w * .05f, Offset(w * .63f, h * .42f))
                 drawArc(Color(0xFF2A1D26), 20f, 140f, false, Offset(w * .32f, h * .4f), Size(w * .36f, h * .3f), style = Stroke(w * .06f, cap = StrokeCap.Round)) }
             else -> { rotate(-35f) { drawRoundRect(Color(0xFFFFF8F0), Offset(w * .12f, h * .33f), Size(w * .76f, h * .34f), CornerRadius(h * .17f)); drawRoundRect(Apricot, Offset(w * .5f, h * .33f), Size(w * .38f, h * .34f), CornerRadius(h * .17f)) } }

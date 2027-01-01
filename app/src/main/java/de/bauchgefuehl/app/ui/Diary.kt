@@ -61,6 +61,8 @@ sealed interface Edit {
     data object R : Edit
     /** Feedback & Wünsche (Chat mit dem Entwickler). */
     data object F : Edit
+    /** Wasserlassen (optional). */
+    data class Y(val e: Urine?) : Edit
 }
 
 private val DE = Locale.GERMANY
@@ -108,9 +110,11 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
         }
         item {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null)), Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Einnahme", Edit.D(null)))
+                val five = de.bauchgefuehl.app.data.Flags.urine.value
+                (listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null)), Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Einnahme", Edit.D(null))) +
+                    (if (five) listOf(Triple("urine", "Urin", Edit.Y(null))) else emptyList()))
                     .forEach { (k, label, e) ->
-                        QuickTile(k, label, Modifier.weight(1f)) { onEdit(e) }
+                        QuickTile(k, label, Modifier.weight(1f), compact = five) { onEdit(e) }
                     }
             }
         }
@@ -193,7 +197,7 @@ fun Pill(t: String, hot: Boolean = false) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (Edit) -> Unit) {
-    val edit = when (e) { is Meal -> Edit.M(e); is Stool -> Edit.S(e); is Mood -> Edit.O(e); is Med -> Edit.D(e); is Menses -> Edit.P(e); is Practice -> Edit.X(e) }
+    val edit = when (e) { is Meal -> Edit.M(e); is Stool -> Edit.S(e); is Mood -> Edit.O(e); is Med -> Edit.D(e); is Menses -> Edit.P(e); is Practice -> Edit.X(e); is Urine -> Edit.Y(e) }
     Row(Modifier.fillMaxWidth().clickable { onEdit(edit) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(if (e is Menses) "" else e.ts.hm(), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 56.dp).padding(end = 6.dp))
         if (e is Stool && !e.empty) BristolIcon(e.bMax.takeIf { e.mixed } ?: e.bristol, Modifier.size(34.dp, 22.dp).padding(end = 6.dp))
@@ -258,12 +262,23 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                         if (e.before != null && e.after != null) Pill("Bauch ${e.before} → ${e.after}", hot = e.after < e.before)
                     }
                 }
+                is Urine -> {
+                    Text("Wasserlassen", fontWeight = FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        e.color?.let { c -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(14.dp).clip(CircleShape).background(Color(de.bauchgefuehl.app.data.UrineScale.COLORS[c - 1])))
+                            Pill("Farbe $c", hot = c >= 6) } }
+                        e.urgency?.let { Pill("Drang $it/10", hot = it >= 7) }
+                        if (e.night) Pill("nachts"); e.amount?.let { Pill(it) }
+                        if (e.burn) Pill("Brennen", hot = true)
+                    }
+                }
                 is Med -> {
                     Text((if (Supplements.isSupp(profile, e.name)) "Ergänzung · " else "Medikament · ") + e.name, fontWeight = FontWeight.Bold)
                     Text(listOf(e.dose, e.kind, e.pzn.takeIf { it.isNotBlank() }?.let { "PZN $it" } ?: "").filter { it.isNotBlank() }.joinToString(" · "), fontSize = 14.sp)
                 }
             }
-            val note = when (e) { is Stool -> e.note; is Mood -> e.note; is Med -> e.note; is Menses -> e.note; is Practice -> e.note; else -> "" }
+            val note = when (e) { is Stool -> e.note; is Mood -> e.note; is Med -> e.note; is Menses -> e.note; is Practice -> e.note; is Urine -> e.note; else -> "" }
             if (note.isNotBlank()) Muted(note)
         }
     }
@@ -597,7 +612,7 @@ object Greeting {
     }
 }
 
-private fun catColor(k: String) = when (k) { "meal" -> Cat.meal; "stool" -> Cat.stool; "mood" -> Cat.mood; else -> Cat.med }
+private fun catColor(k: String) = when (k) { "meal" -> Cat.meal; "stool" -> Cat.stool; "mood" -> Cat.mood; "urine" -> Cat.urine; else -> Cat.med }
 
 /** Eintragen-Kachel: weiß, mit farbigem Symbolkreis; gibt beim Antippen leicht nach. */
 @Composable
@@ -614,20 +629,21 @@ internal fun HelperTile(title: String, sub: String, modifier: Modifier, onClick:
 }
 
 @Composable
-private fun QuickTile(k: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun QuickTile(k: String, label: String, modifier: Modifier, compact: Boolean = false, onClick: () -> Unit) {
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.94f else 1f, label = "tile")
     Surface(onClick = onClick, interactionSource = src, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp,
         modifier = modifier.height(82.dp).graphicsLayer { scaleX = scale; scaleY = scale }) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            if (k == "meal") Column(Modifier.size(46.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val ic = if (compact) 36.dp else 42.dp
+            if (k == "meal") Column(Modifier.size(if (compact) 38.dp else 46.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 // Collage aus den vier Mahlzeit-Symbolen
                 listOf(listOf("Frühstück", "Mittagessen"), listOf("Abendessen", "Snack")).forEach { r ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { r.forEach { MealIcon(it, Modifier.size(22.dp)) } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { r.forEach { MealIcon(it, Modifier.size(if (compact) 18.dp else 22.dp)) } }
                 }
             }
-            else Box(Modifier.size(42.dp).clip(CircleShape).background(catColor(k).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { QuickIcon(k, Modifier.size(28.dp)) }
+            else Box(Modifier.size(ic).clip(CircleShape).background(catColor(k).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { QuickIcon(k, Modifier.size(ic * 0.66f)) }
             FitText(label, androidx.compose.ui.text.TextStyle(fontFamily = Nunito, fontSize = 13.sp, fontWeight = FontWeight.Bold), modifier = Modifier.padding(top = 4.dp, start = 3.dp, end = 3.dp))
         }
     }

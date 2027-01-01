@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 object Flags {
     /** FODMAP-Ampel anzeigen (Standard: an). */
     val fodmap = mutableStateOf(true)
+    /** Wasserlassen erfassen (Standard: aus). */
+    val urine = mutableStateOf(false)
 }
 
 /** Einfache Einstellungen; als Compose-State, damit die Oberfläche sofort reagiert. */
@@ -56,6 +58,8 @@ class Prefs(c: Context) {
 
     init { Flags.fodmap.value = sp.getBoolean("fodmap_on", true) }
     fun changeFodmap(on: Boolean) { Flags.fodmap.value = on; sp.edit().putBoolean("fodmap_on", on).apply() }
+    init { Flags.urine.value = sp.getBoolean("urine_on", false) }
+    fun changeUrine(on: Boolean) { Flags.urine.value = on; sp.edit().putBoolean("urine_on", on).apply() }
 
     /** Bevorzugte Läden für die Online-Suche (Schlüssel aus [Shops]). */
     var shops by mutableStateOf(sp.getStringSet("shops", emptySet())!!.toSet()); private set

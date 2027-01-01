@@ -132,6 +132,17 @@ data class Menses(
 }
 
 /** Geführte Übung für Bauch und Kopf; before/after: Unruhe im Bauch 0–10. */
+/** Wasserlassen (optional, in den Einstellungen einschaltbar). [color] 1–8 nach Urinfarbskala (1 = fast klar, 8 = dunkelbraun). */
+data class Urine(
+    override val id: String = newId(), override val ts: Long,
+    val urgency: Int? = null, val color: Int? = null, val night: Boolean = false, val burn: Boolean = false,
+    /** wenig, normal, viel */
+    val amount: String? = null, val note: String = "",
+) : Entry() {
+    override val type get() = "urine"
+    val dark get() = (color ?: 0) >= 6
+}
+
 data class Practice(
     override val id: String = newId(), override val ts: Long,
     val kind: String, val minutes: Int, val before: Int? = null, val after: Int? = null, val note: String = "",
@@ -238,6 +249,7 @@ object Codec {
             "stool" -> Stool(id, ts, o.optInt("bristol", 4), o.optInt("urgency"), o.optInt("pain"), o.optInt("bloating"), o.strs("flags"), o.s("note"), o.iOrNull("duration") ?: o.iOrNull("calm"), o.iOrNull("bristolEnd"), o.iOrNull("odor"), o.optString("color").ifEmpty { null }, o.iOrNull("amount"), o.strs("spots"))
             "mood" -> Mood(id, ts, o.optInt("stress", 5), o.optInt("mood", 5), o.iOrNull("sleepQ"), o.dOrNull("sleepH"),
                 o.lOrNull("steps"), o.iOrNull("hr"), o.dOrNull("weight"), o.strs("flags"), o.s("note"), o.iOrNull("anx"), o.dOrNull("temp"), o.iOrNull("wakes"), o.iOrNull("sleepScore"), o.optString("bed").ifEmpty { null }, o.optString("up").ifEmpty { null }, o.iOrNull("bpSys"), o.iOrNull("bpDia"), o.iOrNull("glucose"))
+            "urine" -> Urine(id, ts, o.iOrNull("urgency"), o.iOrNull("color"), o.optBoolean("night"), o.optBoolean("burn"), o.optString("amount").ifBlank { null }, o.s("note"))
             "practice" -> Practice(id, ts, o.s("kind"), o.optInt("minutes"), o.iOrNull("before"), o.iOrNull("after"), o.s("note"))
             "period" -> Menses(id, ts, o.lOrNull("end"), o.iOrNull("flow"), o.iOrNull("cramps"), o.s("note"), o.s("src"))
             "med" -> Med(id, ts, o.s("name"), o.s("dose"), o.s("kind"), o.s("note"), o.s("mealId").ifEmpty { null }, o.lOrNull("units"), o.lOrNull("recUnits"), o.s("pzn"),
@@ -267,6 +279,7 @@ object Codec {
                 put("end", e.end ?: JSONObject.NULL); put("flow", e.flow ?: JSONObject.NULL); put("cramps", e.cramps ?: JSONObject.NULL)
                 put("note", e.note); if (e.src.isNotBlank()) put("src", e.src)
             }
+            is Urine -> { e.urgency?.let { put("urgency", it) }; e.color?.let { put("color", it) }; if (e.night) put("night", true); if (e.burn) put("burn", true); e.amount?.let { put("amount", it) }; put("note", e.note) }
             is Practice -> { put("kind", e.kind); put("minutes", e.minutes); e.before?.let { put("before", it) }; e.after?.let { put("after", it) }; put("note", e.note) }
             is Med -> {
                 put("name", e.name); put("dose", e.dose); put("kind", e.kind); put("note", e.note)

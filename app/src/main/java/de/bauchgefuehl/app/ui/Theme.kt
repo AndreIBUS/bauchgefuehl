@@ -24,7 +24,7 @@ val Nunito = FontFamily(
 object Look { var header = "verlauf" }
 
 /** Eine frische Farbe je Bereich: zieht sich durch Kacheln, Tagebuch und Auswertung. */
-object Cat { val meal = Color(0xFFFF8A3D); val stool = Color(0xFFE09A2D); val mood = Color(0xFF1FAF8B); val med = Color(0xFF8B5CF6) }
+object Cat { val meal = Color(0xFFFF8A3D); val stool = Color(0xFFE09A2D); val mood = Color(0xFF1FAF8B); val med = Color(0xFF8B5CF6); val urine = Color(0xFF3B9FD8) }
 
 val HeaderGradient = androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF3A2A66), Color(0xFF7B3F78), Color(0xFFE9804F)),
     start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(1400f, 500f))
