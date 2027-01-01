@@ -70,6 +70,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
 
     private fun handle(i: Intent?) {
+        if (i?.action == Intent.ACTION_SEND) {
+            val t = i.getStringExtra(Intent.EXTRA_TEXT)
+            de.bauchgefuehl.app.logic.DishShare.decode(t)?.let { de.bauchgefuehl.app.logic.DishShare.pending.value = it }
+                ?: android.widget.Toast.makeText(this, "Darin steckt kein Gericht aus Bauchgefühl.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         when (i?.getStringExtra(Reminders.EXTRA_OPEN)) {
             "mood" -> { openMood.value = true; Reminders.dismiss(this) }
             "meal" -> openMeal.value = true
@@ -93,6 +99,7 @@ fun App(repo: Repo, prefs: Prefs, openMood: MutableState<Boolean>, openMeal: Mut
     var tourBack by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(openMood.value) { if (openMood.value) { edit = Edit.O(null); openMood.value = false } }
+    de.bauchgefuehl.app.logic.DishShare.pending.value?.let { d -> de.bauchgefuehl.app.ui.DishImportDialog(d, dishes, repo) }
     LaunchedEffect(openFeedback.value) { if (openFeedback.value) { edit = Edit.F; openFeedback.value = false } }
     LaunchedEffect(openToilet.value) { if (openToilet.value) { edit = Edit.T; openToilet.value = false } }
     LaunchedEffect(openMeal.value) { if (openMeal.value) { tab = 0; edit = Edit.M(null); openMeal.value = false } }

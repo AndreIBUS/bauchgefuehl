@@ -602,10 +602,19 @@ private fun DishesSection(dishes: List<de.bauchgefuehl.app.data.Dish>, onEdit: (
                     Muted("${it.g.toInt()} g · ${it.kcal.toInt()} kcal" + (it.fat?.let { f -> " · F ${f.toInt()} g" } ?: "") +
                         if (d.items.size > 1) " · " + d.items.joinToString(", ") { i -> i.name } else "", maxLines = 2)
                 }
+                val c = LocalContext.current
+                IconButton(onClick = { de.bauchgefuehl.app.logic.DishShare.share(c, d) }) { Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = "„${d.name}“ teilen") }
                 TextButton(onClick = { ask = d }) { Text("Löschen") }
             }
         }
         Button(onClick = { onEdit(null) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("+ Neues Gericht") }
+        val c = LocalContext.current
+        OutlinedButton(onClick = {
+            val t = (c.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(c)?.toString()
+            de.bauchgefuehl.app.logic.DishShare.decode(t)?.let { de.bauchgefuehl.app.logic.DishShare.pending.value = it }
+                ?: android.widget.Toast.makeText(c, "Keine Gericht-Nachricht kopiert. In WhatsApp die Nachricht lange drücken und „Kopieren“ wählen.", android.widget.Toast.LENGTH_LONG).show()
+        }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Geteiltes Gericht einfügen") }
+        Muted("Das Teilen-Symbol schickt ein Gericht z. B. per WhatsApp. Wer Bauchgefühl hat, kopiert die Nachricht und tippt hier auf „Geteiltes Gericht einfügen“.", Modifier.padding(top = 4.dp))
     }
     ask?.let { d -> AlertDialog(onDismissRequest = { ask = null }, title = { Text("„${d.name}“ löschen?") },
         text = { Text("Bereits eingetragene Mahlzeiten bleiben unverändert.") },

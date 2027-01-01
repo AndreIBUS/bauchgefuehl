@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.54.0
+- Eigene Gerichte teilen, z. B. per WhatsApp – wer Bauchgefühl hat, übernimmt sie mit einem Tipp (Nachricht kopieren und einfügen)
+
 ## 0.53.0
 - Profil zeigt Gewicht, BMI und Gewichtsverlauf; Warnung bei ungewolltem Gewichtsverlust (abschaltbar mit „Ich nehme gerade bewusst ab“)
 - Behoben: Speichern im Profil hat eingetragene Nahrungsergänzungen entfernt

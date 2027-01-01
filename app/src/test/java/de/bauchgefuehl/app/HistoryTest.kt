@@ -204,11 +204,11 @@ class HistoryTest {
     @Test fun urine() {
         val u = Urine(ts = 1_700_000_000_000L, urgency = 8, color = 7, night = true, burn = false, amount = "wenig", note = "x")
         assertEquals(u, Codec.parse(Codec.toJson(u)))
-        val t0 = System.currentTimeMillis() - 10 * 86_400_000L
+        val t0 = java.time.LocalDate.now().minusDays(10).atTime(6, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         val e = mutableListOf<Entry>()
         for (d in 0 until 6) { val t = t0 + d * 86_400_000L
             repeat(9) { k -> e += Urine(ts = t + k * 3_600_000L, color = if (d % 2 == 0) 7 else 2, night = k == 0) }
-            e += Stool(ts = t + 20 * 3_600_000L, bristol = if (d % 2 == 0) 1 else 4, urgency = 2, pain = 0, bloating = 0, flags = emptyList(), note = "") }
+            e += Stool(ts = t + 16 * 3_600_000L, bristol = if (d % 2 == 0) 1 else 4, urgency = 2, pain = 0, bloating = 0, flags = emptyList(), note = "") }
         val s = de.bauchgefuehl.app.logic.Analysis(e, emptyList(), Profile()).urineStats!!
         assertEquals(6, s.days); assertEquals(9.0, s.perDay, 0.01); assertEquals(1.0, s.nightPerDay, 0.01)
         assertEquals(0.5, s.darkShare!!, 0.01)
@@ -269,5 +269,19 @@ class HistoryTest {
         val p = Profile(dieting = true, supps = listOf(de.bauchgefuehl.app.data.Supp("Orthomol", listOf("zink"))))
         val back = Codec.parseProfile(Codec.profileJson(p))
         assertTrue(back.dieting); assertEquals(1, back.supps.size)
+    }
+
+    @Test fun dishShare() {
+        val S = de.bauchgefuehl.app.logic.DishShare
+        val d = Dish(name = "Kesselgulasch", items = listOf(Item("Rindergulasch", 180.0, 200.0, 9.0, 0.0, 0.0, 26.0), Item("Kartoffeln", 70.0, 150.0, 0.1, 15.0, 0.8, 2.0)), tags = listOf("fett"))
+        val msg = S.message(d, "https://example.org")
+        assertTrue(msg.contains("Rindergulasch 200 g") && msg.contains(S.MARK))
+        assertTrue(msg, msg.contains("465 kcal") && msg.contains("18 g Fett"))
+        // WhatsApp setzt gern Text davor/dahinter
+        val back = S.decode("[12:00] André: " + msg + "\n👍")!!
+        assertEquals("Kesselgulasch", back.name); assertEquals(2, back.items.size); assertEquals(200.0, back.items[0].g, 0.01)
+        assertEquals(listOf("fett"), back.tags); assertNotEquals(d.id, back.id)
+        assertNull(S.decode("Hallo")); assertNull(S.decode(S.MARK + "kaputt"))
+        assertEquals("Kesselgulasch (2)", S.freeName("Kesselgulasch", listOf("kesselgulasch")))
     }
 }

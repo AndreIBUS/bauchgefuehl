@@ -1,5 +1,7 @@
 package de.bauchgefuehl.app.ui
 
+import androidx.compose.material.icons.filled.Share
+
 import androidx.compose.foundation.border
 
 import androidx.compose.ui.draw.clip
@@ -295,6 +297,9 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 onDone()
             }
         }) {
+        if (dishMode && dish != null) OutlinedButton(onClick = { de.bauchgefuehl.app.logic.DishShare.share(ctx, dish.copy(items = items.toList())) }, modifier = Modifier.padding(top = 4.dp)) {
+            Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Gericht teilen")
+        }
         if (dishMode) Muted("Zutaten suchen, scannen oder fotografieren und Mengen anpassen. Beim Speichern gibst du dem Gericht einen Namen – danach steht es beim Eintragen unter „Meine Gerichte“.", Modifier.padding(top = 4.dp))
         else { MealTypeRow(meal) { meal = it }; TimeButton(time) }
         if (!dishMode && existing == null && items.isEmpty()) {
@@ -327,7 +332,9 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
 
         // Suche wie bei Lifesum: ein Feld, Barcode rechts
         // Claudes Antwort lässt sich auch ins Suchfeld einfügen
-        OutlinedTextField(q, { v -> if (ClaudeShare.isAnswer(v) && v.trim().startsWith("{") || v.contains("```") && ClaudeShare.isAnswer(v)) { q = ""; takeClaudeAnswer(false, v) } else q = v }, placeholder = { Text("Lebensmittel, Gericht oder Marke") }, singleLine = true,
+        OutlinedTextField(q, { v -> if (de.bauchgefuehl.app.logic.DishShare.contains(v)) { q = ""; de.bauchgefuehl.app.logic.DishShare.decode(v)?.let { de.bauchgefuehl.app.logic.DishShare.pending.value = it }
+                ?: Toast.makeText(ctx, "Der Gericht-Code ist unvollständig – bitte die ganze Nachricht kopieren.", Toast.LENGTH_LONG).show() }
+            else if (ClaudeShare.isAnswer(v) && v.trim().startsWith("{") || v.contains("```") && ClaudeShare.isAnswer(v)) { q = ""; takeClaudeAnswer(false, v) } else q = v }, placeholder = { Text("Lebensmittel, Gericht oder Marke") }, singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) },
             trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Default.Close, "Leeren") } },
             shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp).bringIntoViewRequester(searchReq))
@@ -1585,4 +1592,27 @@ fun UrineEditor(existing: Urine?, repo: Repo, onDone: () -> Unit) {
         UrineFields(st)
         OutlinedTextField(note, { note = it }, label = { Text("Notiz") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     }
+}
+
+/** Geteiltes Gericht ansehen und unter „Meine Gerichte“ übernehmen. */
+@Composable
+fun DishImportDialog(d: Dish, dishes: List<Dish>, repo: Repo) {
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    val name = de.bauchgefuehl.app.logic.DishShare.freeName(d.name, dishes.map { it.name })
+    val it = d.asItem()
+    AlertDialog(onDismissRequest = { de.bauchgefuehl.app.logic.DishShare.pending.value = null },
+        title = { Text("Gericht übernehmen?") },
+        text = { Column {
+            Text(name, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+            Muted("${d.grams.roundToInt()} g · ${it.kcal.roundToInt()} kcal" + (it.fat?.let { f -> " · ${f.roundToInt()} g Fett" } ?: ""))
+            d.items.forEach { i -> Text("• ${i.name} ${i.g.roundToInt()} g", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 2.dp)) }
+            if (name != d.name) Muted("Ein Gericht „${d.name}“ hast du schon – das neue heißt „$name“.", Modifier.padding(top = 6.dp))
+            Muted("Danach findest du es in der Suche und unter „Meine Gerichte“. Mengen und Zutaten kannst du jederzeit ändern.", Modifier.padding(top = 6.dp))
+        } },
+        confirmButton = { TextButton(onClick = {
+            scope.launch { repo.saveDish(d.copy(id = newId(), name = name, ts = System.currentTimeMillis())) }
+            de.bauchgefuehl.app.logic.DishShare.pending.value = null
+            Toast.makeText(ctx, "„$name“ unter „Meine Gerichte“ gespeichert", Toast.LENGTH_SHORT).show()
+        }) { Text("Übernehmen") } },
+        dismissButton = { TextButton(onClick = { de.bauchgefuehl.app.logic.DishShare.pending.value = null }) { Text("Abbrechen") } })
 }

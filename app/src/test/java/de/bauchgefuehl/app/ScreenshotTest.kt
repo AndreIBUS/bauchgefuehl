@@ -442,6 +442,14 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("$out/28-profil-bmi.png")
     }
 
+    @Test fun dishImport() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val d = Dish(name = "Kesselgulasch", items = listOf(Item("Rindergulasch", 180.0, 200.0, 9.0, 0.0, 0.0, 26.0), Item("Kartoffeln", 70.0, 150.0, 0.1, 15.0, 0.8, 2.0), Item("Paprika", 30.0, 80.0, 0.3, 5.0, 4.0, 1.0)))
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.DishImportDialog(d, emptyList(), Repo(ctx)) } }
+        rule.waitForIdle()
+        rule.onRoot(useUnmergedTree = true).captureRoboImage("$out/29-gericht-uebernehmen.png")
+    }
+
     @Test fun urineEditor() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val u = Urine(ts = System.currentTimeMillis(), urgency = 4, color = 3, amount = "normal")
