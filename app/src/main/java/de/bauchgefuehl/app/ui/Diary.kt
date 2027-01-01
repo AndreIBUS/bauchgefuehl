@@ -111,8 +111,9 @@ fun DiaryScreen(entries: List<Entry>, days: List<HealthDay>, update: de.bauchgef
         item {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val five = de.bauchgefuehl.app.data.Flags.urine.value
-                (listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null)), Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Einnahme", Edit.D(null))) +
-                    (if (five) listOf(Triple("urine", "Urin", Edit.Y(null))) else emptyList()))
+                (listOf(Triple("meal", "Mahlzeit", Edit.M(null)), Triple("stool", "Stuhlgang", Edit.S(null))) +
+                    (if (five) listOf(Triple("urine", "Urin", Edit.Y(null))) else emptyList()) +
+                    listOf(Triple("mood", "Befinden", Edit.O(null)), Triple("med", "Einnahme", Edit.D(null))))
                     .forEach { (k, label, e) ->
                         QuickTile(k, label, Modifier.weight(1f), compact = five) { onEdit(e) }
                     }
