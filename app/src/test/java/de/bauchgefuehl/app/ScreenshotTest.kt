@@ -393,6 +393,22 @@ class ScreenshotTest {
         } finally { prefs.changeUrine(false) }
     }
 
+    @Test fun stoolWithUrine() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx); val prefs = Prefs(ctx); prefs.changeUrine(true)
+        try {
+            rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.StoolEditor(null, repo) {} } }
+            rule.waitForIdle()
+            rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Mit Wasserlassen")); rule.onNodeWithText("Mit Wasserlassen").performClick(); rule.waitForIdle()
+            rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Brennen oder Schmerz")); rule.waitForIdle()
+            rule.onRoot().captureRoboImage("$out/27b-stuhl-mit-urin.png")
+            rule.onNodeWithText("Speichern").performClick(); rule.waitForIdle(); Thread.sleep(300)
+            val all = kotlinx.coroutines.runBlocking { repo.entriesOnce() }
+            val u = all.filterIsInstance<Urine>().filter { it.id.startsWith("u-") }
+            org.junit.Assert.assertTrue(u.any { x -> all.any { it is Stool && "u-" + it.id == x.id && it.ts == x.ts } })
+        } finally { prefs.changeUrine(false) }
+    }
+
     @Test fun urineEditor() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val u = Urine(ts = System.currentTimeMillis(), urgency = 4, color = 3, amount = "normal")

@@ -289,6 +289,13 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                 }
                 Switch(checked = prefs.usualOn, onCheckedChange = { prefs.changeUsual(it) })
             }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clickable { prefs.changeUrine(!Flags.urine.value) }) {
+                Column(Modifier.weight(1f)) {
+                    Text("Kachel „Urin“ (Wasserlassen)", fontWeight = FontWeight.SemiBold)
+                    Muted("Fünfte Kachel im Tagebuch: Harndrang, Urinfarbe, nachts, Brennen. Sinnvoll bei Reizblase, häufigem Harndrang oder vor einem Urologen-Termin.")
+                }
+                Switch(Flags.urine.value, { prefs.changeUrine(it) })
+            }
         }
 
         SectionCard("Lebensmittelsuche") {
@@ -302,13 +309,6 @@ fun SettingsScreen(repo: Repo, prefs: Prefs, dishes: List<de.bauchgefuehl.app.da
                     Muted("Zeigt bei Lebensmitteln und Mahlzeiten, ab welcher Menge FODMAPs (schwer verdauliche Zucker) viel werden.")
                 }
                 Switch(Flags.fodmap.value, { prefs.changeFodmap(it) })
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Wasserlassen erfassen", fontWeight = FontWeight.SemiBold)
-                    Muted("Fünfte Kachel im Tagebuch: Harndrang, Urinfarbe, nachts, Brennen. Sinnvoll bei Reizblase, häufigem Harndrang oder vor einem Urologen-Termin.")
-                }
-                Switch(Flags.urine.value, { prefs.changeUrine(it) })
             }
             var fInfo by remember { mutableStateOf(false) }
             TextButton(onClick = { fInfo = true }, contentPadding = PaddingValues(0.dp)) { Text("Was ist FODMAP?") }

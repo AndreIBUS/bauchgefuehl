@@ -940,6 +940,13 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     var spots by remember { mutableStateOf(existing?.spots?.toSet() ?: emptySet()) }
     var color by remember { mutableStateOf(existing?.color) }
     var amount by remember { mutableStateOf(existing?.amount) }
+    // Wasserlassen gleich mit erfassen (nur wenn die Kachel „Urin“ eingeschaltet ist); verknüpft über die Kennung
+    val stoolId = remember { existing?.id ?: newId() }
+    val uId = "u-$stoolId"
+    val ust = remember { UrineState(null) }
+    var withU by remember { mutableStateOf(false) }
+    var hadU by remember { mutableStateOf(false) }
+    LaunchedEffect(existing?.id) { if (existing != null) repo.entriesOnce().firstOrNull { it.id == uId }?.let { it as? Urine }?.let { ust.load(it); withU = true; hadU = true } }
     var more by remember { mutableStateOf(existing?.color != null || existing?.amount != null || existing?.flags?.any { it in K.SFLAGS_MORE } == true) }
     val empty = "ohne" in flags
     var duration by remember { mutableStateOf(existing?.duration?.toString() ?: "") }
@@ -952,10 +959,13 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     // Nach der Erlaubnis die Statusleisten-Uhr anzeigen
     val notifPerm = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { de.bauchgefuehl.app.CalmNotify.update(ctx) }
     fun stopTimer() { duration = CalmTimer.minutes(CalmTimer.Running(timerStart, null)).toString(); timerStart = 0; CalmTimer.clear(ctx) }
-    EditorScaffold(if (empty) "Toilettengang" else "Stuhlgang", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
+    EditorScaffold(if (empty) "Toilettengang" else "Stuhlgang", onDone, existing?.let { { scope.launch { repo.delete(it.id); if (hadU) repo.delete(uId); onDone() } } }, onSave = {
         scope.launch {
-            val id = existing?.id ?: newId()
-            repo.save(Stool(id, time.resolve(), b, urg, pain, bloat, flags.toList(), note.trim(), if (timerStart > 0) null else duration.toIntOrNull(),
+            val id = stoolId
+            val tsU = time.resolve()
+            if (withU) { val u = ust.toUrine(uId, tsU); repo.save(u); de.bauchgefuehl.app.data.UrineScale.warning(u)?.let { Toast.makeText(ctx, "Gespeichert. $it", Toast.LENGTH_LONG).show() } }
+            else if (hadU) repo.delete(uId)
+            repo.save(Stool(id, tsU, b, urg, pain, bloat, flags.toList(), note.trim(), if (timerStart > 0) null else duration.toIntOrNull(),
                 bEnd.takeIf { changes && !empty && it != b }, odor.takeIf { !empty }, color.takeIf { !empty }, amount.takeIf { !empty }, if (pain > 0) K.SPOTS.keys.filter { it in spots } else emptyList()))
             if (timerStart > 0) { CalmTimer.attach(ctx, id); Toast.makeText(ctx, "Die Uhr läuft weiter. Tippe im Tagebuch auf „Jetzt ist Ruhe“.", Toast.LENGTH_LONG).show() }
             if ("blut" in flags) Toast.makeText(ctx, "Gespeichert. Blut im Stuhl bitte ärztlich abklären lassen.", Toast.LENGTH_LONG).show()
@@ -1035,6 +1045,10 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
                 Label("Außerdem")
                 ChipsMulti(K.SFLAGS.filterKeys { it in K.SFLAGS_MORE }, flags) { f -> flags = if (f in flags) flags - f else flags + f }
             }
+        }
+        if (de.bauchgefuehl.app.data.Flags.urine.value || hadU) {
+            Section("Mit Wasserlassen", withU) { withU = it }
+            if (withU) UrineFields(ust, full = false)
         }
         OutlinedTextField(note, { note = it }, label = { Text("Notiz") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     }
@@ -1501,22 +1515,59 @@ fun PortionRow(item: Item, onG: (Double) -> Unit) {
     }
 }
 
-/** Wasserlassen: ein Tipp auf Speichern genügt, alles andere ist freiwillig. */
+/** Eingaben zum Wasserlassen; auch im Stuhlgang-Dialog („Mit Wasserlassen“) genutzt. */
+class UrineState(e: Urine?) {
+    var urg by mutableStateOf(e?.urgency)
+    var color by mutableStateOf(e?.color)
+    var night by mutableStateOf(e?.night ?: (java.time.LocalTime.now().hour < 5))
+    var burn by mutableStateOf(e?.burn ?: false)
+    var amount by mutableStateOf(e?.amount)
+    fun load(e: Urine) { urg = e.urgency; color = e.color; night = e.night; burn = e.burn; amount = e.amount }
+    fun toUrine(id: String, ts: Long, note: String = "") = Urine(id, ts, urg, color, night, burn, amount, note)
+}
+
 @OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun UrineFields(st: UrineState, full: Boolean = true) {
+    Label("Harndrang")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Slider((st.urg ?: 3).toFloat(), { st.urg = it.roundToInt() }, valueRange = 0f..10f, steps = 9, modifier = Modifier.weight(1f))
+        Text(st.urg?.let { "$it" } ?: "–", fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    }
+    Muted(when (st.urg) { null -> "Regler bewegen, um den Drang festzuhalten"; in 0..3 -> "kaum, ganz normal"; in 4..6 -> "deutlich"; else -> "sehr stark, kaum aufzuhalten" })
+    Label("Farbe")
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        de.bauchgefuehl.app.data.UrineScale.COLORS.forEachIndexed { i, c -> val n = i + 1
+            Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(Color(c))
+                .border(if (st.color == n) 3.dp else 1.dp, if (st.color == n) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = .15f), RoundedCornerShape(10.dp))
+                .clickable { st.color = if (st.color == n) null else n }, contentAlignment = Alignment.Center) { Text("$n", fontSize = 13.sp, color = Color(0xFF3A2A10)) }
+        }
+    }
+    Muted(st.color?.let { "Stufe $it: " + de.bauchgefuehl.app.data.UrineScale.label(it) } ?: "Am besten morgens beim ersten Mal nicht werten – er ist meist dunkler.", Modifier.padding(top = 4.dp))
+    if (full) {
+        Label("Menge (geschätzt)")
+        ChipsSingle(listOf("wenig", "normal", "viel"), st.amount ?: "") { st.amount = if (st.amount == it) null else it }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp).clickable { st.night = !st.night }) {
+            Column(Modifier.weight(1f)) { FitText("Nachts (aus dem Schlaf)", MaterialTheme.typography.titleSmall); Muted("zum Zählen, wie oft du nachts raus musst", maxLines = 1) }
+            Switch(st.night, { st.night = it })
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp).clickable { st.burn = !st.burn }) {
+        Column(Modifier.weight(1f)) { FitText("Brennen oder Schmerz", MaterialTheme.typography.titleSmall); Muted("bitte ärztlich abklären lassen", maxLines = 1) }
+        Switch(st.burn, { st.burn = it })
+    }
+}
+
+/** Wasserlassen: ein Tipp auf Speichern genügt, alles andere ist freiwillig. */
 @Composable
 fun UrineEditor(existing: Urine?, repo: Repo, onDone: () -> Unit) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     val time = remember { TimeState(existing?.ts) }
-    var urg by remember { mutableStateOf(existing?.urgency) }
-    var color by remember { mutableStateOf(existing?.color) }
-    val hour = java.time.LocalTime.now().hour
-    var night by remember { mutableStateOf(existing?.night ?: (hour < 5)) }
-    var burn by remember { mutableStateOf(existing?.burn ?: false) }
-    var amount by remember { mutableStateOf(existing?.amount) }
+    val st = remember { UrineState(existing) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     EditorScaffold("Wasserlassen", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         scope.launch {
-            val u = Urine(existing?.id ?: newId(), time.resolve(), urg, color, night, burn, amount, note.trim())
+            val u = st.toUrine(existing?.id ?: newId(), time.resolve(), note.trim())
             repo.save(u)
             de.bauchgefuehl.app.data.UrineScale.warning(u)?.let { Toast.makeText(ctx, "Gespeichert. $it", Toast.LENGTH_LONG).show() }
             onDone()
@@ -1524,31 +1575,7 @@ fun UrineEditor(existing: Urine?, repo: Repo, onDone: () -> Unit) {
     }) {
         TimeButton(time)
         Muted("Alles Weitere ist freiwillig – „Speichern“ reicht schon.", Modifier.padding(top = 8.dp))
-        Label("Harndrang")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Slider((urg ?: 3).toFloat(), { urg = it.roundToInt() }, valueRange = 0f..10f, steps = 9, modifier = Modifier.weight(1f))
-            Text(urg?.let { "$it" } ?: "–", fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
-        }
-        Muted(when (urg) { null -> "Regler bewegen, um den Drang festzuhalten"; in 0..3 -> "kaum, ganz normal"; in 4..6 -> "deutlich"; else -> "sehr stark, kaum aufzuhalten" })
-        Label("Farbe")
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            de.bauchgefuehl.app.data.UrineScale.COLORS.forEachIndexed { i, c -> val n = i + 1
-                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(10.dp)).background(Color(c))
-                    .border(if (color == n) 3.dp else 1.dp, if (color == n) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = .15f), RoundedCornerShape(10.dp))
-                    .clickable { color = if (color == n) null else n }, contentAlignment = Alignment.Center) { Text("$n", fontSize = 13.sp, color = Color(0xFF3A2A10)) }
-            }
-        }
-        Muted(color?.let { "Stufe $it: " + de.bauchgefuehl.app.data.UrineScale.label(it) } ?: "Am besten morgens beim ersten Mal nicht werten – er ist meist dunkler.", Modifier.padding(top = 4.dp))
-        Label("Menge (geschätzt)")
-        ChipsSingle(listOf("wenig", "normal", "viel"), amount ?: "") { amount = if (amount == it) null else it }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp).clickable { night = !night }) {
-            Column(Modifier.weight(1f)) { FitText("Nachts (aus dem Schlaf)", MaterialTheme.typography.titleSmall); Muted("zum Zählen, wie oft du nachts raus musst", maxLines = 1) }
-            Switch(night, { night = it })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp).clickable { burn = !burn }) {
-            Column(Modifier.weight(1f)) { FitText("Brennen oder Schmerz", MaterialTheme.typography.titleSmall); Muted("bitte ärztlich abklären lassen", maxLines = 1) }
-            Switch(burn, { burn = it })
-        }
+        UrineFields(st)
         OutlinedTextField(note, { note = it }, label = { Text("Notiz") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     }
 }
