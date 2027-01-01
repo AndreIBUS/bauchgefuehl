@@ -207,6 +207,8 @@ data class Profile(
     val away: List<Away> = emptyList(),
     /** Nahrungsergänzungsmittel (Präparate mit Inhaltsstoffen, seit wann, Menge, Test-Pause). */
     val supps: List<Supp> = emptyList(),
+    /** Nimmt gerade bewusst ab: dann keine Warnung bei Gewichtsverlust. */
+    val dieting: Boolean = false,
 ) {
     /** Zyklus-Funktionen (Karte, Periode-Haken, Hinweise) anzeigen? */
     val cycleOn get() = cycle.isEmpty() && sex != "m"
@@ -305,7 +307,7 @@ object Codec {
         o.s("startNote"), o.s("smoke"), o.s("vape"),
         o.iOrNull("smokeFrom"), o.iOrNull("smokeTo"), o.iOrNull("smokePerDay"), o.iOrNull("vapeFrom"), o.iOrNull("vapeTo"), o.s("vapeNic"), o.s("cycle"), o.strs("factors"),
         o.s("working"), o.optJSONArray("workDays")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: listOf(1, 2, 3, 4, 5), DayKind.fromJson(o.optJSONArray("away")))
-        .copy(supps = Supplements.fromJson(o.optJSONArray("supps")))
+        .copy(supps = Supplements.fromJson(o.optJSONArray("supps")), dieting = o.optBoolean("dieting"))
 
     fun profileJson(p: Profile): JSONObject = JSONObject().apply {
         put("id", "profile"); put("type", "profile"); put("ts", System.currentTimeMillis())
@@ -319,6 +321,7 @@ object Codec {
         if (p.reintro.isNotEmpty()) put("reintro", Reintro.toJson(p.reintro))
         put("mealMeds", MealMeds.toJson(p.mealMeds))
         if (p.supps.isNotEmpty()) put("supps", Supplements.toJson(p.supps))
+        if (p.dieting) put("dieting", true)
         if (p.questions.isNotEmpty()) put("questions", Questions.toJson(p.questions))
         if (p.beliefs.isNotEmpty()) put("beliefs", Beliefs.toJson(p.beliefs))
         if (p.favs.isNotEmpty()) put("favs", Favorites.toJson(p.favs))

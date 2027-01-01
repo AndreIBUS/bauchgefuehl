@@ -6,6 +6,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.dp
 import de.bauchgefuehl.app.data.K
 import de.bauchgefuehl.app.data.Profile
@@ -46,11 +49,12 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
     var working by remember(p) { mutableStateOf(p.working) }
     var workDays by remember(p) { mutableStateOf(p.workDays) }
     var away by remember(p) { mutableStateOf(p.away) }
+    var dieting by remember(p) { mutableStateOf(p.dieting) }
     fun current() = Profile(sex, born.toIntOrNull(), height.toIntOrNull(), sub, since.toIntOrNull(), dx.toList(), dxo.trim(), done.toList(), fam.toList(), sym.toList(),
         meds.trim(), intol.trim(), plan = plan, reintro = p.reintro, mealMeds = mealMeds, questions = p.questions, favs = p.favs, beliefs = beliefs,
         start = start.toList(), tried = tried, checks = checks, startNote = startNote.trim(), smoke = smoke, vape = vape,
         smokeFrom = smokeFrom.toIntOrNull(), smokeTo = smokeTo.toIntOrNull().takeIf { smoke == "frueher" }, smokePerDay = smokePerDay.toIntOrNull(),
-        vapeFrom = vapeFrom.toIntOrNull(), vapeTo = vapeTo.toIntOrNull().takeIf { vape == "frueher" }, vapeNic = vapeNic, cycle = cycle, factors = factors, working = working, workDays = workDays, away = away)
+        vapeFrom = vapeFrom.toIntOrNull(), vapeTo = vapeTo.toIntOrNull().takeIf { vape == "frueher" }, vapeNic = vapeNic, cycle = cycle, factors = factors, working = working, workDays = workDays, away = away, supps = p.supps, dieting = dieting)
     fun Set<String>.tog(k: String) = if (k in this) this - k else this + k
     // Im Einrichtungs-Assistenten: Änderungen automatisch speichern
     if (step != null) { val cur = current(); LaunchedEffect(cur) { if (cur != p) { kotlinx.coroutines.delay(700); onSave(cur) } } }
@@ -74,6 +78,22 @@ fun ProfileScreen(p: Profile, dishes: List<de.bauchgefuehl.app.data.Dish> = empt
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
                 NumField("Geburtsjahr", born, { born = it }, Modifier.weight(1f), decimal = false)
                 NumField("Größe (cm)", height, { height = it }, Modifier.weight(1f), decimal = false)
+            }
+            val w = analysis?.lastWeight
+            val b = de.bauchgefuehl.app.logic.Weight.bmi(w, height.toIntOrNull())
+            if (w != null) {
+                Text("Gewicht zuletzt ${"%.1f".format(w).replace('.', ',')} kg" + (b?.let { " · BMI ${"%.1f".format(it).replace('.', ',')} (${de.bauchgefuehl.app.logic.Weight.bmiClass(it)})" } ?: ""),
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                analysis.weightChange?.takeIf { kotlin.math.abs(it.pct) >= 0.02 }?.let { c ->
+                    Muted("Seit ${c.fromDate.format(java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy"))}: ${if (c.pct > 0) "+" else "−"}${"%.1f".format(kotlin.math.abs(c.to - c.from)).replace('.', ',')} kg (${Math.round(kotlin.math.abs(c.pct) * 100)} %)") }
+                Muted("Gewicht trägst du unter „Befinden“ ein oder es kommt über Health Connect. Der BMI berücksichtigt weder Muskeln noch Alter – nur ein grober Anhalt.")
+            } else Muted("Gewicht unter „Befinden“ eintragen (oder über Health Connect), dann steht hier dein BMI.", Modifier.padding(top = 8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable { dieting = !dieting }) {
+                Column(Modifier.weight(1f)) {
+                    Text("Ich nehme gerade bewusst ab", fontWeight = FontWeight.SemiBold)
+                    Muted("Dann warnt die Auswertung nicht bei Gewichtsverlust.")
+                }
+                Switch(dieting, { dieting = it })
             }
         }
         if (show("reizdarm")) SectionCard("Reizdarm") {

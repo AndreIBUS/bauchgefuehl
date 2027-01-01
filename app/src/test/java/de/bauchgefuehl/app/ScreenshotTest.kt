@@ -431,6 +431,17 @@ class ScreenshotTest {
         kotlinx.coroutines.runBlocking { repo.saveProfile(before); repo.entriesOnce().filterIsInstance<Urine>().forEach { repo.delete(it.id) } }
     }
 
+    @Test fun profileBmi() {
+        val today = java.time.LocalDate.now()
+        fun mood(d: Long, w: Double) = Mood(ts = today.minusDays(d).atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), stress = 3, mood = 6, sleepQ = null, weight = w)
+        val p = Profile(sex = "m", born = 1980, height = 180, dx = listOf("epi"))
+        val a = de.bauchgefuehl.app.logic.Analysis(listOf(mood(120, 80.2), mood(110, 79.8), mood(5, 75.0), mood(2, 75.2)), emptyList(), p)
+        rule.setContent { BauchTheme("light") { de.bauchgefuehl.app.ui.ProfileScreen(p, analysis = a) {} } }
+        rule.waitForIdle()
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Ich nehme gerade bewusst ab")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/28-profil-bmi.png")
+    }
+
     @Test fun urineEditor() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val u = Urine(ts = System.currentTimeMillis(), urgency = 4, color = 3, amount = "normal")

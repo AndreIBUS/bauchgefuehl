@@ -93,10 +93,11 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         beliefs(b)
         // Profil als zweispaltige Tabelle
         val sx = mapOf("w" to "weiblich", "m" to "männlich", "d" to "divers")[p.sex]
-        val weight = (a.moods.mapNotNull { m -> m.weight?.let { m.ts to it } } + days.mapNotNull { d -> d.weight?.let { LocalDate.parse(d.date).startMs() to it } }).maxByOrNull { it.first }?.second
-        val bmi = if (weight != null && p.height != null) weight / ((p.height / 100.0) * (p.height / 100.0)) else null
+        val weight = a.lastWeight
+        val bmi = a.bmi
         val rows = listOfNotNull(
-            "Person" to listOfNotNull(sx, p.age?.let { "$it Jahre" }, p.height?.let { "$it cm" }, weight?.let { "${it.de()} kg" }, bmi?.let { "BMI ${it.de()}" }).joinToString(", ").ifEmpty { "keine Angaben" },
+            "Person" to listOfNotNull(sx, p.age?.let { "$it Jahre" }, p.height?.let { "$it cm" }, weight?.let { "${it.de()} kg" }, bmi?.let { "BMI ${it.de(1)} (${de.bauchgefuehl.app.logic.Weight.bmiClass(it)})" }).joinToString(", ").ifEmpty { "keine Angaben" },
+            a.weightChange?.takeIf { kotlin.math.abs(it.pct) >= 0.02 }?.let { c -> "Gewichtsverlauf" to "${c.from.de(1)} kg (${c.fromDate.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))}) → ${c.to.de(1)} kg (${c.toDate.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))}), ${if (c.pct > 0) "+" else "−"}${Math.round(kotlin.math.abs(c.pct) * 1000) / 10.0} %".replace('.', ',') + if (p.dieting) ", bewusst abgenommen" else "" },
             subtypeText(p.sub, de.bauchgefuehl.app.logic.Subtype.of(a.stools))?.let { "Reizdarm-Typ" to it },
             de.bauchgefuehl.app.data.History.startText(p)?.let { "Beschwerden seit" to it },
             de.bauchgefuehl.app.data.History.treatText(p.tried)?.let { "Bisherige Behandlungen" to it },

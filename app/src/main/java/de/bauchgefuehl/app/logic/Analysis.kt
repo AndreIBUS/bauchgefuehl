@@ -440,14 +440,26 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
 
     fun medEffects() = medNames().mapNotNull { n -> K.medEffect(n)?.let { n to it } }
 
+    /** Gewicht: Verlauf, letzter Wert, BMI, Veränderung über 3–6 Monate. */
+    val weights by lazy { Weight.series(moods, days) }
+    val lastWeight: Double? get() = weights.lastOrNull()?.second
+    val bmi: Double? get() = Weight.bmi(lastWeight, profile.height)
+    val weightChange by lazy { Weight.change(weights) }
+
     /** Warnzeichen nach S3-Leitlinie Reizdarmsyndrom (vereinfacht). level: 2 = abklären, 1 = Hinweis, 0 = Info */
     fun redFlags(): List<Pair<Int, String>> {
         val p = profile; val a = p.age; val out = mutableListOf<Pair<Int, String>>()
         val blood = stools.count { "blut" in it.flags }
         if (blood > 0) out += 2 to "Blut im Stuhl ($blood-mal notiert). Das ist ein Warnzeichen und gehört ärztlich abgeklärt, auch wenn es oft harmlose Ursachen wie Hämorrhoiden hat."
-        val w = (moods.mapNotNull { m -> m.weight?.let { m.ts.localDate() to it } } + days.mapNotNull { d -> d.weight?.let { LocalDate.parse(d.date) to it } }).sortedBy { it.first }
-        if (w.size >= 2) { val d = (w.first().second - w.last().second) / w.first().second; if (d >= 0.05) out += 2 to "Gewicht um ${(d * 100).roundToInt()} % gesunken. Ungewollter Gewichtsverlust ist ein Warnzeichen." }
-        if ("gewicht" in p.sym) out += 2 to "Ungewollter Gewichtsverlust ist ein Warnzeichen und sollte abgeklärt werden."
+        val epi = "epi" in p.dx || "pankreatitis" in p.dx || p.mealMeds.any { it.basis == "fett" }
+        weightChange?.takeIf { it.pct <= -0.05 }?.let { c ->
+            val t = "Gewicht in ${c.days / 30} Monaten um ${(-c.pct * 100).roundToInt()} % gesunken (${c.from.de(1)} → ${c.to.de(1)} kg)."
+            if (p.dieting) out += 0 to "$t Du nimmst laut Profil bewusst ab – dann ist das gewollt."
+            else out += 2 to "$t Ungewollter Gewichtsverlust ist ein Warnzeichen und sollte ärztlich abgeklärt werden." +
+                (if (epi) " Bei Pankreasinsuffizienz kann auch die Enzymdosis zu niedrig sein, sodass Fett und Nährstoffe nicht richtig aufgenommen werden." else "")
+        }
+        bmi?.takeIf { it < 18.5 }?.let { out += (if (p.dieting) 1 else 2) to "BMI ${it.de(1)} (Untergewicht)." + (if (epi) " Bei Pankreasinsuffizienz ein Hinweis auf zu geringe Nährstoffaufnahme – ärztlich ansprechen." else " Bitte ärztlich ansprechen, vor allem wenn du nicht bewusst abgenommen hast.") }
+        if ("gewicht" in p.sym && weightChange == null) out += 2 to "Ungewollter Gewichtsverlust ist ein Warnzeichen und sollte abgeklärt werden."
         if ("fieber" in p.sym || moods.any { "fieber" in it.flags }) out += 2 to "Fieber zusammen mit Darmbeschwerden passt nicht zum Reizdarm und sollte abgeklärt werden."
         if ("anaemie" in p.sym) out += 2 to "Blutarmut kann auf eine Blutung oder Aufnahmestörung im Darm hinweisen."
         for (k in listOf("schlucken", "erbrechen")) if (k in p.sym) out += 2 to "${K.SYM[k]} sollte ärztlich abgeklärt werden."

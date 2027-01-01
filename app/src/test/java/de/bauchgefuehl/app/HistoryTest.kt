@@ -248,4 +248,26 @@ class HistoryTest {
         val u = Urine(ts = 1L, flags = listOf("blut", "rest"))
         assertEquals(u, Codec.parse(Codec.toJson(u)))
     }
+
+    @Test fun weightAndBmi() {
+        val W = de.bauchgefuehl.app.logic.Weight
+        val today = java.time.LocalDate.now()
+        fun mood(d: Long, w: Double) = Mood(ts = today.minusDays(d).atTime(8, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), stress = 3, mood = 6, sleepQ = null, weight = w)
+        assertEquals(24.7, W.bmi(80.0, 180)!!, 0.05); assertEquals("Normalgewicht", W.bmiClass(24.7)); assertEquals("Untergewicht", W.bmiClass(18.0))
+        // 4 Monate: 80 -> 75 kg (-6,25 %)
+        val moods = listOf(mood(120, 80.2), mood(110, 79.8), mood(20, 76.0), mood(5, 75.0), mood(2, 75.0))
+        val c = W.change(W.series(moods, emptyList()), today)!!
+        assertEquals(80.0, c.from, 0.01); assertEquals(75.0, c.to, 0.01); assertTrue(c.pct < -0.05)
+        val epi = Profile(height = 180, dx = listOf("epi"))
+        val f = de.bauchgefuehl.app.logic.Analysis(moods, emptyList(), epi).redFlags()
+        assertTrue(f.any { it.first == 2 && it.second.contains("Enzymdosis") })
+        val d = de.bauchgefuehl.app.logic.Analysis(moods, emptyList(), epi.copy(dieting = true)).redFlags()
+        assertTrue(d.none { it.first == 2 && it.second.contains("Gewicht") })
+        // zu kurzer Verlauf -> keine Aussage
+        assertNull(W.change(W.series(listOf(mood(10, 80.0), mood(1, 70.0)), emptyList()), today))
+        // Profil speichern behält Ergänzungen und „bewusst abnehmen“
+        val p = Profile(dieting = true, supps = listOf(de.bauchgefuehl.app.data.Supp("Orthomol", listOf("zink"))))
+        val back = Codec.parseProfile(Codec.profileJson(p))
+        assertTrue(back.dieting); assertEquals(1, back.supps.size)
+    }
 }
