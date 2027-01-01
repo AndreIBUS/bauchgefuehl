@@ -272,6 +272,7 @@ private fun EntryRowView(e: Entry, all: List<Entry>, profile: Profile, onEdit: (
                         e.urgency?.let { Pill("Drang $it/10", hot = it >= 7) }
                         if (e.night) Pill("nachts"); e.amount?.let { Pill(it) }
                         if (e.burn) Pill("Brennen", hot = true)
+                        e.flags.forEach { f -> de.bauchgefuehl.app.data.UrineScale.FLAGS[f]?.let { Pill(it, hot = f == "blut") } }
                     }
                 }
                 is Med -> {

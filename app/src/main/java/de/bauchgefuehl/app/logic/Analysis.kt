@@ -58,6 +58,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     val lastTs = entries.maxOfOrNull { it.ts }
     /** Wasserlassen (optional erfasst). */
     val urines by lazy { entries.filterIsInstance<Urine>() }
+    val urineFindings by lazy { UrineCheck.findings(entries, profile) }
     data class UrineStats(val days: Int, val count: Int, val perDay: Double, val nightPerDay: Double, val darkShare: Double?, val burn: Int,
                           val urgentShare: Double?, val hardOnDark: Double?, val hardOther: Double?, val drinkDark: Double?, val drinkOther: Double?)
     val urineStats: UrineStats? by lazy {

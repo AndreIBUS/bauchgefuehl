@@ -409,6 +409,28 @@ class ScreenshotTest {
         } finally { prefs.changeUrine(false) }
     }
 
+    @Test fun urineFindingsCard() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = Repo(ctx); val prefs = Prefs(ctx)
+        val today = java.time.LocalDate.now()
+        fun at(d: Long, h: Int) = today.minusDays(d).atTime(h, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val before = kotlinx.coroutines.runBlocking { repo.profileOnce() }
+        kotlinx.coroutines.runBlocking {
+            repo.saveProfile(before.copy(sex = "m", born = today.year - 52))
+            for (d in 1L..8L) {
+                listOf(2, 4).forEach { h -> repo.save(Urine(ts = at(d, h), night = true, color = 3)) }
+                (8..18 step 2).forEach { h -> repo.save(Urine(ts = at(d, h), color = if (d % 3 == 0L) 6 else 3, urgency = 4, flags = if (d % 2 == 0L && h == 8) listOf("schwach") else emptyList())) }
+            }
+            repo.save(Urine(ts = at(2, 20), burn = true, urgency = 8, flags = listOf("trueb")))
+        }
+        rule.setContent { BauchTheme("light") { App(repo, prefs, mutableStateOf(false)) } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Auswertung").performClick(); rule.waitForIdle(); Thread.sleep(300)
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Auffälligkeiten")); rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/27c-urin-auffaelligkeiten.png")
+        kotlinx.coroutines.runBlocking { repo.saveProfile(before); repo.entriesOnce().filterIsInstance<Urine>().forEach { repo.delete(it.id) } }
+    }
+
     @Test fun urineEditor() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val u = Urine(ts = System.currentTimeMillis(), urgency = 4, color = 3, amount = "normal")

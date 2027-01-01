@@ -215,4 +215,37 @@ class HistoryTest {
         assertTrue(s.hardOnDark!! > s.hardOther!!)
         assertNotNull(de.bauchgefuehl.app.data.UrineScale.warning(u.copy(burn = true)))
     }
+
+    @Test fun urineFindings() {
+        val today = java.time.LocalDate.now()
+        fun at(d: Long, h: Int) = today.minusDays(d).atTime(h, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val C = de.bauchgefuehl.app.logic.UrineCheck
+        // Brennen + trüb vor 2 Tagen -> Harnwegsinfekt
+        val hwi = listOf(Urine(ts = at(2, 9), burn = true, flags = listOf("trueb")), Urine(ts = at(2, 11), burn = true))
+        assertTrue(C.findings(hwi, Profile(sex = "w")).any { it.key == "hwi" && it.level == 2 })
+        // mit Fieber -> Warnung
+        val fev = hwi + Mood(ts = at(1, 20), stress = 3, mood = 5, sleepQ = null, sleepH = null, steps = null, hr = null, weight = null, flags = emptyList(), note = "", anx = null, temp = 38.6)
+        assertTrue(C.findings(fev, Profile()).any { it.key == "fieber" })
+        // Prostata: 6 Tage je 2x nachts, Mann 52
+        val pr = (1L..6L).flatMap { d -> listOf(Urine(ts = at(d, 2), night = true), Urine(ts = at(d, 4), night = true)) }
+        assertTrue(C.findings(pr, Profile(sex = "m", born = today.year - 52)).any { it.key == "prostata" })
+        // Frau: dasselbe -> keine Prostata, aber Nykturie
+        val fw = C.findings(pr, Profile(sex = "w", born = 1970))
+        assertTrue(fw.none { it.key == "prostata" } && fw.any { it.key == "nykturie" })
+        // Belastungsinkontinenz
+        val bi = listOf(Urine(ts = at(3, 10), flags = listOf("verlust_husten")), Urine(ts = at(5, 10), flags = listOf("verlust_husten")))
+        assertTrue(C.findings(bi, Profile(sex = "w")).first { it.key == "belastung" }.text.contains("Geburten"))
+        // Reizblase: 8 Tage je 10x
+        val rb = (1L..8L).flatMap { d -> (6..15).map { h -> Urine(ts = at(d, h)) } }
+        assertTrue(C.findings(rb, Profile()).any { it.key == "reizblase" })
+        // Blasenschmerz um die Periode
+        val per = listOf(Menses(ts = at(10, 0), end = at(6, 0)))
+        val bs = (6L..9L).map { d -> Urine(ts = at(d, 12), flags = listOf("blasenschmerz")) } + per
+        assertTrue(C.findings(bs, Profile(sex = "w")).first { it.key == "blasenschmerz" }.text.contains("Endometriose"))
+        // Unauffällig
+        assertTrue(C.findings(listOf(Urine(ts = at(1, 10), color = 2)), Profile()).isEmpty())
+        // Flags bleiben erhalten
+        val u = Urine(ts = 1L, flags = listOf("blut", "rest"))
+        assertEquals(u, Codec.parse(Codec.toJson(u)))
+    }
 }

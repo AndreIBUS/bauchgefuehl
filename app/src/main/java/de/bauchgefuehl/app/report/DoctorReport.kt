@@ -450,6 +450,10 @@ class DoctorReport(allEntries: List<Entry>, allDays: List<HealthDay>, private va
         if (u.drinkDark != null && u.drinkOther != null) b += TextBlock("Getrunken an Tagen mit dunklem Urin ${Math.round(u.drinkDark)} ml, sonst ${Math.round(u.drinkOther)} ml.", bullet = "•", after = 1.5f)
         if (u.hardOnDark != null && u.hardOther != null) b += TextBlock("Harter Stuhl an/nach Tagen mit dunklem Urin ${Math.round(u.hardOnDark * 100)} %, sonst ${Math.round(u.hardOther * 100)} %.", bullet = "•", after = 1.5f)
         if (u.burn > 0) b += TextBlock("**${u.burn}-mal Brennen/Schmerz beim Wasserlassen angegeben.**", bullet = "•", after = 1.5f)
+        a.urines.flatMap { it.flags }.groupingBy { it }.eachCount().takeIf { it.isNotEmpty() }?.let { m ->
+            b += TextBlock("Angaben: " + de.bauchgefuehl.app.data.UrineScale.FLAGS.entries.filter { it.key in m }.joinToString(", ") { "${it.value} (${m[it.key]}×)" }, bullet = "•", after = 1.5f) }
+        a.urineFindings.filter { it.key != "trinken" }.takeIf { it.isNotEmpty() }?.let { l ->
+            b += TextBlock("**Auffällig (letzte 30 Tage, automatisch aus den Angaben, keine Diagnose):** " + l.joinToString("; ") { it.title }, bullet = "•", after = 1.5f) }
     }
 
     // ---------- Lebensstil, Uhr ----------

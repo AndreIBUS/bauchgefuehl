@@ -944,6 +944,7 @@ fun StoolEditor(existing: Stool?, repo: Repo, onDone: () -> Unit) {
     val stoolId = remember { existing?.id ?: newId() }
     val uId = "u-$stoolId"
     val ust = remember { UrineState(null) }
+    LaunchedEffect(Unit) { ust.sex = repo.profileOnce().sex }
     var withU by remember { mutableStateOf(false) }
     var hadU by remember { mutableStateOf(false) }
     LaunchedEffect(existing?.id) { if (existing != null) repo.entriesOnce().firstOrNull { it.id == uId }?.let { it as? Urine }?.let { ust.load(it); withU = true; hadU = true } }
@@ -1522,8 +1523,11 @@ class UrineState(e: Urine?) {
     var night by mutableStateOf(e?.night ?: (java.time.LocalTime.now().hour < 5))
     var burn by mutableStateOf(e?.burn ?: false)
     var amount by mutableStateOf(e?.amount)
-    fun load(e: Urine) { urg = e.urgency; color = e.color; night = e.night; burn = e.burn; amount = e.amount }
-    fun toUrine(id: String, ts: Long, note: String = "") = Urine(id, ts, urg, color, night, burn, amount, note)
+    var flags by mutableStateOf(e?.flags?.toSet() ?: emptySet())
+    /** Geschlecht aus dem Profil (für die Auswahl der Angaben). */
+    var sex by mutableStateOf("")
+    fun load(e: Urine) { urg = e.urgency; color = e.color; night = e.night; burn = e.burn; amount = e.amount; flags = e.flags.toSet() }
+    fun toUrine(id: String, ts: Long, note: String = "") = Urine(id, ts, urg, color, night, burn, amount, note, de.bauchgefuehl.app.data.UrineScale.FLAGS.keys.filter { it in flags })
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1556,6 +1560,8 @@ fun UrineFields(st: UrineState, full: Boolean = true) {
         Column(Modifier.weight(1f)) { FitText("Brennen oder Schmerz", MaterialTheme.typography.titleSmall); Muted("bitte ärztlich abklären lassen", maxLines = 1) }
         Switch(st.burn, { st.burn = it })
     }
+    Label("Außerdem")
+    ChipsMulti(de.bauchgefuehl.app.data.UrineScale.flagsFor(st.sex), st.flags) { f -> st.flags = if (f in st.flags) st.flags - f else st.flags + f }
 }
 
 /** Wasserlassen: ein Tipp auf Speichern genügt, alles andere ist freiwillig. */
@@ -1564,6 +1570,7 @@ fun UrineEditor(existing: Urine?, repo: Repo, onDone: () -> Unit) {
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     val time = remember { TimeState(existing?.ts) }
     val st = remember { UrineState(existing) }
+    LaunchedEffect(Unit) { st.sex = repo.profileOnce().sex }
     var note by remember { mutableStateOf(existing?.note ?: "") }
     EditorScaffold("Wasserlassen", onDone, existing?.let { { scope.launch { repo.delete(it.id); onDone() } } }, onSave = {
         scope.launch {

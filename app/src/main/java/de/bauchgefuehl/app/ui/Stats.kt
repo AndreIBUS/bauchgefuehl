@@ -166,7 +166,7 @@ fun StatsScreen(a: Analysis, prefs: de.bauchgefuehl.app.data.Prefs? = null, onQu
             }
         }
         if (a.supps.isNotEmpty()) item { SuppCard(a, onSupps) }
-        a.urineStats?.let { u -> item { UrineCard(u) } }
+        a.urineStats?.let { u -> item { UrineCard(u, a.urineFindings) } }
         prefs?.let { p -> item { DoctorReportCard(a, p, onQuestions) } }
         item { StudiesCard(a) }
         item { AiAssessment(a) }
@@ -445,7 +445,7 @@ private fun TriggerMeals(a: Analysis, tag: String) {
 
 /** Wasserlassen: Häufigkeit, nachts, Farbe und Zusammenhang mit Trinken und hartem Stuhl. */
 @Composable
-private fun UrineCard(u: Analysis.UrineStats) {
+private fun UrineCard(u: Analysis.UrineStats, findings: List<de.bauchgefuehl.app.logic.UrineCheck.Finding>) {
     fun d1(v: Double) = "%.1f".format(v).replace('.', ',')
     SectionCard("Wasserlassen") {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
@@ -462,8 +462,20 @@ private fun UrineCard(u: Analysis.UrineStats) {
             if (u.hardOnDark != null && u.hardOther != null) add("Harter Stuhl (Bristol 1–2) an diesen Tagen und am Tag danach: ${Math.round(u.hardOnDark * 100)} %, sonst ${Math.round(u.hardOther * 100)} %." +
                 if (u.hardOnDark - u.hardOther >= 0.15) " Mehr trinken könnte helfen." else "")
             if ((u.urgentShare ?: 0.0) >= 0.3) add("Oft starker Harndrang (ab 7 von 10). Bei Reizdarm ist eine empfindliche Blase nicht selten – ob es mit schlechten Bauchtagen zusammenhängt, zeigt „Starker Harndrang“ unter Stress, Schlaf, Bewegung.")
-            if (u.burn > 0) add("${u.burn}-mal Brennen oder Schmerz eingetragen – bitte ärztlich abklären lassen.")
         }
         notes.forEach { Text("• $it", fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp)) }
+        val shown = findings.filter { it.key != "trinken" }
+        if (shown.isNotEmpty()) {
+            Label("Auffälligkeiten")
+            Muted("Keine Diagnose – Hinweise, was ärztlich angesprochen werden sollte.")
+            shown.forEach { f ->
+                Surface(shape = RoundedCornerShape(12.dp), color = if (f.level >= 2) LocalExtra.current.warn.copy(alpha = .12f) else LocalExtra.current.soft, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text((if (f.level >= 2) "⚠ " else "") + f.title, fontWeight = FontWeight.Bold, color = if (f.level >= 2) LocalExtra.current.warn else MaterialTheme.colorScheme.onSurface)
+                        Text(f.text, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
     }
 }

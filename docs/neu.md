@@ -4,6 +4,10 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.52.0
+- Wasserlassen: zusätzliche Angaben (trüb, Blut, Urinverlust, Blasenschmerz, schwacher Strahl …)
+- Auswertung zeigt Auffälligkeiten wie möglicher Harnwegsinfekt, Reizblase, Beckenboden oder Prostata – keine Diagnose, mit Hinweis zur ärztlichen Abklärung
+
 ## 0.51.2
 - Schalter für die Kachel „Urin“ jetzt unter Einstellungen → Darstellung
 - Beim Stuhlgang lässt sich „Mit Wasserlassen“ aufklappen und gleich miterfassen
