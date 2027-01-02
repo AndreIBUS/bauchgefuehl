@@ -284,4 +284,16 @@ class HistoryTest {
         assertNull(S.decode("Hallo")); assertNull(S.decode(S.MARK + "kaputt"))
         assertEquals("Kesselgulasch (2)", S.freeName("Kesselgulasch", listOf("kesselgulasch")))
     }
+
+    @Test fun triggerCauseFromItemTags() {
+        val t0 = java.time.LocalDate.now().minusDays(5).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val bw = Item("Bratwurst", 300.0, 150.0, 25.0, tags = listOf("zwiebel"))
+        val m = Meal(ts = t0, meal = "Mittagessen", items = listOf(bw, Item("Weizenbrötchen", 250.0, 60.0, 1.0)), tags = listOf("zwiebel"))
+        assertEquals(bw, Codec.item(Codec.itemJson(bw)))
+        val e = listOf(m, Stool(ts = t0 + 10 * 3_600_000L, bristol = 6, urgency = 5, pain = 3, bloating = 3, flags = emptyList(), note = ""))
+        val tm = de.bauchgefuehl.app.logic.Analysis(e, emptyList(), Profile()).triggerMeals("zwiebel").single()
+        assertEquals(listOf("Bratwurst"), tm.cause)
+        val d = Dish(name = "Gulasch", items = listOf(bw), tags = listOf("fett"))
+        assertTrue(d.asItem().tags.containsAll(listOf("zwiebel", "fett")))
+    }
 }

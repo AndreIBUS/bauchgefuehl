@@ -433,10 +433,11 @@ private fun TriggerMeals(a: Analysis, tag: String) {
                     val day = java.time.Instant.ofEpochMilli(m.ts).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
                     Text("${day.format(df)} · ${m.meal}" + (t.fat?.let { f -> " · ${Math.round(f)} g Fett" } ?: ""), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     val names = m.items.map { it.name }.ifEmpty { listOf(m.note.take(40)) }
-                    Text(names.joinToString(", ") { n -> if (n in t.cause) "$n ●" else n }, fontSize = 14.sp)
+                    Text(names.joinToString(", ") { n -> if (n in t.cause) "$n ●" else n } + if (t.cause.isEmpty()) " ○" else "", fontSize = 14.sp)
                     Text(when { t.total == 0 -> "danach kein Stuhlgang eingetragen"; t.bad == 0 -> "danach unauffällig (${t.total} " + (if (t.total == 1) "Stuhlgang)" else "Stuhlgänge)"); else -> "danach auffällig: ${t.bad} von ${t.total}" },
                         fontSize = 13.sp, color = if (t.bad > 0) ex.warn else ex.muted)
                 }
+                if (l.any { it.cause.isEmpty() }) Muted("○ = Auslöser für die ganze Mahlzeit vermerkt (selbst gewählt oder aus einer Zutatenliste), ohne Zuordnung zu einer Zutat. Neu eingetragene Mahlzeiten merken sich, aus welcher Zutat er kommt.", Modifier.padding(top = 6.dp))
                 Muted("● = darin steckt der Auslöser. Zeitraum 6–48 Std. nach der Mahlzeit." + if (fett) " Fett laut Nährwerten der eingetragenen Lebensmittel." else "", Modifier.padding(top = 6.dp))
             }
         }

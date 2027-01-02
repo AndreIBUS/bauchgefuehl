@@ -135,7 +135,7 @@ class Analysis(val entries: List<Entry>, val days: List<HealthDay>, val profile:
     fun triggerMeals(tag: String, max: Int = 5, byBad: Boolean = false): List<TriggerMeal> {
         val l = healthyMeals.filter { tag in it.tags }.map { m ->
             val w = winHealthy(m.ts, 6 * H, 48 * H)
-            val cause = m.items.filter { tag in K.tagsFromText(it.name) || (tag == "fett" && (it.fat100 ?: 0.0) >= 15) || (tag == "suessstoff" && it.sweet.isNotEmpty()) }.map { it.name }
+            val cause = m.items.filter { tag in it.tags || tag in K.tagsFromText(it.name) || (tag == "fett" && (it.fat100 ?: 0.0) >= 15) || (tag == "suessstoff" && it.sweet.isNotEmpty()) }.map { it.name }
             TriggerMeal(m, w.count { it.bad }, w.size, m.fat, cause)
         }
         // Danach auffällig: Anteil auffälliger Stuhlgänge, dann Anzahl, dann Fett

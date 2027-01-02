@@ -4,6 +4,9 @@ Kurze Stichpunkte je Version (1–3, je eine Zeile, ohne Links). Der Release-Wor
 übernimmt den Abschnitt der jeweiligen Version als Release-Text; die App zeigt ihn
 im Update-Hinweis unter „Neu:“.
 
+## 0.54.1
+- Auslöser-Mahlzeiten: Der Punkt ● steht jetzt auch bei Zutaten, deren Auslöser aus der Zutatenliste kommt (z. B. Zwiebeln in der Bratwurst); ○ markiert Mahlzeiten ohne Zuordnung
+
 ## 0.54.0
 - Eigene Gerichte teilen, z. B. per WhatsApp – wer Bauchgefühl hat, übernimmt sie mit einem Tipp (Nachricht kopieren und einfügen)
 

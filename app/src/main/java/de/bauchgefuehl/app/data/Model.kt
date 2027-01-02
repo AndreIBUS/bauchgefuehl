@@ -9,7 +9,9 @@ data class Item(val name: String, val kcal100: Double, val g: Double, val fat100
                 /** Süßstoffe/Zuckeralkohole laut Zutatenliste, z. B. Aspartam, Sorbit. */
                 val sweet: List<String> = emptyList(),
                 /** Mehrwertige Alkohole (Zuckeraustauschstoffe) g pro 100 g laut Nährwerttabelle, falls angegeben. */
-                val polyol100: Double? = null) {
+                val polyol100: Double? = null,
+                /** Auslöser, die beim Hinzufügen für dieses Lebensmittel erkannt wurden (z. B. aus der Zutatenliste). */
+                val tags: List<String> = emptyList()) {
     val polyol get() = polyol100?.let { it * g / 100 }
     val kcal get() = kcal100 * g / 100
     val fat get() = fat100?.let { it * g / 100 }
@@ -36,7 +38,7 @@ data class Dish(val id: String = newId(), val name: String, val items: List<Item
         val g = grams.takeIf { it > 0 } ?: 100.0
         fun per100(f: (Item) -> Double?) = items.sumOrNull(f)?.let { it / g * 100 }
         return Item(name, items.sumOf { it.kcal } / g * 100, g, per100 { it.fat }, per100 { it.carb }, per100 { it.sugar }, per100 { it.protein },
-            items.flatMap { it.sweet }.distinct())
+            items.flatMap { it.sweet }.distinct(), tags = (items.flatMap { it.tags } + tags).distinct())
     }
 }
 
@@ -229,11 +231,12 @@ object Codec {
     private fun arr(l: List<String>) = JSONArray(l)
 
     fun item(it: JSONObject) = Item(it.s("name"), it.optDouble("kcal100", 0.0), it.optDouble("g", 0.0), it.dOrNull("fat100"),
-        it.dOrNull("carb100"), it.dOrNull("sugar100"), it.dOrNull("protein100"), it.strs("sweet"), it.dOrNull("polyol100"))
+        it.dOrNull("carb100"), it.dOrNull("sugar100"), it.dOrNull("protein100"), it.strs("sweet"), it.dOrNull("polyol100"), it.strs("tags"))
     fun itemJson(it: Item): JSONObject = JSONObject().put("name", it.name).put("kcal100", it.kcal100).put("g", it.g).put("fat100", it.fat100 ?: JSONObject.NULL).apply {
         it.carb100?.let { v -> put("carb100", v) }; it.sugar100?.let { v -> put("sugar100", v) }; it.protein100?.let { v -> put("protein100", v) }
         if (it.sweet.isNotEmpty()) put("sweet", arr(it.sweet))
         it.polyol100?.let { v -> put("polyol100", v) }
+        if (it.tags.isNotEmpty()) put("tags", arr(it.tags))
     }
 
     fun parseDish(o: JSONObject): Dish? = runCatching {

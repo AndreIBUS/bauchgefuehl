@@ -114,7 +114,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
     var bloat by remember { mutableIntStateOf(2) }
 
     fun addItem(it: Item, t: List<String>, how: String = "Hinzugefügt") {
-        items += it; tags = tags + t; q = ""; online = emptyList(); info = null
+        items += it.copy(tags = (it.tags + t).distinct()); tags = tags + t; q = ""; online = emptyList(); info = null
         InputLog.add("$how: ${it.name}", InputLog.item(it), t.takeIf { l -> l.isNotEmpty() }?.let { l -> "Auslöser übernommen: " + l.joinToString(", ") { k -> K.TAGS[k] ?: k } })
     }
 
@@ -158,7 +158,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 "Zutaten: ${l.ingredients ?: "(nicht gefunden)"}", InputLog.reasons(l.ingredients ?: l.text),
                 l.sweet.takeIf { it.isNotEmpty() }?.let { "Süßungsmittel: " + it.joinToString(", ") })
             tags = tags + l.tags
-            if (l.kcal100 != null || l.fat100 != null) items += Item(q.trim().ifBlank { "Produkt (Foto)" }, l.kcal100 ?: 0.0, 100.0, l.fat100, l.carb100, l.sugar100, l.protein100, l.sweet, l.polyol100)
+            if (l.kcal100 != null || l.fat100 != null) items += Item(q.trim().ifBlank { "Produkt (Foto)" }, l.kcal100 ?: 0.0, 100.0, l.fat100, l.carb100, l.sugar100, l.protein100, l.sweet, l.polyol100, l.tags.distinct())
             info = when {
                 l.text.isBlank() -> "Keine Schrift erkannt. Näher ran und scharf stellen."
                 else -> listOfNotNull(
@@ -418,11 +418,11 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
                 multi.forEach { h ->
                     val it = h.item
                     if (it != null) ResultRow(it.name, "für „${h.part.text.take(30)}“ · " + (Portions.describe(it.name, it.g)?.let { d -> "$d · " } ?: "") +
-                        "${it.g.roundToInt()} g · ${it.kcal.roundToInt()} kcal") { items += it; tags = tags + h.tags; info = "${it.name} übernommen."; InputLog.add("Zutat „${h.part.text}“ übernommen", InputLog.item(it)) }
+                        "${it.g.roundToInt()} g · ${it.kcal.roundToInt()} kcal") { items += it.copy(tags = (it.tags + h.tags).distinct()); tags = tags + h.tags; info = "${it.name} übernommen."; InputLog.add("Zutat „${h.part.text}“ übernommen", InputLog.item(it)) }
                     else ResultRow("„${h.part.term.take(30)}“ – einzeln suchen", "nicht in der Liste, tippen für die Online-Suche", icon = false) { q = h.part.term }
                 }
                 if (found.isNotEmpty()) Button(onClick = {
-                    found.forEach { h -> items += h.item!!; tags = tags + h.tags }
+                    found.forEach { h -> items += h.item!!.let { i -> i.copy(tags = (i.tags + h.tags).distinct()) }; tags = tags + h.tags }
                     InputLog.add("Mehrere Zutaten „$t“", *multi.map { h -> "• „${h.part.text}“ → " + (h.item?.let(InputLog::item) ?: "nicht gefunden") }.toTypedArray())
                     val missing = multi.filter { it.item == null }
                     q = ""; online = emptyList()
@@ -563,7 +563,7 @@ fun MealEditor(existing: Meal?, entries: List<Entry>, profile: Profile, repo: Re
         if (saveDish) SaveDishDialog(items.toList(), onDismiss = { saveDish = false }) { name, combine ->
             val d = Dish(name = name, items = items.toList(), tags = tags.filter { it !in K.DRINK_TAGS })
             scope.launch { repo.saveDish(d) }
-            if (combine) { items.clear(); items += d.asItem() }
+            if (combine) { items.clear(); items += d.asItem().copy(tags = d.tags) }
             saveDish = false
             Toast.makeText(ctx, "„$name“ unter „Meine Gerichte“ gespeichert", Toast.LENGTH_SHORT).show()
         }
